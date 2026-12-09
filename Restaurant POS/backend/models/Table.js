@@ -9,8 +9,14 @@ const tableSchema = new mongoose.Schema(
             unique: true,
             trim: true
         },
+        currentSession: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "DiningSession",
+            default: null
+        },
         name: {
             type: String,
+            trim: true,
             default: ""
         },
         capacity: {
@@ -20,7 +26,8 @@ const tableSchema = new mongoose.Schema(
         },
         section: {
             type: String,
-            default: "Main Hall"
+            default: "Main Hall",
+            trim: true
         },
         status: {
             type: String,
@@ -32,9 +39,7 @@ const tableSchema = new mongoose.Schema(
             default: true
         }
     },
-    {
-        timestamps: true
-    }
+    { timestamps: true }
 );
 
 const Table = mongoose.model("Table", tableSchema);

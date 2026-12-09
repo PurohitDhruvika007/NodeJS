@@ -2,8 +2,8 @@
 import dotenv from "dotenv";
 dotenv.config();
 
-import app from "./app.js";
-import connectDB from "./config/db.js";
+const { default: app } = await import("./app.js");
+const { default: connectDB } = await import("./config/db.js");
 
 const PORT = process.env.PORT || 5000;
 

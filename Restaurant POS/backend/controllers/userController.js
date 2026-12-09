@@ -2,6 +2,23 @@
 import asyncHandler from "express-async-handler";
 import User from "../models/User.js";
 
+// Check whether another active manager exists
+const ensureAnotherActiveManager = async (userId) => {
+    const anotherManager = await User.findOne({
+        role: "Manager",
+        isActive: true,
+        _id: { $ne: userId }
+    });
+
+    if (!anotherManager) {
+        const error = new Error(
+            "At least one active Manager must remain in the system"
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+};
+
 // Create Manager or Employee
 export const createUser = asyncHandler(async (req, res) => {
     const { name, email, password, phone, role } = req.body;
@@ -16,14 +33,16 @@ export const createUser = asyncHandler(async (req, res) => {
         throw new Error("Invalid user role");
     }
 
-    if (password.length < 8) {
+    if (typeof password !== "string" || password.length < 8) {
         res.status(400);
         throw new Error("Password must contain at least 8 characters");
     }
 
     const normalizedEmail = email.toLowerCase().trim();
 
-    const existingUser = await User.findOne({ email: normalizedEmail });
+    const existingUser = await User.findOne({
+        email: normalizedEmail
+    });
 
     if (existingUser) {
         res.status(409);
@@ -59,7 +78,12 @@ export const getAllUsers = asyncHandler(async (req, res) => {
 
     const filter = {};
 
-    if (role && ["Manager", "Employee"].includes(role)) {
+    if (role) {
+        if (!["Manager", "Employee"].includes(role)) {
+            res.status(400);
+            throw new Error("Invalid user role filter");
+        }
+
         filter.role = role;
     }
 
@@ -83,7 +107,8 @@ export const getAllUsers = asyncHandler(async (req, res) => {
 
 // Get single user
 export const getUserById = asyncHandler(async (req, res) => {
-    const user = await User.findById(req.params.id).select("-password");
+    const user = await User.findById(req.params.id)
+        .select("-password");
 
     if (!user) {
         res.status(404);
@@ -112,7 +137,7 @@ export const updateUser = asyncHandler(async (req, res) => {
         throw new Error("Default manager account cannot be modified");
     }
 
-    if (email) {
+    if (email !== undefined) {
         const normalizedEmail = email.toLowerCase().trim();
 
         const existingUser = await User.findOne({
@@ -128,13 +153,21 @@ export const updateUser = asyncHandler(async (req, res) => {
         user.email = normalizedEmail;
     }
 
-    if (name) user.name = name;
-    if (phone) user.phone = phone;
+    if (name !== undefined) user.name = name;
+    if (phone !== undefined) user.phone = phone;
 
-    if (role) {
+    if (role !== undefined) {
         if (!["Manager", "Employee"].includes(role)) {
             res.status(400);
             throw new Error("Invalid user role");
+        }
+
+        if (
+            user.role === "Manager" &&
+            user.isActive &&
+            role === "Employee"
+        ) {
+            await ensureAnotherActiveManager(user._id);
         }
 
         user.role = role;
@@ -142,10 +175,13 @@ export const updateUser = asyncHandler(async (req, res) => {
 
     await user.save();
 
+    const updatedUser = await User.findById(user._id)
+        .select("-password");
+
     res.status(200).json({
         success: true,
         message: "User updated successfully",
-        user
+        user: updatedUser
     });
 });
 
@@ -165,14 +201,22 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
         throw new Error("User not found");
     }
 
-    if (user.isDefaultManager) {
+    if (user.isDefaultManager && !isActive) {
         res.status(403);
         throw new Error("Default manager cannot be deactivated");
     }
 
-    if (user._id.equals(req.user._id)) {
+    if (user._id.equals(req.user._id) && !isActive) {
         res.status(400);
         throw new Error("You cannot deactivate your own account");
+    }
+
+    if (
+        user.role === "Manager" &&
+        user.isActive &&
+        !isActive
+    ) {
+        await ensureAnotherActiveManager(user._id);
     }
 
     user.isActive = isActive;
@@ -201,6 +245,10 @@ export const deleteUser = asyncHandler(async (req, res) => {
     if (user._id.equals(req.user._id)) {
         res.status(400);
         throw new Error("You cannot delete your own account");
+    }
+
+    if (user.role === "Manager" && user.isActive) {
+        await ensureAnotherActiveManager(user._id);
     }
 
     await user.deleteOne();

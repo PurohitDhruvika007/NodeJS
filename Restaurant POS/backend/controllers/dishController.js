@@ -1,0 +1,225 @@
+
+import asyncHandler from "express-async-handler";
+import Dish from "../models/Dish.js";
+import Category from "../models/Category.js";
+import { uploadImage, deleteImage } from "../config/cloudinary.js";
+
+export const createDish = asyncHandler(async (req, res) => {
+    const { name, category, description, price, gstRate, costPrice, isAvailable } = req.body;
+
+    if (!name || !category || price === undefined) {
+        res.status(400);
+        throw new Error("Name, category and price are required");
+    }
+
+    const numericPrice = Number(price);
+    const numericGst = gstRate === undefined ? 5 : Number(gstRate);
+    const numericCost = costPrice === undefined ? 0 : Number(costPrice);
+
+    if (!Number.isFinite(numericPrice) || numericPrice < 0 ||
+        !Number.isFinite(numericGst) || numericGst < 0 ||
+        !Number.isFinite(numericCost) || numericCost < 0) {
+        res.status(400);
+        throw new Error("Invalid price, GST rate or cost price");
+    }
+
+    const categoryExists = await Category.findOne({
+        _id: category,
+        isActive: true
+    });
+
+    if (!categoryExists) {
+        res.status(400);
+        throw new Error("Valid active category not found");
+    }
+
+    let image = "";
+    let imagePublicId = "";
+
+    if (req.file) {
+        const uploadedImage = await uploadImage(req.file.buffer, req.file.mimetype);
+        image = uploadedImage.secure_url;
+        imagePublicId = uploadedImage.public_id;
+    }
+
+    const dish = await Dish.create({
+        name,
+        category,
+        description,
+        price: numericPrice,
+        gstRate: numericGst,
+        costPrice: numericCost,
+        isAvailable: isAvailable === undefined ? true : isAvailable === "true",
+        image,
+        imagePublicId
+    });
+
+    const createdDish = await Dish.findById(dish._id).populate("category", "name");
+
+    res.status(201).json({
+        success: true,
+        message: "Dish created successfully",
+        dish: createdDish
+    });
+});
+
+export const getDishes = asyncHandler(async (req, res) => {
+    const { category, search, availability } = req.query;
+
+    const filter = {};
+
+    if (category) filter.category = category;
+
+    if (availability !== undefined) {
+        filter.isAvailable = availability === "true";
+    }
+
+    if (search) {
+        filter.name = { $regex: search, $options: "i" };
+    }
+
+    const dishes = await Dish.find(filter)
+        .populate("category", "name")
+        .sort({ createdAt: -1 });
+
+    res.status(200).json({
+        success: true,
+        count: dishes.length,
+        dishes
+    });
+});
+
+export const getDishById = asyncHandler(async (req, res) => {
+    const dish = await Dish.findById(req.params.id)
+        .populate("category", "name");
+
+    if (!dish) {
+        res.status(404);
+        throw new Error("Dish not found");
+    }
+
+    res.status(200).json({
+        success: true,
+        dish
+    });
+});
+
+export const updateDish = asyncHandler(async (req, res) => {
+    const dish = await Dish.findById(req.params.id);
+
+    if (!dish) {
+        res.status(404);
+        throw new Error("Dish not found");
+    }
+
+    const { name, category, description, price, gstRate, costPrice, isAvailable } = req.body;
+
+    if (name !== undefined) dish.name = name;
+    if (description !== undefined) dish.description = description;
+
+    if (category !== undefined) {
+        const categoryExists = await Category.findOne({
+            _id: category,
+            isActive: true
+        });
+
+        if (!categoryExists) {
+            res.status(400);
+            throw new Error("Valid active category not found");
+        }
+
+        dish.category = category;
+    }
+
+    for (const [field, value] of [
+        ["price", price],
+        ["gstRate", gstRate],
+        ["costPrice", costPrice]
+    ]) {
+        if (value !== undefined) {
+            const number = Number(value);
+
+            if (!Number.isFinite(number) || number < 0) {
+                res.status(400);
+                throw new Error(`Invalid ${field}`);
+            }
+
+            dish[field] = number;
+        }
+    }
+
+    if (isAvailable !== undefined) {
+        dish.isAvailable = isAvailable === true || isAvailable === "true";
+    }
+
+    let oldImagePublicId = null;
+
+    if (req.file) {
+        const uploadedImage = await uploadImage(req.file.buffer, req.file.mimetype);
+
+        oldImagePublicId = dish.imagePublicId;
+        dish.image = uploadedImage.secure_url;
+        dish.imagePublicId = uploadedImage.public_id;
+    }
+
+    await dish.save();
+
+    if (oldImagePublicId) {
+        await deleteImage(oldImagePublicId);
+    }
+
+    const updatedDish = await Dish.findById(dish._id)
+        .populate("category", "name");
+
+    res.status(200).json({
+        success: true,
+        message: "Dish updated successfully",
+        dish: updatedDish
+    });
+});
+
+export const updateDishAvailability = asyncHandler(async (req, res) => {
+    const { isAvailable } = req.body;
+
+    if (typeof isAvailable !== "boolean") {
+        res.status(400);
+        throw new Error("isAvailable must be true or false");
+    }
+
+    const dish = await Dish.findByIdAndUpdate(
+        req.params.id,
+        { isAvailable },
+        { new: true, runValidators: true }
+    ).populate("category", "name");
+
+    if (!dish) {
+        res.status(404);
+        throw new Error("Dish not found");
+    }
+
+    res.status(200).json({
+        success: true,
+        message: "Dish availability updated",
+        dish
+    });
+});
+
+export const deleteDish = asyncHandler(async (req, res) => {
+    const dish = await Dish.findById(req.params.id);
+
+    if (!dish) {
+        res.status(404);
+        throw new Error("Dish not found");
+    }
+
+    if (dish.imagePublicId) {
+        await deleteImage(dish.imagePublicId);
+    }
+
+    await dish.deleteOne();
+
+    res.status(200).json({
+        success: true,
+        message: "Dish deleted successfully"
+    });
+});
