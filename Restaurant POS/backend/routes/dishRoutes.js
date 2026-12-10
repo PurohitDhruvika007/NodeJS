@@ -14,16 +14,37 @@ import protect from "../middleware/authMiddleware.js";
 import authorizeRoles from "../middleware/roleMiddleware.js";
 import upload from "../middleware/uploadMiddleware.js";
 
+import {
+    createDishValidator,
+    updateDishValidator
+} from "../validators/dishValidator.js";
+
 const router = express.Router();
 
+// Public route
 router.get("/", getDishes);
 
+// Manager-only routes
 router.use(protect, authorizeRoles("Manager"));
 
-router.post("/", upload.single("image"), createDish);
+router.post(
+    "/",
+    upload.single("image"),
+    createDishValidator,
+    createDish
+);
+
 router.get("/:id", getDishById);
-router.put("/:id", upload.single("image"), updateDish);
+
+router.put(
+    "/:id",
+    upload.single("image"),
+    updateDishValidator,
+    updateDish
+);
+
 router.patch("/:id/availability", updateDishAvailability);
+
 router.delete("/:id", deleteDish);
 
 export default router;

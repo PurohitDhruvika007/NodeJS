@@ -59,12 +59,17 @@ export const updateUserValidator = [
         .normalizeEmail(),
 
     body("phone")
-        .optional()
         .trim()
         .notEmpty()
-        .withMessage("Phone cannot be empty")
+        .withMessage("Phone number is required")
         .matches(/^[0-9+\-\s()]{7,20}$/)
-        .withMessage("Enter a valid phone number"),
+        .withMessage("Enter a valid phone number")
+        .custom((value) => {
+            const digits = value.replace(/\D/g, "");
+
+            return digits.length >= 7 && digits.length <= 15;
+        })
+        .withMessage("Phone number must contain 7 to 15 digits"),
 
     validate
 ];

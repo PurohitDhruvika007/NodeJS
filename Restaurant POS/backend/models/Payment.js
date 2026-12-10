@@ -41,6 +41,10 @@ const paymentSchema = new mongoose.Schema(
         transactionReference: {
             type: String,
             default: ""
+        },
+        refundAt: {
+            type: Date,
+            default: null
         }
     },
     { timestamps: true }

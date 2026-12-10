@@ -6,6 +6,7 @@ import {
     getDishReport,
     getEmployeeReport,
     getGSTReport,
+    getProfitReport,
     exportExcelReport,
     exportPDFReport
 } from "../controllers/reportController.js";
@@ -22,6 +23,7 @@ router.get("/sales", getSalesReport);
 router.get("/dishes", getDishReport);
 router.get("/employees", getEmployeeReport);
 router.get("/gst", getGSTReport);
+router.get("/profit", getProfitReport);
 
 router.get("/export/excel", exportExcelReport);
 router.get("/export/pdf", exportPDFReport);

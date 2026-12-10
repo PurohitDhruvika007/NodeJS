@@ -1,5 +1,6 @@
 
 import express from "express";
+
 import {
     createOrder,
     getOrders,
@@ -10,16 +11,42 @@ import {
 import protect from "../middleware/authMiddleware.js";
 import authorizeRoles from "../middleware/roleMiddleware.js";
 
+import {
+    createOrderValidator,
+    updateOrderStatusValidator
+} from "../validators/orderValidator.js";
+
 const router = express.Router();
 
 router.use(protect);
 
-router.post("/", authorizeRoles("Employee"), createOrder);
+// Employee creates orders
+router.post(
+    "/",
+    authorizeRoles("Employee"),
+    createOrderValidator,
+    createOrder
+);
 
-router.get("/", authorizeRoles("Manager", "Employee"), getOrders);
+// Manager and Employee view orders
+router.get(
+    "/",
+    authorizeRoles("Manager", "Employee"),
+    getOrders
+);
 
-router.get("/:id", authorizeRoles("Manager", "Employee"), getOrderById);
+router.get(
+    "/:id",
+    authorizeRoles("Manager", "Employee"),
+    getOrderById
+);
 
-router.patch("/:id/status", authorizeRoles("Manager", "Employee"), updateOrderStatus);
+// Manager and Employee update order status
+router.patch(
+    "/:id/status",
+    authorizeRoles("Manager", "Employee"),
+    updateOrderStatusValidator,
+    updateOrderStatus
+);
 
 export default router;

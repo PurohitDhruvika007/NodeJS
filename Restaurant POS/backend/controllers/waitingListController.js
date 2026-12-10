@@ -1,11 +1,15 @@
 
 import asyncHandler from "express-async-handler";
+import mongoose from "mongoose";
+import crypto from "crypto";
+
 import WaitingList from "../models/WaitingList.js";
 import Table from "../models/Table.js";
 import { createNotification } from "../services/notificationService.js";
 
 const generateTokenNumber = () => {
-    return `WAIT-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const randomPart = crypto.randomBytes(4).toString("hex").toUpperCase();
+    return `WAIT-${Date.now()}-${randomPart}`;
 };
 
 // Add Customer to Waiting List
@@ -33,14 +37,18 @@ const addToWaitingList = asyncHandler(async (req, res) => {
 
     if (suitableTable) {
         res.status(400);
-        throw new Error("A suitable table is already available. Please open a dining session.");
+        throw new Error(
+            "A suitable table is available. Please open a dining session instead."
+        );
     }
 
     const lastEntry = await WaitingList.findOne({
         status: { $in: ["Waiting", "Called"] }
     }).sort({ queuePosition: -1 });
 
-    const queuePosition = lastEntry ? lastEntry.queuePosition + 1 : 1;
+    const queuePosition = lastEntry
+        ? lastEntry.queuePosition + 1
+        : 1;
 
     const entry = await WaitingList.create({
         tokenNumber: generateTokenNumber(),
@@ -58,14 +66,14 @@ const addToWaitingList = asyncHandler(async (req, res) => {
     });
 });
 
-// Get Waiting List
+// Get Active Waiting List
 const getWaitingList = asyncHandler(async (req, res) => {
     const waitingList = await WaitingList.find({
         status: { $in: ["Waiting", "Called"] }
     })
         .populate("addedBy", "name")
-        .populate("table", "tableNumber name capacity")
-        .sort({ queuePosition: 1 });
+        .populate("table", "tableNumber name capacity status")
+        .sort({ queuePosition: 1, createdAt: 1 });
 
     res.status(200).json({
         success: true,
@@ -78,80 +86,217 @@ const getWaitingList = asyncHandler(async (req, res) => {
 const updateWaitingListStatus = asyncHandler(async (req, res) => {
     const { status, tableId } = req.body;
 
-    const allowedStatuses = ["Called", "Seated", "Cancelled"];
-
-    if (!allowedStatuses.includes(status)) {
+    if (!["Called", "Cancelled"].includes(status)) {
         res.status(400);
-        throw new Error("Invalid waiting list status.");
-    }
-
-    const entry = await WaitingList.findById(req.params.id);
-
-    if (!entry) {
-        res.status(404);
-        throw new Error("Waiting list entry not found.");
-    }
-
-    if (!["Waiting", "Called"].includes(entry.status)) {
-        res.status(400);
-        throw new Error("This waiting list entry is already closed.");
-    }
-
-    if (status === "Seated") {
-        if (!tableId) {
-            res.status(400);
-            throw new Error("Please select a table.");
-        }
-
-        const table = await Table.findOneAndUpdate(
-            {
-                _id: tableId,
-                isActive: true,
-                status: "Available",
-                currentSession: null,
-                capacity: { $gte: entry.customerCount }
-            },
-            {
-                $set: { status: "Reserved" }
-            },
-            { new: true }
+        throw new Error(
+            "Only Called or Cancelled can be updated here. A customer becomes Seated when their dining session opens."
         );
-
-        if (!table) {
-            res.status(400);
-            throw new Error("Selected table is unavailable or too small.");
-        }
-
-        entry.table = table._id;
-        entry.seatedAt = new Date();
     }
 
-    entry.status = status;
-    await entry.save();
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        res.status(400);
+        throw new Error("Invalid waiting-list ID.");
+    }
 
-    // Notify the employee who added this customer
-    if (status === "Called" || status === "Seated") {
+    if (tableId && !mongoose.Types.ObjectId.isValid(tableId)) {
+        res.status(400);
+        throw new Error("Invalid table ID.");
+    }
+
+    const dbSession = await mongoose.startSession();
+
+    let updatedEntry;
+    let notificationData = null;
+
+    try {
+        await dbSession.withTransaction(async () => {
+            const entry = await WaitingList.findById(
+                req.params.id
+            ).session(dbSession);
+
+            if (!entry) {
+                res.status(404);
+                throw new Error("Waiting-list entry not found.");
+            }
+
+            if (status === "Called") {
+                if (entry.status !== "Waiting") {
+                    res.status(400);
+                    throw new Error(
+                        "Only customers with Waiting status can be called."
+                    );
+                }
+
+                let table;
+
+                if (tableId) {
+                    table = await Table.findOne({
+                        _id: tableId,
+                        isActive: true,
+                        status: "Available",
+                        currentSession: null,
+                        capacity: { $gte: entry.customerCount }
+                    }).session(dbSession);
+                } else {
+                    table = await Table.findOne({
+                        isActive: true,
+                        status: "Available",
+                        currentSession: null,
+                        capacity: { $gte: entry.customerCount }
+                    })
+                        .sort({ capacity: 1, tableNumber: 1 })
+                        .session(dbSession);
+                }
+
+                if (!table) {
+                    res.status(400);
+                    throw new Error(
+                        "No suitable available table found for this customer."
+                    );
+                }
+
+                const reservedTable = await Table.findOneAndUpdate(
+                    {
+                        _id: table._id,
+                        isActive: true,
+                        status: "Available",
+                        currentSession: null,
+                        capacity: { $gte: entry.customerCount }
+                    },
+                    {
+                        $set: { status: "Reserved" }
+                    },
+                    {
+                        new: true,
+                        session: dbSession
+                    }
+                );
+
+                if (!reservedTable) {
+                    res.status(409);
+                    throw new Error(
+                        "The selected table is no longer available. Please try again."
+                    );
+                }
+
+                entry.status = "Called";
+                entry.table = reservedTable._id;
+
+                notificationData = {
+                    recipient: entry.addedBy,
+                    title: "Waiting Customer Called",
+                    message: `${entry.customerName} (Token ${entry.tokenNumber}) can now be seated at Table ${reservedTable.tableNumber}.`,
+                    type: "Waiting List",
+                    relatedId: entry._id
+                };
+            }
+
+            if (status === "Cancelled") {
+                if (!["Waiting", "Called"].includes(entry.status)) {
+                    res.status(400);
+                    throw new Error(
+                        "This waiting-list entry cannot be cancelled."
+                    );
+                }
+
+                if (entry.status === "Called" && entry.table) {
+                    const releasedTable = await Table.findOneAndUpdate(
+                        {
+                            _id: entry.table,
+                            status: "Reserved",
+                            currentSession: null
+                        },
+                        {
+                            $set: { status: "Available" }
+                        },
+                        {
+                            new: true,
+                            session: dbSession
+                        }
+                    );
+
+                    if (!releasedTable) {
+                        res.status(409);
+                        throw new Error(
+                            "The assigned table cannot be released. Please check its current status."
+                        );
+                    }
+
+                    // Find the earliest waiting customer suitable for this table
+                    const nextCustomer = await WaitingList.findOne({
+                        status: "Waiting",
+                        customerCount: {
+                            $lte: releasedTable.capacity
+                        }
+                    })
+                        .sort({ queuePosition: 1, createdAt: 1 })
+                        .session(dbSession);
+
+                    if (nextCustomer) {
+                        // Reserve the released table for the next customer
+                        const reservedTable = await Table.findOneAndUpdate(
+                            {
+                                _id: releasedTable._id,
+                                status: "Available",
+                                currentSession: null,
+                                isActive: true
+                            },
+                            {
+                                $set: { status: "Reserved" }
+                            },
+                            {
+                                new: true,
+                                session: dbSession
+                            }
+                        );
+
+                        if (reservedTable) {
+                            nextCustomer.status = "Called";
+                            nextCustomer.table = reservedTable._id;
+
+                            await nextCustomer.save({
+                                session: dbSession
+                            });
+
+                            notificationData = {
+                                recipient: nextCustomer.addedBy,
+                                title: "Waiting Customer Called",
+                                message: `${nextCustomer.customerName} (Token ${nextCustomer.tokenNumber}) can now be seated at Table ${reservedTable.tableNumber}.`,
+                                type: "Waiting List",
+                                relatedId: nextCustomer._id
+                            };
+                        }
+                    }
+                }
+
+                entry.status = "Cancelled";
+                entry.table = null;
+            }
+
+            await entry.save({ session: dbSession });
+
+            updatedEntry = entry;
+        });
+    } finally {
+        await dbSession.endSession();
+    }
+
+    // Send notification after successful transaction
+    if (notificationData) {
         try {
-            await createNotification({
-                recipient: entry.addedBy,
-                title: status === "Called"
-                    ? "Waiting Customer Called"
-                    : "Customer Seated",
-                message: status === "Called"
-                    ? `Customer ${entry.customerName} has been called. Token: ${entry.tokenNumber}.`
-                    : `Customer ${entry.customerName} has been seated. Token: ${entry.tokenNumber}.`,
-                type: "Waiting List",
-                relatedId: entry._id
-            });
+            await createNotification(notificationData);
         } catch (error) {
-            console.error("Waiting list notification failed:", error.message);
+            console.error(
+                "Waiting-list notification failed:",
+                error.message
+            );
         }
     }
 
     res.status(200).json({
         success: true,
-        message: `Waiting list status updated to ${status}.`,
-        waitingList: entry
+        message: `Waiting-list status updated to ${status}.`,
+        waitingList: updatedEntry
     });
 });
 

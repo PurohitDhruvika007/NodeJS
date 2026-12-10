@@ -7,12 +7,17 @@ const protect = asyncHandler(async (req, res, next) => {
     let token = req.cookies?.token;
 
     if (!token && req.headers.authorization?.startsWith("Bearer ")) {
-        token = req.headers.authorization.split(" ")[1];
+        token = req.headers.authorization.slice(7).trim();
     }
 
     if (!token) {
         res.status(401);
         throw new Error("Not authorized. Please login.");
+    }
+
+    if (!process.env.JWT_SECRET) {
+        res.status(500);
+        throw new Error("Authentication configuration error.");
     }
 
     let decoded;
@@ -24,7 +29,12 @@ const protect = asyncHandler(async (req, res, next) => {
         throw new Error("Invalid or expired token. Please login again.");
     }
 
-    const user = await User.findById(decoded.id);
+    if (!decoded || typeof decoded !== "object" || !decoded.id) {
+        res.status(401);
+        throw new Error("Invalid authentication token.");
+    }
+
+    const user = await User.findById(decoded.id).select("-password");
 
     if (!user || !user.isActive) {
         res.status(401);

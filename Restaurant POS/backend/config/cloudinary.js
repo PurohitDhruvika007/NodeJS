@@ -1,7 +1,4 @@
 
-import dotenv from "dotenv";
-dotenv.config();
-
 import { v2 as cloudinary } from "cloudinary";
 
 cloudinary.config({
@@ -21,6 +18,7 @@ export const uploadImage = async (fileBuffer, mimeType) => {
 
 export const deleteImage = async (publicId) => {
     if (!publicId) return;
+
     return await cloudinary.uploader.destroy(publicId);
 };
 

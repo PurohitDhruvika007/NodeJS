@@ -48,7 +48,9 @@ export const getTables = asyncHandler(async (req, res) => {
     if (status) filter.status = status;
     if (section) filter.section = section;
 
-    const tables = await Table.find(filter).sort({ tableNumber: 1 });
+    const tables = await Table.find(filter)
+        .populate("currentSession")
+        .sort({ tableNumber: 1 });
 
     res.status(200).json({
         success: true,
@@ -61,7 +63,7 @@ export const getTableById = asyncHandler(async (req, res) => {
     const table = await Table.findOne({
         _id: req.params.id,
         isActive: true
-    });
+    }).populate("currentSession");
 
     if (!table) {
         res.status(404);
@@ -109,6 +111,11 @@ export const updateTable = asyncHandler(async (req, res) => {
             throw new Error("Capacity must be a positive whole number");
         }
 
+        if (table.currentSession) {
+            res.status(400);
+            throw new Error("Cannot change table capacity during an active dining session");
+        }
+
         table.capacity = numericCapacity;
     }
 
@@ -139,6 +146,13 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
         throw new Error("Invalid table status");
     }
 
+    const isManager = req.user.role === "Manager";
+
+    if (!isManager && !["Available", "Cleaning"].includes(status)) {
+        res.status(403);
+        throw new Error("Employees cannot manually reserve or occupy tables");
+    }
+
     const table = await Table.findOne({
         _id: req.params.id,
         isActive: true
@@ -149,9 +163,19 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
         throw new Error("Table not found");
     }
 
+    if (status === "Occupied" && !table.currentSession) {
+        res.status(400);
+        throw new Error("Open a dining session before occupying this table");
+    }
+
     if (status === "Available" && table.currentSession) {
         res.status(400);
         throw new Error("Close the active dining session before making this table available");
+    }
+
+    if (status === "Reserved" && table.currentSession) {
+        res.status(400);
+        throw new Error("A table with an active dining session cannot be reserved");
     }
 
     const previousStatus = table.status;
@@ -188,22 +212,46 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
             );
 
             if (calledCustomer) {
-                waitingCustomerCalled = calledCustomer;
+                const reservedTable = await Table.findOneAndUpdate(
+                    {
+                        _id: table._id,
+                        status: "Available",
+                        currentSession: null
+                    },
+                    {
+                        status: "Reserved"
+                    },
+                    {
+                        new: true
+                    }
+                );
 
-                if (calledCustomer.addedBy) {
-                    try {
-                        await createNotification({
-                            recipient: calledCustomer.addedBy,
-                            title: "Waiting Customer Called",
-                            message: `${calledCustomer.customerName} (Token ${calledCustomer.tokenNumber}) can now be seated at Table ${table.tableNumber}.`,
-                            type: "Waiting List",
-                            relatedId: calledCustomer._id
-                        });
-                    } catch (error) {
-                        console.error(
-                            "Waiting-list notification failed:",
-                            error.message
-                        );
+                if (!reservedTable) {
+                    await WaitingList.findByIdAndUpdate(
+                        calledCustomer._id,
+                        {
+                            status: "Waiting",
+                            $unset: { table: 1 }
+                        }
+                    );
+                } else {
+                    waitingCustomerCalled = calledCustomer;
+
+                    if (calledCustomer.addedBy) {
+                        try {
+                            await createNotification({
+                                recipient: calledCustomer.addedBy,
+                                title: "Waiting Customer Called",
+                                message: `${calledCustomer.customerName} (Token ${calledCustomer.tokenNumber}) can now be seated at Table ${table.tableNumber}.`,
+                                type: "Waiting List",
+                                relatedId: calledCustomer._id
+                            });
+                        } catch (error) {
+                            console.error(
+                                "Waiting-list notification failed:",
+                                error.message
+                            );
+                        }
                     }
                 }
             }
@@ -213,7 +261,7 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
     res.status(200).json({
         success: true,
         message: "Table status updated successfully",
-        table,
+        table: await Table.findById(table._id),
         waitingCustomerCalled
     });
 });

@@ -7,17 +7,32 @@ import Table from "../models/Table.js";
 import Payment from "../models/Payment.js";
 
 const getDateRange = (days) => {
-    const date = new Date();
-    date.setHours(0, 0, 0, 0);
-    date.setDate(date.getDate() - (days - 1));
-    return date;
+    const now = new Date();
+
+    const istDate = new Date(
+        now.toLocaleString("en-US", {
+            timeZone: "Asia/Kolkata"
+        })
+    );
+
+    istDate.setHours(0, 0, 0, 0);
+    istDate.setDate(istDate.getDate() - (days - 1));
+
+    // Convert IST midnight to UTC
+    return new Date(istDate.getTime() - (5.5 * 60 * 60 * 1000));
 };
 
-const getPaymentPipeline = (employeeId = null, startDate = null, groupFormat = null) => {
+const getPaymentPipeline = (
+    employeeId = null,
+    startDate = null,
+    groupFormat = null
+) => {
     const pipeline = [
         {
             $match: {
-                status: "Success",
+                status: {
+                    $in: ["Success", "Refunded"]
+                },
                 ...(startDate ? { createdAt: { $gte: startDate } } : {})
             }
         },
@@ -29,7 +44,9 @@ const getPaymentPipeline = (employeeId = null, startDate = null, groupFormat = n
                 as: "orderData"
             }
         },
-        { $unwind: "$orderData" }
+        {
+            $unwind: "$orderData"
+        }
     ];
 
     if (employeeId) {
@@ -51,23 +68,71 @@ const getPaymentPipeline = (employeeId = null, startDate = null, groupFormat = n
                     }
                 }
                 : null,
-            totalRevenue: { $sum: "$amount" }
+
+            totalCollected: {
+                $sum: "$amount"
+            }
         }
     });
 
     if (groupFormat) {
-        pipeline.push({ $sort: { _id: 1 } });
+        pipeline.push({
+            $sort: { _id: 1 }
+        });
     }
 
     return pipeline;
 };
 
 const getRevenue = async (employeeId = null) => {
-    const result = await Payment.aggregate(
-        getPaymentPipeline(employeeId)
-    );
+    const collectionPipeline = getPaymentPipeline(employeeId);
 
-    return result[0]?.totalRevenue || 0;
+    const refundPipeline = [
+        {
+            $match: {
+                status: "Refunded",
+                refundAt: { $ne: null }
+            }
+        },
+        {
+            $lookup: {
+                from: "orders",
+                localField: "order",
+                foreignField: "_id",
+                as: "orderData"
+            }
+        },
+        {
+            $unwind: "$orderData"
+        }
+    ];
+
+    if (employeeId) {
+        refundPipeline.push({
+            $match: {
+                "orderData.employee": employeeId
+            }
+        });
+    }
+
+    refundPipeline.push({
+        $group: {
+            _id: null,
+            totalRefunded: {
+                $sum: "$amount"
+            }
+        }
+    });
+
+    const [collectionResult, refundResult] = await Promise.all([
+        Payment.aggregate(collectionPipeline),
+        Payment.aggregate(refundPipeline)
+    ]);
+
+    const collected = collectionResult[0]?.totalCollected || 0;
+    const refunded = refundResult[0]?.totalRefunded || 0;
+
+    return Number((collected - refunded).toFixed(2));
 };
 
 const getRevenueChart = async (
@@ -75,13 +140,100 @@ const getRevenueChart = async (
     startDate,
     groupFormat
 ) => {
-    return Payment.aggregate(
-        getPaymentPipeline(employeeId, startDate, groupFormat)
+    const collectionPipeline = getPaymentPipeline(
+        employeeId,
+        startDate,
+        groupFormat
+    );
+
+    const refundPipeline = [
+        {
+            $match: {
+                status: "Refunded",
+                refundAt: { $ne: null },
+                ...(startDate ? { refundAt: { $gte: startDate } } : {})
+            }
+        },
+        {
+            $lookup: {
+                from: "orders",
+                localField: "order",
+                foreignField: "_id",
+                as: "orderData"
+            }
+        },
+        {
+            $unwind: "$orderData"
+        }
+    ];
+
+    if (employeeId) {
+        refundPipeline.push({
+            $match: {
+                "orderData.employee": employeeId
+            }
+        });
+    }
+
+    refundPipeline.push(
+        {
+            $group: {
+                _id: {
+                    $dateToString: {
+                        format: groupFormat,
+                        date: "$refundAt",
+                        timezone: "Asia/Kolkata"
+                    }
+                },
+                totalRefunded: {
+                    $sum: "$amount"
+                }
+            }
+        },
+        {
+            $sort: { _id: 1 }
+        }
+    );
+
+    const [collections, refunds] = await Promise.all([
+        Payment.aggregate(collectionPipeline),
+        Payment.aggregate(refundPipeline)
+    ]);
+
+    const chartMap = new Map();
+
+    collections.forEach(item => {
+        chartMap.set(item._id, {
+            _id: item._id,
+            totalCollected: Number(item.totalCollected.toFixed(2)),
+            totalRefunded: 0,
+            totalRevenue: Number(item.totalCollected.toFixed(2))
+        });
+    });
+
+    refunds.forEach(item => {
+        const existing = chartMap.get(item._id) || {
+            _id: item._id,
+            totalCollected: 0,
+            totalRefunded: 0,
+            totalRevenue: 0
+        };
+
+        existing.totalRefunded = Number(item.totalRefunded.toFixed(2));
+
+        existing.totalRevenue = Number(
+            (existing.totalCollected - existing.totalRefunded).toFixed(2)
+        );
+
+        chartMap.set(item._id, existing);
+    });
+
+    return Array.from(chartMap.values()).sort((a, b) =>
+        a._id.localeCompare(b._id)
     );
 };
 
-// @desc Get Manager Dashboard Statistics
-// @route GET /api/dashboard/manager
+// Manager Dashboard
 export const getManagerDashboard = asyncHandler(async (req, res) => {
     const [
         totalEmployees,
@@ -106,33 +258,63 @@ export const getManagerDashboard = asyncHandler(async (req, res) => {
         employeePerformance,
         recentOrders
     ] = await Promise.all([
-        User.countDocuments({ role: "Employee", isActive: true }),
+        User.countDocuments({
+            role: "Employee",
+            isActive: true
+        }),
 
-        User.countDocuments({ role: "Manager", isActive: true }),
+        User.countDocuments({
+            role: "Manager",
+            isActive: true
+        }),
 
         Dish.countDocuments(),
 
-        Table.countDocuments({ isActive: true }),
+        Table.countDocuments({
+            isActive: true
+        }),
 
-        Table.countDocuments({ isActive: true, status: "Available" }),
+        Table.countDocuments({
+            isActive: true,
+            status: "Available"
+        }),
 
-        Table.countDocuments({ isActive: true, status: "Occupied" }),
+        Table.countDocuments({
+            isActive: true,
+            status: "Occupied"
+        }),
 
-        Table.countDocuments({ isActive: true, status: "Reserved" }),
+        Table.countDocuments({
+            isActive: true,
+            status: "Reserved"
+        }),
 
-        Table.countDocuments({ isActive: true, status: "Cleaning" }),
+        Table.countDocuments({
+            isActive: true,
+            status: "Cleaning"
+        }),
 
         Order.countDocuments(),
 
-        Order.countDocuments({ status: "Completed" }),
+        Order.countDocuments({
+            status: "Completed"
+        }),
 
-        Order.countDocuments({ status: "Pending" }),
+        Order.countDocuments({
+            status: "Pending"
+        }),
 
-        Order.countDocuments({ status: "Preparing" }),
+        Order.countDocuments({
+            status: "Preparing"
+        }),
 
-        Order.countDocuments({ status: "Ready" }),
+        Order.countDocuments({
+            status: "Ready"
+        }),
 
-        Order.countDocuments({ status: "Cancelled" }),
+        Order.countDocuments({
+            status: "Cancelled"
+        }),
 
         getRevenue(),
 
@@ -157,27 +339,40 @@ export const getManagerDashboard = asyncHandler(async (req, res) => {
         Order.aggregate([
             {
                 $match: {
-                    status: { $ne: "Cancelled" }
+                    status: { $ne: "Cancelled" },
+                    paymentStatus: "Paid"
                 }
             },
-            { $unwind: "$items" },
+            {
+                $unwind: "$items"
+            },
             {
                 $group: {
                     _id: "$items.name",
-                    totalQuantity: { $sum: "$items.quantity" },
+                    totalQuantity: {
+                        $sum: "$items.quantity"
+                    },
                     totalSales: {
                         $sum: "$items.subtotal"
                     }
                 }
             },
-            { $sort: { totalQuantity: -1 } },
-            { $limit: 5 },
+            {
+                $sort: {
+                    totalQuantity: -1
+                }
+            },
+            {
+                $limit: 5
+            },
             {
                 $project: {
                     _id: 0,
                     dishName: "$_id",
                     totalQuantity: 1,
-                    totalSales: 1
+                    totalSales: {
+                        $round: ["$totalSales", 2]
+                    }
                 }
             }
         ]),
@@ -186,7 +381,11 @@ export const getManagerDashboard = asyncHandler(async (req, res) => {
             {
                 $group: {
                     _id: "$employee",
-                    totalOrders: { $sum: 1 },
+
+                    totalOrders: {
+                        $sum: 1
+                    },
+
                     completedOrders: {
                         $sum: {
                             $cond: [
@@ -196,15 +395,22 @@ export const getManagerDashboard = asyncHandler(async (req, res) => {
                             ]
                         }
                     },
+
                     pendingOrders: {
                         $sum: {
                             $cond: [
-                                { $eq: ["$status", "Pending"] },
+                                {
+                                    $in: [
+                                        "$status",
+                                        ["Pending", "Preparing", "Ready"]
+                                    ]
+                                },
                                 1,
                                 0
                             ]
                         }
                     },
+
                     cancelledOrders: {
                         $sum: {
                             $cond: [
@@ -224,7 +430,88 @@ export const getManagerDashboard = asyncHandler(async (req, res) => {
                     as: "employee"
                 }
             },
-            { $unwind: "$employee" },
+            {
+                $unwind: "$employee"
+            },
+            {
+                $lookup: {
+                    from: "payments",
+                    let: {
+                        employeeId: "$_id"
+                    },
+                    pipeline: [
+                        {
+                            $match: {
+                                status: {
+                                    $in: ["Success", "Refunded"]
+                                }
+                            }
+                        },
+                        {
+                            $lookup: {
+                                from: "orders",
+                                let: {
+                                    orderId: "$order",
+                                    employeeId: "$$employeeId"
+                                },
+                                pipeline: [
+                                    {
+                                        $match: {
+                                            $expr: {
+                                                $and: [
+                                                    {
+                                                        $eq: [
+                                                            "$_id",
+                                                            "$$orderId"
+                                                        ]
+                                                    },
+                                                    {
+                                                        $eq: [
+                                                            "$employee",
+                                                            "$$employeeId"
+                                                        ]
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    }
+                                ],
+                                as: "matchedOrder"
+                            }
+                        },
+                        {
+                            $match: {
+                                "matchedOrder.0": {
+                                    $exists: true
+                                }
+                            }
+                        },
+                        {
+                            $group: {
+                                _id: null,
+                                totalCollected: {
+                                    $sum: "$amount"
+                                },
+                                totalRefunded: {
+                                    $sum: {
+                                        $cond: [
+                                            {
+                                                $eq: [
+                                                    "$status",
+                                                    "Refunded"
+                                                ]
+                                            },
+                                            "$amount",
+                                            0
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    as: "paymentSummary"
+                }
+            },
             {
                 $project: {
                     _id: 0,
@@ -233,10 +520,53 @@ export const getManagerDashboard = asyncHandler(async (req, res) => {
                     totalOrders: 1,
                     completedOrders: 1,
                     pendingOrders: 1,
-                    cancelledOrders: 1
+                    cancelledOrders: 1,
+
+                    totalCollected: {
+                        $ifNull: [
+                            {
+                                $arrayElemAt: [
+                                    "$paymentSummary.totalCollected",
+                                    0
+                                ]
+                            },
+                            0
+                        ]
+                    },
+
+                    totalRefunded: {
+                        $ifNull: [
+                            {
+                                $arrayElemAt: [
+                                    "$paymentSummary.totalRefunded",
+                                    0
+                                ]
+                            },
+                            0
+                        ]
+                    }
                 }
             },
-            { $sort: { totalOrders: -1 } }
+            {
+                $addFields: {
+                    netRevenue: {
+                        $round: [
+                            {
+                                $subtract: [
+                                    "$totalCollected",
+                                    "$totalRefunded"
+                                ]
+                            },
+                            2
+                        ]
+                    }
+                }
+            },
+            {
+                $sort: {
+                    totalOrders: -1
+                }
+            }
         ]),
 
         Order.find()
@@ -285,8 +615,7 @@ export const getManagerDashboard = asyncHandler(async (req, res) => {
     });
 });
 
-// @desc Get Employee Dashboard Statistics
-// @route GET /api/dashboard/employee
+// Employee Dashboard
 export const getEmployeeDashboard = asyncHandler(async (req, res) => {
     const employeeId = req.user._id;
 
@@ -303,7 +632,9 @@ export const getEmployeeDashboard = asyncHandler(async (req, res) => {
         monthlyRevenue,
         recentOrders
     ] = await Promise.all([
-        Order.countDocuments({ employee: employeeId }),
+        Order.countDocuments({
+            employee: employeeId
+        }),
 
         Order.countDocuments({
             employee: employeeId,
@@ -350,7 +681,9 @@ export const getEmployeeDashboard = asyncHandler(async (req, res) => {
             "%Y-%m"
         ),
 
-        Order.find({ employee: employeeId })
+        Order.find({
+            employee: employeeId
+        })
             .populate("table", "tableNumber name")
             .sort({ createdAt: -1 })
             .limit(8)

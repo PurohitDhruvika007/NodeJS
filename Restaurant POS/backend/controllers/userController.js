@@ -1,6 +1,23 @@
 
 import asyncHandler from "express-async-handler";
+import mongoose from "mongoose";
+
 import User from "../models/User.js";
+import Order from "../models/Order.js";
+import DiningSession from "../models/DiningSession.js";
+import Payment from "../models/Payment.js";
+import Invoice from "../models/Invoice.js";
+import Notification from "../models/Notification.js";
+import WaitingList from "../models/WaitingList.js";
+
+// Validate MongoDB ID
+const validateUserId = (id) => {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+        const error = new Error("Invalid user ID");
+        error.statusCode = 400;
+        throw error;
+    }
+};
 
 // Check whether another active manager exists
 const ensureAnotherActiveManager = async (userId) => {
@@ -17,6 +34,11 @@ const ensureAnotherActiveManager = async (userId) => {
         error.statusCode = 400;
         throw error;
     }
+};
+
+// Escape special regex characters
+const escapeRegex = (value) => {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 };
 
 // Create Manager or Employee
@@ -72,9 +94,17 @@ export const createUser = asyncHandler(async (req, res) => {
     });
 });
 
-// Get all users
+// Get all users with pagination and search
 export const getAllUsers = asyncHandler(async (req, res) => {
     const { role, search } = req.query;
+
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(
+        100,
+        Math.max(1, parseInt(req.query.limit, 10) || 20)
+    );
+
+    const skip = (page - 1) * limit;
 
     const filter = {};
 
@@ -88,25 +118,38 @@ export const getAllUsers = asyncHandler(async (req, res) => {
     }
 
     if (search) {
+        const safeSearch = escapeRegex(String(search).trim());
+
         filter.$or = [
-            { name: { $regex: search, $options: "i" } },
-            { email: { $regex: search, $options: "i" } }
+            { name: { $regex: safeSearch, $options: "i" } },
+            { email: { $regex: safeSearch, $options: "i" } }
         ];
     }
 
-    const users = await User.find(filter)
-        .select("-password")
-        .sort({ createdAt: -1 });
+    const [users, totalUsers] = await Promise.all([
+        User.find(filter)
+            .select("-password")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit),
+
+        User.countDocuments(filter)
+    ]);
 
     res.status(200).json({
         success: true,
         count: users.length,
+        totalUsers,
+        currentPage: page,
+        totalPages: Math.ceil(totalUsers / limit),
         users
     });
 });
 
 // Get single user
 export const getUserById = asyncHandler(async (req, res) => {
+    validateUserId(req.params.id);
+
     const user = await User.findById(req.params.id)
         .select("-password");
 
@@ -123,6 +166,8 @@ export const getUserById = asyncHandler(async (req, res) => {
 
 // Update user
 export const updateUser = asyncHandler(async (req, res) => {
+    validateUserId(req.params.id);
+
     const { name, email, phone, role } = req.body;
 
     const user = await User.findById(req.params.id);
@@ -187,6 +232,8 @@ export const updateUser = asyncHandler(async (req, res) => {
 
 // Activate or deactivate user
 export const updateUserStatus = asyncHandler(async (req, res) => {
+    validateUserId(req.params.id);
+
     const { isActive } = req.body;
 
     if (typeof isActive !== "boolean") {
@@ -211,15 +258,12 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
         throw new Error("You cannot deactivate your own account");
     }
 
-    if (
-        user.role === "Manager" &&
-        user.isActive &&
-        !isActive
-    ) {
+    if (user.role === "Manager" && user.isActive && !isActive) {
         await ensureAnotherActiveManager(user._id);
     }
 
     user.isActive = isActive;
+
     await user.save();
 
     res.status(200).json({
@@ -228,8 +272,41 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
     });
 });
 
-// Delete user
+// Check historical references before deletion
+const hasHistoricalRecords = async (userId) => {
+    const [
+        orders,
+        sessions,
+        payments,
+        invoices,
+        notifications,
+        waitingListEntries,
+        createdUsers
+    ] = await Promise.all([
+        Order.exists({ employee: userId }),
+        DiningSession.exists({ openedBy: userId }),
+        Payment.exists({ receivedBy: userId }),
+        Invoice.exists({ generatedBy: userId }),
+        Notification.exists({ recipient: userId }),
+        WaitingList.exists({ addedBy: userId }),
+        User.exists({ createdBy: userId })
+    ]);
+
+    return Boolean(
+        orders ||
+        sessions ||
+        payments ||
+        invoices ||
+        notifications ||
+        waitingListEntries ||
+        createdUsers
+    );
+};
+
+// Delete user only when no historical references exist
 export const deleteUser = asyncHandler(async (req, res) => {
+    validateUserId(req.params.id);
+
     const user = await User.findById(req.params.id);
 
     if (!user) {
@@ -249,6 +326,15 @@ export const deleteUser = asyncHandler(async (req, res) => {
 
     if (user.role === "Manager" && user.isActive) {
         await ensureAnotherActiveManager(user._id);
+    }
+
+    const hasRecords = await hasHistoricalRecords(user._id);
+
+    if (hasRecords) {
+        res.status(409);
+        throw new Error(
+            "This user has historical records and cannot be permanently deleted. Deactivate the account instead."
+        );
     }
 
     await user.deleteOne();
