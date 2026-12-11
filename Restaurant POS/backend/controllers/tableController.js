@@ -113,7 +113,21 @@ export const updateTable = asyncHandler(async (req, res) => {
 
         if (table.currentSession) {
             res.status(400);
-            throw new Error("Cannot change table capacity during an active dining session");
+            throw new Error(
+                "Cannot change table capacity during an active dining session"
+            );
+        }
+
+        if (
+            await WaitingList.exists({
+                status: "Called",
+                table: table._id
+            })
+        ) {
+            res.status(400);
+            throw new Error(
+                "Cannot change table capacity while a waiting-list customer is assigned to this table"
+            );
         }
 
         table.capacity = numericCapacity;
@@ -150,7 +164,9 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
 
     if (!isManager && !["Available", "Cleaning"].includes(status)) {
         res.status(403);
-        throw new Error("Employees cannot manually reserve or occupy tables");
+        throw new Error(
+            "Employees cannot manually reserve or occupy tables"
+        );
     }
 
     const table = await Table.findOne({
@@ -165,17 +181,38 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
 
     if (status === "Occupied" && !table.currentSession) {
         res.status(400);
-        throw new Error("Open a dining session before occupying this table");
+        throw new Error(
+            "Open a dining session before occupying this table"
+        );
     }
 
     if (status === "Available" && table.currentSession) {
         res.status(400);
-        throw new Error("Close the active dining session before making this table available");
+        throw new Error(
+            "Close the active dining session before making this table available"
+        );
     }
 
     if (status === "Reserved" && table.currentSession) {
         res.status(400);
-        throw new Error("A table with an active dining session cannot be reserved");
+        throw new Error(
+            "A table with an active dining session cannot be reserved"
+        );
+    }
+
+    // Protect tables assigned to called waiting-list customers.
+    if (["Available", "Cleaning"].includes(status)) {
+        const assignedCustomer = await WaitingList.findOne({
+            status: "Called",
+            table: table._id
+        });
+
+        if (assignedCustomer) {
+            res.status(400);
+            throw new Error(
+                "This table is reserved for a waiting-list customer. Seat or cancel that customer first."
+            );
+        }
     }
 
     const previousStatus = table.status;
@@ -202,8 +239,10 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
                     customerCount: { $lte: table.capacity }
                 },
                 {
-                    status: "Called",
-                    table: table._id
+                    $set: {
+                        status: "Called",
+                        table: table._id
+                    }
                 },
                 {
                     new: true,
@@ -219,7 +258,7 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
                         currentSession: null
                     },
                     {
-                        status: "Reserved"
+                        $set: { status: "Reserved" }
                     },
                     {
                         new: true
@@ -230,7 +269,7 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
                     await WaitingList.findByIdAndUpdate(
                         calledCustomer._id,
                         {
-                            status: "Waiting",
+                            $set: { status: "Waiting" },
                             $unset: { table: 1 }
                         }
                     );
@@ -279,7 +318,21 @@ export const deleteTable = asyncHandler(async (req, res) => {
 
     if (table.status !== "Available" || table.currentSession) {
         res.status(400);
-        throw new Error("Only available tables without an active session can be deleted");
+        throw new Error(
+            "Only available tables without an active session can be deleted"
+        );
+    }
+
+    const assignedCustomer = await WaitingList.findOne({
+        status: "Called",
+        table: table._id
+    });
+
+    if (assignedCustomer) {
+        res.status(400);
+        throw new Error(
+            "Cannot delete a table assigned to a waiting-list customer"
+        );
     }
 
     table.isActive = false;

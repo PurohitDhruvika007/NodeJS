@@ -1,0 +1,54 @@
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 25px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.status-active,
+.status-completed,
+.status-paid,
+.status-available,
+.status-confirmed {
+    background: #e8f5ed;
+    color: #198754;
+}
+
+.status-inactive,
+.status-cancelled,
+.status-rejected,
+.status-unpaid {
+    background: #fff0ef;
+    color: #b42318;
+}
+
+.status-pending,
+.status-waiting {
+    background: #fff5df;
+    color: #a66a00;
+}
+
+.status-processing,
+.status-occupied {
+    background: #e9f0f8;
+    color: #245b91;
+}
+
+.status-default {
+    background: #f0edf3;
+    color: #625d70;
+}
+
+@media (max-width: 480px) {
+    .status-badge {
+        min-height: 23px;
+        padding: 4px 8px;
+        font-size: 10px;
+    }
+}

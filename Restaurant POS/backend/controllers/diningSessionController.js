@@ -10,7 +10,7 @@ import { createNotification } from "../services/notificationService.js";
 const openDiningSession = asyncHandler(async (req, res) => {
     const { tableId, waitingListId } = req.body;
 
-    if (!mongoose.Types.ObjectId.isValid(tableId)) {
+    if (!tableId || !mongoose.Types.ObjectId.isValid(tableId)) {
         res.status(400);
         throw new Error("Invalid table ID.");
     }
@@ -70,8 +70,8 @@ const openDiningSession = asyncHandler(async (req, res) => {
                 customerPhone = waitingCustomer.customerPhone;
             } else {
                 customerCount = Number(req.body.customerCount);
-                customerName = req.body.customerName || "";
-                customerPhone = req.body.customerPhone || "";
+                customerName = req.body.customerName?.trim() || "";
+                customerPhone = req.body.customerPhone?.trim() || "";
 
                 if (
                     !Number.isInteger(customerCount) ||
@@ -133,7 +133,7 @@ const openDiningSession = asyncHandler(async (req, res) => {
             if (!updatedTable) {
                 res.status(409);
                 throw new Error(
-                    "This table is no longer available. Please try another table."
+                    "This table is no longer available. Please try again."
                 );
             }
 
@@ -420,7 +420,7 @@ const closeDiningSession = asyncHandler(async (req, res) => {
             await createNotification({
                 recipient: notificationRecipient,
                 title: "Waiting Customer Called",
-                message: `${waitingCustomerCalled.customerName} (Token ${waitingCustomerCalled.tokenNumber}) can now be seated at Table ${waitingCustomerCalled.table ? "assigned" : ""}.`,
+                message: `${waitingCustomerCalled.customerName} (Token ${waitingCustomerCalled.tokenNumber}) can now be seated at their reserved table.`,
                 type: "Waiting List",
                 relatedId: waitingCustomerCalled._id
             });

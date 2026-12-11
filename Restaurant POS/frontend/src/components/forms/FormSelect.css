@@ -1,0 +1,79 @@
+.form-select-group {
+    width: 100%;
+    margin-bottom: 20px;
+}
+
+.form-select-label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--text-color);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.form-select-group select {
+    width: 100%;
+    min-height: 46px;
+    padding: 0 13px;
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-md);
+    outline: none;
+    background-color: #ffffff;
+    color: var(--text-color);
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form-select-group select:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(28, 7, 112, 0.08);
+}
+
+.form-select-group select:disabled {
+    background-color: #f4f3f6;
+    cursor: not-allowed;
+}
+
+.form-select-group select:invalid {
+    color: var(--muted-text);
+}
+
+.form-select-group select option {
+    color: var(--text-color);
+    background: #ffffff;
+}
+
+.form-select-group select.form-select-error-border {
+    border-color: var(--danger-color);
+}
+
+.form-select-error,
+.form-select-helper {
+    display: block;
+    margin-top: 6px;
+    font-size: 11px;
+}
+
+.form-select-error {
+    color: var(--danger-color);
+}
+
+.form-select-helper {
+    color: var(--secondary-text);
+}
+
+@media (max-width: 600px) {
+    .form-select-group {
+        margin-bottom: 17px;
+    }
+
+    .form-select-label {
+        font-size: 12px;
+    }
+
+    .form-select-group select {
+        min-height: 44px;
+        font-size: 12px;
+    }
+}

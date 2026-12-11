@@ -1,0 +1,45 @@
+.main-layout {
+    width: 100%;
+    min-height: 100vh;
+    background: var(--body-background);
+}
+
+.main-layout-content {
+    min-height: 100vh;
+    margin-left: var(--sidebar-width);
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.main-page-content {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    padding: 28px 30px;
+}
+
+/* Tablet and Mobile */
+@media (max-width: 768px) {
+    .main-layout-content {
+        margin-left: 0;
+    }
+
+    .main-page-content {
+        padding: 22px 18px;
+    }
+}
+
+/* Mobile */
+@media (max-width: 600px) {
+    .main-page-content {
+        padding: 18px 14px;
+    }
+}
+
+/* Small Mobile */
+@media (max-width: 380px) {
+    .main-page-content {
+        padding: 14px 10px;
+    }
+}

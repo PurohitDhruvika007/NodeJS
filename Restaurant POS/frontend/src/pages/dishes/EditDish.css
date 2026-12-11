@@ -1,0 +1,410 @@
+.edit-dish-page {
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 10px 0 30px;
+    color: #20243a;
+    font-family: "Poppins", sans-serif;
+}
+
+.edit-dish-page-header {
+    margin-bottom: 25px;
+}
+
+.edit-dish-back-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0;
+    margin-bottom: 16px;
+    border: none;
+    background: transparent;
+    color: #62677b;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.edit-dish-back-button:hover {
+    color: #352477;
+}
+
+.edit-dish-page-header h1 {
+    margin: 0;
+    color: #20243a;
+    font-size: 27px;
+    font-weight: 700;
+}
+
+.edit-dish-page-header p {
+    margin: 7px 0 0;
+    color: #85899a;
+    font-size: 13px;
+}
+
+.edit-dish-form {
+    width: 100%;
+}
+
+.edit-dish-form-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr);
+    gap: 22px;
+    align-items: start;
+}
+
+.edit-dish-main-section,
+.edit-dish-side-section {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    min-width: 0;
+}
+
+.edit-dish-card {
+    padding: 24px;
+    background: #ffffff;
+    border: 1px solid #e9e8f0;
+    border-radius: 13px;
+    box-shadow: 0 3px 15px rgba(30, 25, 70, 0.035);
+}
+
+.edit-dish-card-header {
+    padding-bottom: 19px;
+    margin-bottom: 21px;
+    border-bottom: 1px solid #efedf4;
+}
+
+.edit-dish-card-header h2 {
+    margin: 0;
+    color: #292544;
+    font-size: 16px;
+    font-weight: 650;
+}
+
+.edit-dish-card-header p {
+    margin: 6px 0 0;
+    color: #9294a3;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.edit-dish-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.edit-dish-field {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-width: 0;
+}
+
+.edit-dish-field.full-width {
+    grid-column: 1 / -1;
+}
+
+.edit-dish-field label {
+    color: #414258;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.edit-dish-field label span {
+    color: #d34b5b;
+}
+
+.edit-dish-field input,
+.edit-dish-field select,
+.edit-dish-field textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 13px;
+    border: 1px solid #e3e2eb;
+    border-radius: 8px;
+    outline: none;
+    background: #ffffff;
+    color: #303047;
+    font-family: inherit;
+    font-size: 12px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.edit-dish-field input,
+.edit-dish-field select {
+    height: 44px;
+}
+
+.edit-dish-field textarea {
+    min-height: 110px;
+    resize: vertical;
+    line-height: 1.6;
+}
+
+.edit-dish-field input:focus,
+.edit-dish-field select:focus,
+.edit-dish-field textarea:focus {
+    border-color: #51429a;
+    box-shadow: 0 0 0 3px rgba(81, 66, 154, 0.09);
+}
+
+.edit-dish-field input::placeholder,
+.edit-dish-field textarea::placeholder {
+    color: #b0b1bd;
+}
+
+.edit-dish-field small {
+    color: #999aaa;
+    font-size: 10px;
+}
+
+.pricing-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.edit-dish-image-upload {
+    width: 100%;
+}
+
+.edit-dish-upload-label {
+    min-height: 190px;
+    padding: 20px;
+    border: 1.5px dashed #d4d0e6;
+    border-radius: 10px;
+    background: #faf9fd;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.edit-dish-upload-label:hover {
+    background: #f5f2fc;
+    border-color: #51429a;
+}
+
+.edit-dish-upload-label svg {
+    color: #51429a;
+    font-size: 30px;
+}
+
+.edit-dish-upload-label strong {
+    color: #393451;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.edit-dish-upload-label span {
+    color: #999aaa;
+    font-size: 10px;
+}
+
+.edit-dish-image-preview {
+    position: relative;
+    width: 100%;
+    height: 210px;
+    overflow: hidden;
+    border: 1px solid #e9e7ef;
+    border-radius: 10px;
+    background: #f5f4f8;
+}
+
+.edit-dish-image-preview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.edit-dish-remove-image {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 50%;
+    background: #c94b5b;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.edit-dish-remove-image:hover {
+    background: #a83242;
+}
+
+.edit-dish-change-image {
+    display: inline-flex;
+    justify-content: center;
+    width: 100%;
+    margin-top: 12px;
+    padding: 10px;
+    border: 1px solid #ded9ef;
+    border-radius: 8px;
+    background: #f8f7fc;
+    color: #51429a;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.edit-dish-change-image:hover {
+    background: #efecf9;
+}
+
+.edit-dish-availability {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.edit-dish-availability div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.edit-dish-availability strong {
+    color: #414258;
+    font-size: 12px;
+}
+
+.edit-dish-availability span {
+    color: #999aaa;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.edit-dish-availability input {
+    width: 42px;
+    height: 22px;
+    flex-shrink: 0;
+    accent-color: #51429a;
+    cursor: pointer;
+}
+
+.edit-dish-error {
+    padding: 13px 16px;
+    margin-bottom: 20px;
+    border: 1px solid #f5cdd1;
+    border-radius: 8px;
+    background: #fff0f1;
+    color: #a72f40;
+    font-size: 12px;
+}
+
+.edit-dish-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.edit-dish-form-actions button {
+    min-width: 125px;
+    height: 43px;
+    padding: 0 20px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.edit-dish-cancel-button {
+    border: 1px solid #dedde7;
+    background: #ffffff;
+    color: #55566b;
+}
+
+.edit-dish-cancel-button:hover {
+    background: #f6f5f9;
+}
+
+.edit-dish-submit-button {
+    border: 1px solid #352477;
+    background: #352477;
+    color: #ffffff;
+}
+
+.edit-dish-submit-button:hover {
+    background: #291b60;
+}
+
+.edit-dish-form-actions button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 900px) {
+    .edit-dish-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .edit-dish-side-section {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .edit-dish-page {
+        padding-top: 5px;
+    }
+
+    .edit-dish-page-header h1 {
+        font-size: 22px;
+    }
+
+    .edit-dish-card {
+        padding: 17px;
+    }
+
+    .edit-dish-fields,
+    .pricing-fields {
+        grid-template-columns: 1fr;
+        gap: 17px;
+    }
+
+    .edit-dish-field.full-width {
+        grid-column: auto;
+    }
+
+    .edit-dish-side-section {
+        grid-template-columns: 1fr;
+    }
+
+    .edit-dish-form-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .edit-dish-form-actions button {
+        width: 100%;
+    }
+}
+
+@media (max-width: 360px) {
+    .edit-dish-card {
+        padding: 14px;
+    }
+
+    .edit-dish-page-header h1 {
+        font-size: 20px;
+    }
+
+    .edit-dish-upload-label {
+        min-height: 160px;
+    }
+}

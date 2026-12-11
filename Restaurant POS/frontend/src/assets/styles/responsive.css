@@ -1,0 +1,57 @@
+/* Tablet Screens */
+@media (max-width: 1024px) {
+    :root {
+        --sidebar-width: 220px;
+    }
+}
+
+/* Mobile Screens */
+@media (max-width: 600px) {
+    body {
+        font-size: 12px;
+    }
+
+    .main-page-content {
+        padding: 16px 12px;
+    }
+
+    .app-header {
+        min-height: 70px;
+        padding: 12px 14px;
+    }
+
+    .login-card {
+        padding: 26px 20px;
+    }
+}
+
+/* Small Mobile Screens */
+@media (max-width: 380px) {
+    .main-page-content {
+        padding: 12px 10px;
+    }
+
+    .header-page-info h1 {
+        font-size: 16px;
+    }
+
+    .header-user-section {
+        gap: 8px;
+    }
+}
+
+/* Prevent Horizontal Overflow */
+html,
+body,
+#root {
+    width: 100%;
+    min-height: 100%;
+    overflow-x: hidden;
+}
+
+/* Responsive Tables */
+.table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}

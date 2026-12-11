@@ -1,0 +1,512 @@
+
+import { useEffect, useMemo, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
+import {
+    FaEye,
+    FaPlus,
+    FaSearch,
+    FaSyncAlt,
+    FaShoppingBag,
+    FaEdit,
+    FaTimes,
+    FaCreditCard
+} from "react-icons/fa";
+
+import {
+    fetchOrders,
+    cancelOrder,
+    updateOrderStatus
+} from "../../redux/slices/orderSlice";
+
+import Loader from "../../components/common/Loader";
+import StatusBadge from "../../components/common/StatusBadge";
+import { formatDate } from "../../utils/formatDate";
+import formatCurrency from "../../utils/formatCurrency";
+
+import "./Orders.css";
+
+const getNextStatuses = (status) => {
+    const transitions = {
+        Pending: ["Preparing"],
+        Preparing: ["Ready"],
+        Ready: ["Completed"],
+        Completed: [],
+        Cancelled: []
+    };
+
+    return transitions[status] || [];
+};
+
+const Orders = () => {
+    const dispatch = useDispatch();
+    const navigate = useNavigate();
+
+    const {
+        orders = [],
+        isLoading,
+        isError,
+        isCancelling,
+        isUpdating,
+        message
+    } = useSelector((state) => state.orders);
+
+    const { user } = useSelector((state) => state.auth);
+
+    const isManager = user?.role === "Manager";
+    const isEmployee = user?.role === "Employee";
+    const rolePath = isManager ? "manager" : "employee";
+
+    const [search, setSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState("All");
+    const [processingOrderId, setProcessingOrderId] = useState("");
+
+    useEffect(() => {
+        dispatch(fetchOrders());
+    }, [dispatch]);
+
+    const loadOrders = () => {
+        dispatch(fetchOrders());
+    };
+
+    const filteredOrders = useMemo(() => {
+        return orders.filter((order) => {
+            const searchText = search.trim().toLowerCase();
+
+            const matchesSearch =
+                !searchText ||
+                order.orderId?.toLowerCase().includes(searchText) ||
+                order.table?.tableNumber?.toString().includes(searchText) ||
+                order.employee?.name?.toLowerCase().includes(searchText);
+
+            const matchesStatus =
+                statusFilter === "All" ||
+                order.status === statusFilter;
+
+            return matchesSearch && matchesStatus;
+        });
+    }, [orders, search, statusFilter]);
+
+    const totalOrders = orders.length;
+
+    const pendingOrders = orders.filter(
+        (order) => order.status === "Pending"
+    ).length;
+
+    const preparingOrders = orders.filter(
+        (order) => order.status === "Preparing"
+    ).length;
+
+    const completedOrders = orders.filter(
+        (order) => order.status === "Completed"
+    ).length;
+
+    const getTotalItems = (items = []) => {
+        return items.reduce(
+            (total, item) => total + Number(item.quantity || 0),
+            0
+        );
+    };
+
+    const canEditOrder = (order) => {
+        return (
+            order.paymentStatus === "Unpaid" &&
+            Number(order.amountPaid || 0) === 0 &&
+            !["Cancelled", "Completed"].includes(order.status)
+        );
+    };
+
+    // Completed orders can still receive payment.
+    // Hide payment action only when cancelled or fully paid.
+    const canMakePayment = (order) => {
+        return (
+            isEmployee &&
+            order.status !== "Cancelled" &&
+            order.paymentStatus !== "Paid" &&
+            Number(order.totalAmount || 0) >
+            Number(order.amountPaid || 0)
+        );
+    };
+
+    const handleViewOrder = (order) => {
+        navigate(`/${rolePath}/orders/${order._id}`);
+    };
+
+    const handleEditOrder = (order) => {
+        navigate(`/${rolePath}/orders/${order._id}?action=edit`);
+    };
+
+    const handlePayment = (order) => {
+        navigate(`/${rolePath}/orders/${order._id}?action=payment`);
+    };
+
+    const handleCancelOrder = async (order) => {
+        const confirmed = window.confirm(
+            `Are you sure you want to cancel order ${order.orderId}?`
+        );
+
+        if (!confirmed) return;
+
+        setProcessingOrderId(order._id);
+
+        try {
+            await dispatch(cancelOrder(order._id)).unwrap();
+        } catch {
+            // Error is displayed through Redux state.
+        } finally {
+            setProcessingOrderId("");
+        }
+    };
+
+    const handleStatusChange = async (order, status) => {
+        if (
+            !status ||
+            status === order.status ||
+            !getNextStatuses(order.status).includes(status)
+        ) {
+            return;
+        }
+
+        setProcessingOrderId(order._id);
+
+        try {
+            await dispatch(
+                updateOrderStatus({
+                    id: order._id,
+                    status
+                })
+            ).unwrap();
+        } catch {
+            // Error is displayed through Redux state.
+        } finally {
+            setProcessingOrderId("");
+        }
+    };
+
+    if (isLoading && orders.length === 0) {
+        return <Loader />;
+    }
+
+    return (
+        <div className="orders-page">
+            <div className="orders-header">
+                <div>
+                    <h1>Orders</h1>
+                    <p>Manage and track restaurant orders.</p>
+                </div>
+
+                <div className="orders-header-actions">
+                    <button
+                        type="button"
+                        className="orders-refresh-btn"
+                        onClick={loadOrders}
+                        disabled={isLoading}
+                    >
+                        <FaSyncAlt />
+                        Refresh
+                    </button>
+
+                    {!isManager && (
+                        <button
+                            type="button"
+                            className="orders-create-btn"
+                            onClick={() =>
+                                navigate("/employee/orders/create")
+                            }
+                        >
+                            <FaPlus />
+                            Create Order
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            {isError && (
+                <div className="orders-error">
+                    {message || "Unable to process the order request."}
+                </div>
+            )}
+
+            {(isCancelling || isUpdating) && (
+                <div className="orders-processing">
+                    Updating order...
+                </div>
+            )}
+
+            <div className="orders-stats">
+                <div className="orders-stat-card">
+                    <div className="orders-stat-icon">
+                        <FaShoppingBag />
+                    </div>
+                    <div>
+                        <span>Total Orders</span>
+                        <h3>{totalOrders}</h3>
+                    </div>
+                </div>
+
+                <div className="orders-stat-card">
+                    <div className="orders-stat-icon pending">
+                        <FaShoppingBag />
+                    </div>
+                    <div>
+                        <span>Pending</span>
+                        <h3>{pendingOrders}</h3>
+                    </div>
+                </div>
+
+                <div className="orders-stat-card">
+                    <div className="orders-stat-icon preparing">
+                        <FaShoppingBag />
+                    </div>
+                    <div>
+                        <span>Preparing</span>
+                        <h3>{preparingOrders}</h3>
+                    </div>
+                </div>
+
+                <div className="orders-stat-card">
+                    <div className="orders-stat-icon completed">
+                        <FaShoppingBag />
+                    </div>
+                    <div>
+                        <span>Completed</span>
+                        <h3>{completedOrders}</h3>
+                    </div>
+                </div>
+            </div>
+
+            <div className="orders-content">
+                <div className="orders-toolbar">
+                    <div className="orders-search">
+                        <FaSearch />
+                        <input
+                            type="search"
+                            placeholder="Search order ID, table or employee..."
+                            value={search}
+                            onChange={(event) =>
+                                setSearch(event.target.value)
+                            }
+                        />
+                    </div>
+
+                    <select
+                        value={statusFilter}
+                        onChange={(event) =>
+                            setStatusFilter(event.target.value)
+                        }
+                    >
+                        <option value="All">All Status</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Preparing">Preparing</option>
+                        <option value="Ready">Ready</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Cancelled">Cancelled</option>
+                    </select>
+                </div>
+
+                {filteredOrders.length === 0 ? (
+                    <div className="orders-empty">
+                        <FaShoppingBag />
+                        <h3>No Orders Found</h3>
+                        <p>
+                            {orders.length === 0
+                                ? "There are no orders available yet."
+                                : "Try changing your search or status filter."}
+                        </p>
+                    </div>
+                ) : (
+                    <div className="orders-cards-grid">
+                        {filteredOrders.map((order) => {
+                            const editable = canEditOrder(order);
+                            const isProcessing =
+                                processingOrderId === order._id;
+
+                            const nextStatuses = getNextStatuses(order.status);
+
+                            const paymentStatus =
+                                order.paymentStatus || "Unpaid";
+
+                            return (
+                                <article
+                                    className="order-card"
+                                    key={order._id}
+                                >
+                                    <div className="order-card-header">
+                                        <div>
+                                            <span className="order-card-label">
+                                                Order ID
+                                            </span>
+                                            <h3>{order.orderId}</h3>
+                                        </div>
+
+                                        <StatusBadge status={order.status} />
+                                    </div>
+
+                                    <div className="order-card-info">
+                                        <div>
+                                            <span>Table</span>
+                                            <strong>
+                                                {order.table?.tableNumber
+                                                    ? `Table ${order.table.tableNumber}`
+                                                    : "-"}
+                                            </strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Employee</span>
+                                            <strong>
+                                                {order.employee?.name || "-"}
+                                            </strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Total Items</span>
+                                            <strong>
+                                                {getTotalItems(order.items)}
+                                            </strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Order Date</span>
+                                            <strong>
+                                                {formatDate(order.createdAt)}
+                                            </strong>
+                                        </div>
+                                    </div>
+
+                                    <div className="order-card-items">
+                                        <h4>Order Items</h4>
+
+                                        {order.items?.slice(0, 3).map((item, index) => (
+                                            <div
+                                                className="order-card-item"
+                                                key={`${order._id}-${item.dish || index}`}
+                                            >
+                                                <span>{item.name}</span>
+                                                <strong>
+                                                    × {item.quantity}
+                                                </strong>
+                                            </div>
+                                        ))}
+
+                                        {order.items?.length > 3 && (
+                                            <span className="order-more-items">
+                                                + {order.items.length - 3} more items
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <div className="order-card-payment">
+                                        <div>
+                                            <span>Order Amount</span>
+                                            <strong>
+                                                {formatCurrency(order.totalAmount)}
+                                            </strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Paid</span>
+                                            <strong>
+                                                {formatCurrency(order.amountPaid || 0)}
+                                            </strong>
+                                        </div>
+
+                                        <div>
+                                            <span>Payment Status</span>
+                                            <strong
+                                                className={`order-payment-status ${paymentStatus
+                                                    .toLowerCase()
+                                                    .replace(/\s+/g, "-")}`}
+                                            >
+                                                {paymentStatus}
+                                            </strong>
+                                        </div>
+                                    </div>
+
+                                    <div className="order-card-status-control">
+                                        <label htmlFor={`status-${order._id}`}>
+                                            Update Order Status
+                                        </label>
+
+                                        <select
+                                            id={`status-${order._id}`}
+                                            value={order.status}
+                                            disabled={
+                                                isProcessing ||
+                                                nextStatuses.length === 0
+                                            }
+                                            onChange={(event) =>
+                                                handleStatusChange(
+                                                    order,
+                                                    event.target.value
+                                                )
+                                            }
+                                        >
+                                            <option value={order.status}>
+                                                {order.status}
+                                            </option>
+
+                                            {nextStatuses.map((status) => (
+                                                <option
+                                                    key={status}
+                                                    value={status}
+                                                >
+                                                    {status}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div className="order-card-actions">
+                                        <button
+                                            type="button"
+                                            className="order-action-btn view"
+                                            onClick={() => handleViewOrder(order)}
+                                        >
+                                            <FaEye />
+                                            View
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            className="order-action-btn edit"
+                                            disabled={!editable || isProcessing}
+                                            onClick={() => handleEditOrder(order)}
+                                        >
+                                            <FaEdit />
+                                            Edit
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            className="order-action-btn cancel"
+                                            disabled={!editable || isProcessing}
+                                            onClick={() => handleCancelOrder(order)}
+                                        >
+                                            <FaTimes />
+                                            Cancel
+                                        </button>
+
+                                        {canMakePayment(order) && (
+                                            <button
+                                                type="button"
+                                                className="order-action-btn payment"
+                                                disabled={isProcessing}
+                                                onClick={() => handlePayment(order)}
+                                            >
+                                                <FaCreditCard />
+                                                Make Payment
+                                            </button>
+                                        )}
+                                    </div>
+                                </article>
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+};
+
+export default Orders;

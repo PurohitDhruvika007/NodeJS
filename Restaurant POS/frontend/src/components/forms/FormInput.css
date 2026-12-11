@@ -1,0 +1,112 @@
+.form-input-group {
+    width: 100%;
+    margin-bottom: 20px;
+}
+
+.form-input-label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--text-color);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.required-mark {
+    color: var(--danger-color);
+}
+
+.form-input-wrapper {
+    width: 100%;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--input-border);
+    border-radius: var(--radius-md);
+    background: #ffffff;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.form-input-wrapper:focus-within {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(28, 7, 112, 0.08);
+}
+
+.form-input-wrapper.has-error {
+    border-color: var(--danger-color);
+}
+
+.form-input-wrapper input {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 13px;
+    border: none;
+    outline: none;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--text-color);
+    font-size: 12px;
+}
+
+.form-input-wrapper input::placeholder {
+    color: var(--muted-text);
+}
+
+.form-input-wrapper input:disabled {
+    background: #f4f3f6;
+    cursor: not-allowed;
+}
+
+.form-input-wrapper input:read-only {
+    cursor: default;
+}
+
+.form-password-toggle {
+    width: 42px;
+    min-width: 42px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    color: var(--secondary-text);
+    font-size: 14px;
+}
+
+.form-password-toggle:hover:not(:disabled) {
+    color: var(--primary-color);
+}
+
+.form-password-toggle:disabled {
+    cursor: not-allowed;
+}
+
+.form-input-error {
+    display: block;
+    margin-top: 6px;
+    color: var(--danger-color);
+    font-size: 11px;
+}
+
+.form-input-helper {
+    display: block;
+    margin-top: 6px;
+    color: var(--secondary-text);
+    font-size: 11px;
+}
+
+@media (max-width: 600px) {
+    .form-input-group {
+        margin-bottom: 17px;
+    }
+
+    .form-input-label {
+        font-size: 12px;
+    }
+
+    .form-input-wrapper,
+    .form-input-wrapper input {
+        min-height: 44px;
+    }
+}

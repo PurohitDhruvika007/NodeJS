@@ -1,0 +1,303 @@
+.edit-table-page {
+    width: 100%;
+    min-width: 0;
+    padding: 24px;
+    font-family: "Poppins", sans-serif;
+    color: #202044;
+}
+
+.edit-table-header {
+    margin-bottom: 25px;
+}
+
+.edit-table-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 0;
+    margin-bottom: 18px;
+    border: none;
+    background: transparent;
+    color: #6255a5;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.edit-table-back:hover {
+    color: #35266f;
+}
+
+.edit-table-header h1 {
+    margin: 0;
+    color: #202044;
+    font-size: 25px;
+    font-weight: 700;
+}
+
+.edit-table-header p {
+    margin: 7px 0 0;
+    color: #85859b;
+    font-size: 13px;
+}
+
+.edit-table-card {
+    width: 100%;
+    max-width: 850px;
+    padding: 28px;
+    border: 1px solid #eae9f2;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 5px 20px rgba(32, 32, 68, 0.04);
+}
+
+.edit-table-card-heading {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding-bottom: 23px;
+    margin-bottom: 25px;
+    border-bottom: 1px solid #eeeeF4;
+}
+
+.edit-table-heading-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+    border-radius: 11px;
+    background: #efedf8;
+    color: #55458f;
+    font-size: 19px;
+}
+
+.edit-table-card-heading h2 {
+    margin: 0;
+    color: #252448;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.edit-table-card-heading p {
+    margin: 5px 0 0;
+    color: #88889c;
+    font-size: 12px;
+}
+
+.edit-table-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+}
+
+.edit-table-form-group {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 9px;
+}
+
+.edit-table-form-group label {
+    color: #393852;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.edit-table-form-group label span {
+    color: #d34d5b;
+}
+
+.edit-table-form-group input,
+.edit-table-form-group select {
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    padding: 0 13px;
+    border: 1px solid #e1e0eb;
+    border-radius: 8px;
+    outline: none;
+    background: #ffffff;
+    color: #33324e;
+    font-family: inherit;
+    font-size: 13px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.edit-table-form-group input::placeholder {
+    color: #aaa9b8;
+}
+
+.edit-table-form-group input:focus,
+.edit-table-form-group select:focus {
+    border-color: #7163ad;
+    box-shadow: 0 0 0 3px rgba(113, 99, 173, 0.10);
+}
+
+.edit-table-form-group small {
+    color: #d34d5b;
+    font-size: 11px;
+}
+
+.edit-table-note {
+    padding: 13px 15px;
+    margin-top: 25px;
+    border-radius: 8px;
+    background: #f5f4fa;
+    color: #66627f;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.edit-table-note strong {
+    color: #4b407e;
+}
+
+.edit-table-error-message {
+    padding: 12px 14px;
+    margin-bottom: 20px;
+    border: 1px solid #f0c8cd;
+    border-radius: 8px;
+    background: #fff3f4;
+    color: #b63847;
+    font-size: 12px;
+}
+
+.edit-table-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding-top: 24px;
+    margin-top: 25px;
+    border-top: 1px solid #eeeeF4;
+}
+
+.edit-table-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-width: 125px;
+    min-height: 43px;
+    padding: 0 18px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.edit-table-actions button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.edit-table-cancel-btn {
+    border: 1px solid #dedde8;
+    background: #ffffff;
+    color: #626178;
+}
+
+.edit-table-cancel-btn:hover:not(:disabled) {
+    background: #f5f4f9;
+}
+
+.edit-table-submit-btn {
+    border: 1px solid #514386;
+    background: #514386;
+    color: #ffffff;
+}
+
+.edit-table-submit-btn:hover:not(:disabled) {
+    border-color: #3e326f;
+    background: #3e326f;
+}
+
+.edit-table-error-state {
+    max-width: 850px;
+    padding: 35px 20px;
+    border: 1px solid #eae9f2;
+    border-radius: 12px;
+    background: #ffffff;
+    text-align: center;
+}
+
+.edit-table-error-state h3 {
+    margin: 0 0 8px;
+    color: #292747;
+    font-size: 17px;
+}
+
+.edit-table-error-state p {
+    margin: 0 0 18px;
+    color: #85859b;
+    font-size: 13px;
+}
+
+.edit-table-error-state button {
+    padding: 10px 18px;
+    border: none;
+    border-radius: 7px;
+    background: #514386;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+@media (max-width: 768px) {
+    .edit-table-page {
+        padding: 18px;
+    }
+
+    .edit-table-card {
+        padding: 22px;
+    }
+}
+
+@media (max-width: 560px) {
+    .edit-table-page {
+        padding: 14px;
+    }
+
+    .edit-table-header h1 {
+        font-size: 21px;
+    }
+
+    .edit-table-card {
+        padding: 18px;
+    }
+
+    .edit-table-form-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .edit-table-actions {
+        flex-direction: column-reverse;
+    }
+
+    .edit-table-actions button {
+        width: 100%;
+    }
+}
+
+@media (max-width: 360px) {
+    .edit-table-page {
+        padding: 10px;
+    }
+
+    .edit-table-card {
+        padding: 14px;
+    }
+
+    .edit-table-header h1 {
+        font-size: 19px;
+    }
+
+    .edit-table-card-heading {
+        gap: 10px;
+    }
+}

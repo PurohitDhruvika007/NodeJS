@@ -1,0 +1,367 @@
+.payments-page {
+    padding: 24px;
+    color: #20243a;
+    min-height: 100vh;
+}
+
+.payments-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 25px;
+}
+
+.payments-eyebrow {
+    color: #777c91;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+}
+
+.payments-header h2 {
+    font-size: 28px;
+    font-weight: 700;
+    margin: 5px 0;
+}
+
+.payments-header p,
+.payments-table-header p {
+    color: #85899b;
+    font-size: 13px;
+    margin: 0;
+}
+
+.payments-refresh-btn {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 17px;
+    background: #1c0770;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.payments-refresh-btn:disabled {
+    opacity: 0.6;
+}
+
+.payments-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.payment-stat-card {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    background: #fff;
+    padding: 21px;
+    border: 1px solid #e9eaf0;
+    border-radius: 12px;
+    min-width: 0;
+}
+
+.payment-stat-icon {
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    font-size: 19px;
+}
+
+.payment-stat-icon.collected {
+    background: #e9f7ef;
+    color: #18864b;
+}
+
+.payment-stat-icon.successful {
+    background: #eaf0ff;
+    color: #315acb;
+}
+
+.payment-stat-icon.refunded {
+    background: #fff1e8;
+    color: #d46b2c;
+}
+
+.payment-stat-icon.transactions {
+    background: #f0ecfb;
+    color: #6949b5;
+}
+
+.payment-stat-card span {
+    color: #85899b;
+    font-size: 12px;
+    display: block;
+    margin-bottom: 6px;
+}
+
+.payment-stat-card h3 {
+    color: #20243a;
+    font-size: 20px;
+    font-weight: 700;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.payments-content {
+    background: #fff;
+    border: 1px solid #e9eaf0;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.payments-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 19px;
+    border-bottom: 1px solid #ececf1;
+}
+
+.payments-search {
+    flex: 1;
+    min-width: 220px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid #e3e4eb;
+    border-radius: 8px;
+    padding: 0 12px;
+    color: #85899b;
+}
+
+.payments-search input {
+    width: 100%;
+    height: 40px;
+    border: none;
+    outline: none;
+    font-size: 13px;
+    color: #20243a;
+}
+
+.payments-toolbar select {
+    min-width: 130px;
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid #e3e4eb;
+    border-radius: 8px;
+    outline: none;
+    background: #fff;
+    color: #55596c;
+    font-size: 13px;
+}
+
+.payments-table-header {
+    padding: 19px;
+}
+
+.payments-table-header h4 {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0 0 5px;
+}
+
+.payments-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.payments-table {
+    width: 100%;
+    min-width: 950px;
+    border-collapse: collapse;
+}
+
+.payments-table th {
+    background: #f8f8fb;
+    color: #777c91;
+    padding: 14px 16px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.payments-table td {
+    padding: 15px 16px;
+    border-top: 1px solid #f0f0f4;
+    color: #55596c;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.payments-table tbody tr:hover {
+    background: #fafaff;
+}
+
+.payments-table td strong {
+    color: #292d43;
+    font-weight: 650;
+}
+
+.payment-method {
+    background: #f0eff8;
+    color: #51418c;
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.payment-amount {
+    color: #20243a !important;
+    font-weight: 700;
+}
+
+.payment-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.payment-status-success {
+    background: #e8f7ee;
+    color: #18864b;
+}
+
+.payment-status-refunded {
+    background: #fff1e8;
+    color: #c76528;
+}
+
+.payment-status-failed {
+    background: #fdecec;
+    color: #c43d3d;
+}
+
+.payment-refund-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: 1px solid #e9b6a9;
+    background: #fff;
+    color: #b64e39;
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.payment-refund-btn:hover {
+    background: #fff3f0;
+}
+
+.payment-refund-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.payment-no-action {
+    color: #a0a2ad;
+}
+
+.payments-empty {
+    text-align: center;
+    padding: 55px 15px;
+    color: #9295a5;
+}
+
+.payments-empty svg {
+    font-size: 28px;
+    margin-bottom: 12px;
+}
+
+.payments-empty h4 {
+    color: #35394e;
+    font-size: 15px;
+    font-weight: 650;
+}
+
+.payments-empty p {
+    font-size: 12px;
+    margin: 0;
+}
+
+.payments-alert {
+    padding: 12px 15px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    font-size: 13px;
+}
+
+.payments-alert-error {
+    background: #fff0f0;
+    border: 1px solid #f3caca;
+    color: #b52d2d;
+}
+
+.spin {
+    animation: paymentSpin 1s linear infinite;
+}
+
+@keyframes paymentSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 1100px) {
+    .payments-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 650px) {
+    .payments-page {
+        padding: 15px;
+    }
+
+    .payments-header {
+        align-items: flex-start;
+    }
+
+    .payments-header h2 {
+        font-size: 23px;
+    }
+
+    .payments-refresh-btn {
+        padding: 9px 11px;
+        font-size: 11px;
+    }
+
+    .payments-stats {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .payment-stat-card {
+        padding: 15px;
+    }
+
+    .payments-toolbar {
+        padding: 13px;
+    }
+
+    .payments-search {
+        flex-basis: 100%;
+    }
+
+    .payments-toolbar select {
+        flex: 1;
+        min-width: 0;
+    }
+}

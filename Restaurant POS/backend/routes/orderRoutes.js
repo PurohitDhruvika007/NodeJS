@@ -5,6 +5,8 @@ import {
     createOrder,
     getOrders,
     getOrderById,
+    updateOrder,
+    cancelOrder,
     updateOrderStatus
 } from "../controllers/orderController.js";
 
@@ -20,7 +22,7 @@ const router = express.Router();
 
 router.use(protect);
 
-// Employee creates orders
+// Create Order
 router.post(
     "/",
     authorizeRoles("Employee"),
@@ -28,25 +30,40 @@ router.post(
     createOrder
 );
 
-// Manager and Employee view orders
+// Get All Orders
 router.get(
     "/",
     authorizeRoles("Manager", "Employee"),
     getOrders
 );
 
-router.get(
+// Edit Order
+router.patch(
     "/:id",
     authorizeRoles("Manager", "Employee"),
-    getOrderById
+    updateOrder
 );
 
-// Manager and Employee update order status
+// Update Order Status
 router.patch(
     "/:id/status",
     authorizeRoles("Manager", "Employee"),
     updateOrderStatusValidator,
     updateOrderStatus
+);
+
+// Cancel Order
+router.patch(
+    "/:id/cancel",
+    authorizeRoles("Manager", "Employee"),
+    cancelOrder
+);
+
+// Get Single Order
+router.get(
+    "/:id",
+    authorizeRoles("Manager", "Employee"),
+    getOrderById
 );
 
 export default router;
