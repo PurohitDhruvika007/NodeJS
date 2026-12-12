@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 
@@ -32,6 +32,10 @@ function Login() {
     const [validationError, setValidationError] = useState("");
 
     useEffect(() => {
+        dispatch(resetAuthStatus());
+    }, [dispatch]);
+
+    useEffect(() => {
         if (!isAuthenticated || !user?.role) {
             return;
         }
@@ -44,10 +48,6 @@ function Login() {
             navigate(ROUTES.LOGIN, { replace: true });
         }
     }, [isAuthenticated, user, navigate]);
-
-    useEffect(() => {
-        dispatch(resetAuthStatus());
-    }, [dispatch]);
 
     const handleChange = (event) => {
         const { name, value } = event.target;
@@ -64,34 +64,37 @@ function Login() {
         }
     };
 
-    const handleSubmit = (event) => {
+    const handleSubmit = async (event) => {
         event.preventDefault();
+
+        if (isLoading) return;
 
         const email = formData.email.trim().toLowerCase();
         const password = formData.password;
 
         if (!email || !password) {
-            setValidationError(
-                "Please enter both email and password."
-            );
+            setValidationError("Please enter both email and password.");
             return;
         }
 
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            setValidationError(
-                "Please enter a valid email address."
-            );
+            setValidationError("Please enter a valid email address.");
             return;
         }
 
         setValidationError("");
+        dispatch(resetAuthStatus());
 
-        dispatch(
-            loginUser({
-                email,
-                password
-            })
-        );
+        try {
+            await dispatch(
+                loginUser({
+                    email,
+                    password
+                })
+            ).unwrap();
+        } catch {
+            // Redux manages and displays the login error.
+        }
     };
 
     return (
@@ -150,7 +153,7 @@ function Login() {
                                 className="login-error"
                                 role="alert"
                             >
-                                {validationError || message}
+                                {validationError || message || "Unable to sign in. Please try again."}
                             </div>
                         )}
 

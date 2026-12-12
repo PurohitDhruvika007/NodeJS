@@ -33,10 +33,10 @@
     justify-content: center;
     gap: 9px;
     padding: 0 15px;
-    border: 1px solid var(--primary-color, #1c0770);
-    border-radius: 7px;
-    background: var(--primary-color, #1c0770);
-    color: #ffffff;
+    border: 1px solid #1c0770;
+    border-radius: 8px;
+    background: #1c0770;
+    color: #fff;
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
@@ -44,7 +44,8 @@
 }
 
 .notifications-mark-all:hover:not(:disabled) {
-    background: #2d176f;
+    background: #321b91;
+    border-color: #321b91;
 }
 
 .notifications-mark-all:disabled {
@@ -66,8 +67,14 @@
     gap: 15px;
     padding: 19px;
     border: 1px solid var(--border-color, #e9e5ef);
-    border-radius: 10px;
-    background: #ffffff;
+    border-radius: 11px;
+    background: #fff;
+    transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.notification-summary-card:hover {
+    box-shadow: 0 5px 18px rgba(28, 7, 112, 0.06);
+    transform: translateY(-2px);
 }
 
 .notification-summary-icon {
@@ -77,9 +84,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 9px;
+    border-radius: 10px;
     background: #f0edfa;
-    color: var(--primary-color, #1c0770);
+    color: #1c0770;
     font-size: 17px;
 }
 
@@ -110,8 +117,8 @@
 .notifications-content {
     overflow: hidden;
     border: 1px solid var(--border-color, #e9e5ef);
-    border-radius: 10px;
-    background: #ffffff;
+    border-radius: 11px;
+    background: #fff;
 }
 
 .notifications-content-header {
@@ -167,9 +174,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 9px;
+    border-radius: 10px;
     background: #f0edfa;
-    color: var(--primary-color, #1c0770);
+    color: #1c0770;
     font-size: 15px;
 }
 
@@ -191,13 +198,14 @@
     color: var(--heading-color, #25213b);
     font-size: 13px;
     font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 .notification-unread-label {
     padding: 3px 8px;
     border-radius: 20px;
     background: #eee9ff;
-    color: var(--primary-color, #1c0770);
+    color: #1c0770;
     font-size: 9px;
     font-weight: 600;
 }
@@ -223,15 +231,15 @@
 }
 
 .notifications-item-actions button {
-    width: 33px;
-    height: 33px;
+    width: 34px;
+    height: 34px;
     display: flex;
     align-items: center;
     justify-content: center;
     border: 1px solid var(--border-color, #e9e5ef);
-    border-radius: 7px;
-    background: #ffffff;
-    color: var(--primary-color, #1c0770);
+    border-radius: 8px;
+    background: #fff;
+    color: #1c0770;
     font-size: 12px;
     cursor: pointer;
     transition: 0.2s ease;
@@ -239,6 +247,7 @@
 
 .notifications-item-actions button:hover:not(:disabled) {
     background: #f0edfa;
+    border-color: #d8cff2;
 }
 
 .notifications-item-actions button:disabled {
@@ -283,7 +292,9 @@
 }
 
 .notifications-state p {
+    max-width: 420px;
     font-size: 12px;
+    line-height: 1.6;
 }
 
 .notifications-state.error>svg {
@@ -291,20 +302,20 @@
 }
 
 .notifications-state.error button {
-    padding: 8px 16px;
+    padding: 9px 17px;
     border: none;
-    border-radius: 6px;
-    background: var(--primary-color, #1c0770);
-    color: #ffffff;
+    border-radius: 7px;
+    background: #1c0770;
+    color: #fff;
     font-size: 12px;
     cursor: pointer;
 }
 
 .notifications-loader {
-    width: 28px;
-    height: 28px;
+    width: 29px;
+    height: 29px;
     border: 3px solid #e9e5ef;
-    border-top-color: var(--primary-color, #1c0770);
+    border-top-color: #1c0770;
     border-radius: 50%;
     animation: notifications-spin 0.8s linear infinite;
 }
@@ -333,6 +344,10 @@
 
     .notifications-page-header h2 {
         font-size: 20px;
+    }
+
+    .notifications-mark-all {
+        width: 100%;
     }
 
     .notifications-summary {
@@ -369,5 +384,19 @@
 
     .notifications-content-header {
         padding: 15px;
+    }
+}
+
+@media (max-width: 380px) {
+    .notifications-page-item {
+        flex-wrap: wrap;
+    }
+
+    .notifications-page-details {
+        flex-basis: calc(100% - 50px);
+    }
+
+    .notifications-item-actions {
+        margin-left: 44px;
     }
 }

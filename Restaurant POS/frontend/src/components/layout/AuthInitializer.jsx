@@ -19,13 +19,24 @@ function AuthInitializer({ children }) {
 
         initialized.current = true;
 
-        dispatch(restoreSession()).finally(() => {
-            setIsChecking(false);
-        });
+        const initializeAuth = async () => {
+            try {
+                await dispatch(restoreSession());
+            } finally {
+                setIsChecking(false);
+            }
+        };
+
+        initializeAuth();
     }, [dispatch]);
 
     if (isChecking) {
-        return <Loader message="Verifying your session..." fullScreen />;
+        return (
+            <Loader
+                message="Verifying your session..."
+                fullScreen
+            />
+        );
     }
 
     return children;

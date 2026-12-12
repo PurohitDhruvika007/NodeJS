@@ -65,6 +65,8 @@ const initialState = {
     user: null,
     isAuthenticated: false,
     isLoading: true,
+    isLoggingOut: false,
+    isChangingPassword: false,
     isError: false,
     isSuccess: false,
     message: ""
@@ -85,6 +87,8 @@ const authSlice = createSlice({
             state.user = null;
             state.isAuthenticated = false;
             state.isLoading = false;
+            state.isLoggingOut = false;
+            state.isChangingPassword = false;
             state.isError = false;
             state.isSuccess = false;
             state.message = "";
@@ -93,8 +97,6 @@ const authSlice = createSlice({
 
     extraReducers: (builder) => {
         builder
-
-            // Login
             .addCase(loginUser.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
@@ -118,15 +120,14 @@ const authSlice = createSlice({
                 state.message = action.payload;
             })
 
-            // Logout
             .addCase(logoutUser.pending, (state) => {
-                state.isLoading = true;
+                state.isLoggingOut = true;
                 state.isError = false;
             })
             .addCase(logoutUser.fulfilled, (state) => {
                 state.user = null;
                 state.isAuthenticated = false;
-                state.isLoading = false;
+                state.isLoggingOut = false;
                 state.isError = false;
                 state.isSuccess = false;
                 state.message = "";
@@ -134,13 +135,12 @@ const authSlice = createSlice({
             .addCase(logoutUser.rejected, (state, action) => {
                 state.user = null;
                 state.isAuthenticated = false;
-                state.isLoading = false;
+                state.isLoggingOut = false;
                 state.isError = true;
                 state.isSuccess = false;
                 state.message = action.payload;
             })
 
-            // Restore session
             .addCase(restoreSession.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
@@ -160,22 +160,21 @@ const authSlice = createSlice({
                 state.message = action.payload;
             })
 
-            // Change password
             .addCase(updatePassword.pending, (state) => {
-                state.isLoading = true;
+                state.isChangingPassword = true;
                 state.isError = false;
                 state.isSuccess = false;
                 state.message = "";
             })
             .addCase(updatePassword.fulfilled, (state, action) => {
-                state.isLoading = false;
+                state.isChangingPassword = false;
                 state.isError = false;
                 state.isSuccess = true;
                 state.message =
                     action.payload.message || "Password changed successfully";
             })
             .addCase(updatePassword.rejected, (state, action) => {
-                state.isLoading = false;
+                state.isChangingPassword = false;
                 state.isError = true;
                 state.isSuccess = false;
                 state.message = action.payload;

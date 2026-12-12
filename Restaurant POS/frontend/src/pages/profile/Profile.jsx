@@ -19,8 +19,13 @@ import "./Profile.css";
 function Profile() {
     const dispatch = useDispatch();
 
-    const { user, isLoading, isError, isSuccess, message } =
-        useSelector((state) => state.auth);
+    const {
+        user,
+        isChangingPassword,
+        isError,
+        isSuccess,
+        message
+    } = useSelector((state) => state.auth);
 
     const [passwordData, setPasswordData] = useState({
         currentPassword: "",
@@ -54,39 +59,46 @@ function Profile() {
     const handlePasswordSubmit = async (event) => {
         event.preventDefault();
 
-        if (
-            !passwordData.currentPassword ||
-            !passwordData.newPassword ||
-            !passwordData.confirmPassword
-        ) {
+        const {
+            currentPassword,
+            newPassword,
+            confirmPassword
+        } = passwordData;
+
+        if (!currentPassword || !newPassword || !confirmPassword) {
             setValidationError("Please fill in all password fields.");
             return;
         }
 
-        if (passwordData.newPassword.length < 8) {
+        if (newPassword.length < 8) {
             setValidationError(
                 "New password must contain at least 8 characters."
             );
             return;
         }
 
-        if (passwordData.newPassword !== passwordData.confirmPassword) {
-            setValidationError("New password and confirm password do not match.");
+        if (newPassword !== confirmPassword) {
+            setValidationError(
+                "New password and confirm password do not match."
+            );
             return;
         }
 
-        if (passwordData.currentPassword === passwordData.newPassword) {
+        if (currentPassword === newPassword) {
             setValidationError(
                 "New password must be different from current password."
             );
             return;
         }
 
+        setValidationError("");
+        dispatch(resetAuthStatus());
+
         try {
             await dispatch(
                 updatePassword({
-                    currentPassword: passwordData.currentPassword,
-                    newPassword: passwordData.newPassword
+                    currentPassword,
+                    newPassword
                 })
             ).unwrap();
 
@@ -96,7 +108,7 @@ function Profile() {
                 confirmPassword: ""
             });
         } catch {
-            // Redux stores the API error message.
+            // Error message is managed by Redux.
         }
     };
 
@@ -116,7 +128,9 @@ function Profile() {
             <div className="profile-page-header">
                 <div>
                     <h2>My Profile</h2>
-                    <p>View your account information and manage your password.</p>
+                    <p>
+                        View your account information and manage your password.
+                    </p>
                 </div>
             </div>
 
@@ -146,7 +160,9 @@ function Profile() {
 
                             <div>
                                 <span>Full Name</span>
-                                <strong>{user?.name || "Not available"}</strong>
+                                <strong>
+                                    {user?.name || "Not available"}
+                                </strong>
                             </div>
                         </div>
 
@@ -157,7 +173,9 @@ function Profile() {
 
                             <div>
                                 <span>Email Address</span>
-                                <strong>{user?.email || "Not available"}</strong>
+                                <strong>
+                                    {user?.email || "Not available"}
+                                </strong>
                             </div>
                         </div>
 
@@ -168,7 +186,9 @@ function Profile() {
 
                             <div>
                                 <span>Account Role</span>
-                                <strong>{user?.role || "Not available"}</strong>
+                                <strong>
+                                    {user?.role || "Not available"}
+                                </strong>
                             </div>
                         </div>
 
@@ -189,7 +209,9 @@ function Profile() {
                     <div className="profile-card-header">
                         <div>
                             <h3>Change Password</h3>
-                            <p>Keep your account secure with a strong password.</p>
+                            <p>
+                                Keep your account secure with a strong password.
+                            </p>
                         </div>
 
                         <div className="profile-password-icon">
@@ -215,6 +237,7 @@ function Profile() {
                                 placeholder="Enter current password"
                                 autoComplete="current-password"
                                 required
+                                disabled={isChangingPassword}
                             />
                         </div>
 
@@ -233,6 +256,7 @@ function Profile() {
                                 autoComplete="new-password"
                                 minLength={8}
                                 required
+                                disabled={isChangingPassword}
                             />
 
                             <small>Use at least 8 characters.</small>
@@ -252,23 +276,27 @@ function Profile() {
                                 placeholder="Confirm new password"
                                 autoComplete="new-password"
                                 required
+                                disabled={isChangingPassword}
                             />
                         </div>
 
                         {validationError && (
-                            <div className="profile-message error">
+                            <div className="profile-message error" role="alert">
                                 {validationError}
                             </div>
                         )}
 
                         {isError && message && (
-                            <div className="profile-message error">
+                            <div className="profile-message error" role="alert">
                                 {message}
                             </div>
                         )}
 
                         {isSuccess && message && (
-                            <div className="profile-message success">
+                            <div
+                                className="profile-message success"
+                                role="status"
+                            >
                                 {message}
                             </div>
                         )}
@@ -276,10 +304,12 @@ function Profile() {
                         <button
                             type="submit"
                             className="profile-submit-button"
-                            disabled={isLoading}
+                            disabled={isChangingPassword}
                         >
                             <FaLock />
-                            {isLoading ? "Updating..." : "Update Password"}
+                            {isChangingPassword
+                                ? "Updating..."
+                                : "Update Password"}
                         </button>
                     </form>
                 </section>

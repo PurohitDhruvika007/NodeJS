@@ -19,7 +19,7 @@ function Header({ title = "Dashboard", onMenuClick }) {
     const dispatch = useDispatch();
     const navigate = useNavigate();
 
-    const { user, isLoading } = useSelector(
+    const { user, isLoggingOut } = useSelector(
         (state) => state.auth
     );
 
@@ -34,12 +34,13 @@ function Header({ title = "Dashboard", onMenuClick }) {
         : "/employee/notifications";
 
     const handleLogout = async () => {
+        if (isLoggingOut) return;
+
         try {
             await dispatch(logoutUser()).unwrap();
+            navigate("/login", { replace: true });
         } catch (error) {
             console.error("Logout failed:", error);
-        } finally {
-            navigate("/login", { replace: true });
         }
     };
 
@@ -95,11 +96,13 @@ function Header({ title = "Dashboard", onMenuClick }) {
                     type="button"
                     className="header-logout-button"
                     onClick={handleLogout}
-                    disabled={isLoading}
+                    disabled={isLoggingOut}
                     aria-label="Logout"
                 >
                     <FaSignOutAlt />
-                    <span>Logout</span>
+                    <span>
+                        {isLoggingOut ? "Logging out..." : "Logout"}
+                    </span>
                 </button>
             </div>
         </header>

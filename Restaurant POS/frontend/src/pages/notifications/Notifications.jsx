@@ -13,7 +13,8 @@ import {
     fetchNotifications,
     markNotificationAsRead,
     markAllNotificationsAsRead,
-    deleteNotification
+    deleteNotification,
+    resetNotificationStatus
 } from "../../redux/slices/notificationSlice";
 
 import "./Notifications.css";
@@ -24,20 +25,24 @@ function Notifications() {
     const {
         notifications = [],
         unreadCount = 0,
-        isLoading,
-        isUpdating,
-        isError,
-        message
-    } = useSelector((state) => state.notifications);
+        isLoading = false,
+        isUpdating = false,
+        isError = false,
+        message = ""
+    } = useSelector((state) => state.notifications || {});
 
     useEffect(() => {
         dispatch(fetchNotifications());
+
+        return () => {
+            dispatch(resetNotificationStatus());
+        };
     }, [dispatch]);
 
     const handleMarkAsRead = (notification) => {
         const id = notification._id || notification.id;
 
-        if (id && !notification.isRead) {
+        if (id && !notification.isRead && !isUpdating) {
             dispatch(markNotificationAsRead(id));
         }
     };
@@ -54,6 +59,11 @@ function Notifications() {
         if (id) {
             dispatch(deleteNotification(id));
         }
+    };
+
+    const handleRetry = () => {
+        dispatch(resetNotificationStatus());
+        dispatch(fetchNotifications());
     };
 
     const formatDate = (date) => {
@@ -74,12 +84,19 @@ function Notifications() {
         });
     };
 
+    const readCount = Math.max(
+        0,
+        notifications.length - unreadCount
+    );
+
     return (
         <div className="notifications-page">
             <div className="notifications-page-header">
                 <div>
                     <h2>Notifications</h2>
-                    <p>Stay updated with your restaurant activities.</p>
+                    <p>
+                        Stay updated with your restaurant activities.
+                    </p>
                 </div>
 
                 <button
@@ -89,7 +106,7 @@ function Notifications() {
                     disabled={unreadCount === 0 || isUpdating}
                 >
                     <FaCheckDouble />
-                    Mark All as Read
+                    {isUpdating ? "Please wait..." : "Mark All as Read"}
                 </button>
             </div>
 
@@ -123,7 +140,7 @@ function Notifications() {
 
                     <div>
                         <span>Read Notifications</span>
-                        <h3>{Math.max(0, notifications.length - unreadCount)}</h3>
+                        <h3>{readCount}</h3>
                     </div>
                 </div>
             </div>
@@ -143,14 +160,17 @@ function Notifications() {
                         <div className="notifications-loader" />
                         <p>Loading notifications...</p>
                     </div>
-                ) : isError ? (
+                ) : isError && notifications.length === 0 ? (
                     <div className="notifications-state error">
                         <FaBell />
-                        <p>{message || "Unable to load notifications."}</p>
+                        <h3>Unable to Load Notifications</h3>
+                        <p>
+                            {message || "Something went wrong. Please try again."}
+                        </p>
 
                         <button
                             type="button"
-                            onClick={() => dispatch(fetchNotifications())}
+                            onClick={handleRetry}
                         >
                             Try Again
                         </button>
@@ -159,7 +179,9 @@ function Notifications() {
                     <div className="notifications-state">
                         <FaRegBell />
                         <h3>No Notifications Yet</h3>
-                        <p>Your notifications will appear here.</p>
+                        <p>
+                            Your notifications will appear here.
+                        </p>
                     </div>
                 ) : (
                     <div className="notifications-page-list">

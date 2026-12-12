@@ -7,23 +7,12 @@ const getErrorMessage = (error) =>
     error.message ||
     "Something went wrong.";
 
-const getNotificationsData = (response) =>
-    response?.notifications ||
-    response?.data?.notifications ||
-    (Array.isArray(response) ? response : []);
-
-const getNotificationData = (response) =>
-    response?.notification ||
-    response?.data?.notification ||
-    response?.data ||
-    response;
-
 export const fetchNotifications = createAsyncThunk(
     "notifications/fetchNotifications",
-    async (params = {}, thunkAPI) => {
+    async (_, thunkAPI) => {
         try {
-            const response = await notificationService.getNotifications(params);
-            return getNotificationsData(response);
+            const response = await notificationService.getNotifications();
+            return response.notifications || [];
         } catch (error) {
             return thunkAPI.rejectWithValue(getErrorMessage(error));
         }
@@ -35,13 +24,7 @@ export const fetchUnreadCount = createAsyncThunk(
     async (_, thunkAPI) => {
         try {
             const response = await notificationService.getUnreadCount();
-
-            return (
-                response?.unreadCount ??
-                response?.count ??
-                response?.data?.unreadCount ??
-                0
-            );
+            return response.unreadCount ?? 0;
         } catch (error) {
             return thunkAPI.rejectWithValue(getErrorMessage(error));
         }
@@ -49,16 +32,13 @@ export const fetchUnreadCount = createAsyncThunk(
 );
 
 export const markNotificationAsRead = createAsyncThunk(
-    "notifications/markAsRead",
+    "notifications/markNotificationAsRead",
     async (id, thunkAPI) => {
         try {
             const response =
                 await notificationService.markNotificationAsRead(id);
 
-            return {
-                id,
-                notification: getNotificationData(response)
-            };
+            return response.notification;
         } catch (error) {
             return thunkAPI.rejectWithValue(getErrorMessage(error));
         }
@@ -66,11 +46,13 @@ export const markNotificationAsRead = createAsyncThunk(
 );
 
 export const markAllNotificationsAsRead = createAsyncThunk(
-    "notifications/markAllAsRead",
+    "notifications/markAllNotificationsAsRead",
     async (_, thunkAPI) => {
         try {
-            await notificationService.markAllNotificationsAsRead();
-            return true;
+            const response =
+                await notificationService.markAllNotificationsAsRead();
+
+            return response;
         } catch (error) {
             return thunkAPI.rejectWithValue(getErrorMessage(error));
         }
@@ -78,7 +60,7 @@ export const markAllNotificationsAsRead = createAsyncThunk(
 );
 
 export const deleteNotification = createAsyncThunk(
-    "notifications/delete",
+    "notifications/deleteNotification",
     async (id, thunkAPI) => {
         try {
             await notificationService.deleteNotification(id);
@@ -102,6 +84,7 @@ const initialState = {
 const notificationSlice = createSlice({
     name: "notifications",
     initialState,
+
     reducers: {
         resetNotificationStatus: (state) => {
             state.isError = false;
@@ -109,18 +92,12 @@ const notificationSlice = createSlice({
             state.message = "";
         },
 
-        clearNotifications: (state) => {
-            state.notifications = [];
-            state.unreadCount = 0;
-            state.isLoading = false;
-            state.isUpdating = false;
-            state.isError = false;
-            state.isSuccess = false;
-            state.message = "";
-        }
+        clearNotifications: () => initialState
     },
+
     extraReducers: (builder) => {
         builder
+            // Fetch notifications
             .addCase(fetchNotifications.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
@@ -129,6 +106,7 @@ const notificationSlice = createSlice({
             .addCase(fetchNotifications.fulfilled, (state, action) => {
                 state.isLoading = false;
                 state.notifications = action.payload;
+
                 state.unreadCount = action.payload.filter(
                     (notification) => !notification.isRead
                 ).length;
@@ -139,10 +117,16 @@ const notificationSlice = createSlice({
                 state.message = action.payload;
             })
 
+            // Fetch unread count
             .addCase(fetchUnreadCount.fulfilled, (state, action) => {
                 state.unreadCount = action.payload;
             })
+            .addCase(fetchUnreadCount.rejected, (state, action) => {
+                state.isError = true;
+                state.message = action.payload;
+            })
 
+            // Mark one notification as read
             .addCase(markNotificationAsRead.pending, (state) => {
                 state.isUpdating = true;
                 state.isError = false;
@@ -150,15 +134,26 @@ const notificationSlice = createSlice({
             .addCase(markNotificationAsRead.fulfilled, (state, action) => {
                 state.isUpdating = false;
 
-                const { id, notification } = action.payload;
+                const updatedNotification = action.payload;
+                const notificationId = updatedNotification._id;
 
-                state.notifications = state.notifications.map((item) =>
-                    (item._id || item.id) === id
-                        ? { ...item, ...notification, isRead: true }
-                        : item
+                const existingNotification = state.notifications.find(
+                    (notification) => notification._id === notificationId
                 );
 
-                state.unreadCount = Math.max(0, state.unreadCount - 1);
+                if (existingNotification && !existingNotification.isRead) {
+                    state.unreadCount = Math.max(
+                        0,
+                        state.unreadCount - 1
+                    );
+                }
+
+                state.notifications = state.notifications.map((notification) =>
+                    notification._id === notificationId
+                        ? updatedNotification
+                        : notification
+                );
+
                 state.isSuccess = true;
             })
             .addCase(markNotificationAsRead.rejected, (state, action) => {
@@ -167,18 +162,21 @@ const notificationSlice = createSlice({
                 state.message = action.payload;
             })
 
+            // Mark all notifications as read
             .addCase(markAllNotificationsAsRead.pending, (state) => {
                 state.isUpdating = true;
                 state.isError = false;
             })
             .addCase(markAllNotificationsAsRead.fulfilled, (state) => {
                 state.isUpdating = false;
+
                 state.notifications = state.notifications.map(
                     (notification) => ({
                         ...notification,
                         isRead: true
                     })
                 );
+
                 state.unreadCount = 0;
                 state.isSuccess = true;
             })
@@ -188,20 +186,24 @@ const notificationSlice = createSlice({
                 state.message = action.payload;
             })
 
+            // Delete notification
             .addCase(deleteNotification.fulfilled, (state, action) => {
                 const deletedNotification = state.notifications.find(
-                    (notification) =>
-                        (notification._id || notification.id) === action.payload
+                    (notification) => notification._id === action.payload
                 );
 
                 if (deletedNotification && !deletedNotification.isRead) {
-                    state.unreadCount = Math.max(0, state.unreadCount - 1);
+                    state.unreadCount = Math.max(
+                        0,
+                        state.unreadCount - 1
+                    );
                 }
 
                 state.notifications = state.notifications.filter(
-                    (notification) =>
-                        (notification._id || notification.id) !== action.payload
+                    (notification) => notification._id !== action.payload
                 );
+
+                state.isSuccess = true;
             })
             .addCase(deleteNotification.rejected, (state, action) => {
                 state.isError = true;

@@ -1,6 +1,7 @@
 
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
+
 import {
     FaChartPie,
     FaUsers,
@@ -11,7 +12,11 @@ import {
     FaCog
 } from "react-icons/fa";
 
-import { USER_ROLES, ROUTES, APP_CONFIG } from "../../utils/constants";
+import {
+    USER_ROLES,
+    ROUTES,
+    APP_CONFIG
+} from "../../utils/constants";
 
 import "./Sidebar.css";
 
@@ -77,7 +82,11 @@ const employeeMenu = [
 ];
 
 function Sidebar({ isOpen = false, onClose }) {
-    const { user } = useSelector((state) => state.auth);
+    const location = useLocation();
+
+    const { user } = useSelector(
+        (state) => state.auth
+    );
 
     const isManager = user?.role === USER_ROLES.MANAGER;
     const isEmployee = user?.role === USER_ROLES.EMPLOYEE;
@@ -87,6 +96,14 @@ function Sidebar({ isOpen = false, onClose }) {
         : isEmployee
             ? employeeMenu
             : [];
+
+    const isMenuItemActive = (path) => {
+        if (location.pathname === path) {
+            return true;
+        }
+
+        return location.pathname.startsWith(`${path}/`);
+    };
 
     return (
         <>
@@ -100,7 +117,8 @@ function Sidebar({ isOpen = false, onClose }) {
             )}
 
             <aside
-                className={`app-sidebar ${isOpen ? "sidebar-open" : ""}`}
+                className={`app-sidebar ${isOpen ? "sidebar-open" : ""
+                    }`}
             >
                 <div className="sidebar-brand">
                     <div className="sidebar-brand-icon">
@@ -115,7 +133,10 @@ function Sidebar({ isOpen = false, onClose }) {
 
                 <div className="sidebar-divider" />
 
-                <nav className="sidebar-navigation">
+                <nav
+                    className="sidebar-navigation"
+                    aria-label="Main navigation"
+                >
                     <span className="sidebar-section-title">
                         MAIN MENU
                     </span>
@@ -123,6 +144,7 @@ function Sidebar({ isOpen = false, onClose }) {
                     <div className="sidebar-menu">
                         {menuItems.map((item) => {
                             const Icon = item.icon;
+                            const isActive = isMenuItemActive(item.path);
 
                             return (
                                 <NavLink
@@ -130,12 +152,14 @@ function Sidebar({ isOpen = false, onClose }) {
                                     to={item.path}
                                     end
                                     onClick={onClose}
-                                    className={({ isActive }) =>
-                                        `sidebar-link ${isActive ? "active" : ""
-                                        }`
+                                    aria-current={
+                                        isActive ? "page" : undefined
                                     }
+                                    className={`sidebar-link ${isActive ? "active" : ""
+                                        }`}
                                 >
                                     <Icon className="sidebar-link-icon" />
+
                                     <span>{item.title}</span>
                                 </NavLink>
                             );

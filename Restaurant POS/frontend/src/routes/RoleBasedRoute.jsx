@@ -10,12 +10,19 @@ import "./RoleBasedRoute.css";
 function RoleBasedRoute({ allowedRoles = [], children }) {
     const location = useLocation();
 
-    const { user, isAuthenticated, isLoading } = useSelector(
-        (state) => state.auth
-    );
+    const {
+        user,
+        isAuthenticated,
+        isLoading
+    } = useSelector((state) => state.auth);
 
     if (isLoading) {
-        return <Loader message="Checking authentication..." fullScreen />;
+        return (
+            <Loader
+                message="Checking authentication..."
+                fullScreen
+            />
+        );
     }
 
     if (!isAuthenticated || !user) {
@@ -29,25 +36,19 @@ function RoleBasedRoute({ allowedRoles = [], children }) {
     }
 
     if (!allowedRoles.includes(user.role)) {
-        if (user.role === USER_ROLES.MANAGER) {
-            return (
-                <Navigate
-                    to={ROUTES.MANAGER_DASHBOARD}
-                    replace
-                />
-            );
-        }
+        const dashboardPath =
+            user.role === USER_ROLES.MANAGER
+                ? ROUTES.MANAGER_DASHBOARD
+                : user.role === USER_ROLES.EMPLOYEE
+                    ? ROUTES.EMPLOYEE_DASHBOARD
+                    : ROUTES.LOGIN;
 
-        if (user.role === USER_ROLES.EMPLOYEE) {
-            return (
-                <Navigate
-                    to={ROUTES.EMPLOYEE_DASHBOARD}
-                    replace
-                />
-            );
-        }
-
-        return <Navigate to={ROUTES.LOGIN} replace />;
+        return (
+            <Navigate
+                to={dashboardPath}
+                replace
+            />
+        );
     }
 
     return children;
