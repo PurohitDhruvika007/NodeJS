@@ -1,3 +1,4 @@
+
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 
@@ -17,12 +18,6 @@ import Tables from "../pages/tables/Tables";
 import AddTable from "../pages/tables/AddTable";
 import EditTable from "../pages/tables/EditTable";
 
-import WaitingList from "../pages/waiting-list/WaitingList";
-
-import Orders from "../pages/orders/Orders";
-import CreateOrder from "../pages/orders/CreateOrder";
-import OrderDetails from "../pages/orders/OrderDetails";
-
 import Users from "../pages/users/Users";
 import AddUser from "../pages/users/AddUser";
 import EditUser from "../pages/users/EditUser";
@@ -30,8 +25,16 @@ import EditUser from "../pages/users/EditUser";
 import Invoices from "../pages/invoices/Invoices";
 import InvoiceDetails from "../pages/invoices/InvoiceDetails";
 
-import Notifications from "../pages/notifications/Notifications";
 import RestaurantSettings from "../pages/settings/RestaurantSettings";
+
+import Notifications from "../pages/notifications/Notifications";
+import Profile from "../pages/profile/Profile";
+
+import WaitingList from "../pages/waiting-list/WaitingList";
+
+import Orders from "../pages/orders/Orders";
+import CreateOrder from "../pages/orders/CreateOrder";
+import OrderDetails from "../pages/orders/OrderDetails";
 
 import RoleBasedRoute from "./RoleBasedRoute";
 import MainLayout from "../components/layout/MainLayout";
@@ -80,6 +83,21 @@ function AppRoutes() {
                 />
 
                 <Route
+                    path="/manager/employees"
+                    element={<Users />}
+                />
+
+                <Route
+                    path="/manager/employees/add"
+                    element={<AddUser />}
+                />
+
+                <Route
+                    path="/manager/employees/edit/:id"
+                    element={<EditUser />}
+                />
+
+                <Route
                     path="/manager/categories"
                     element={<CategoryManagement />}
                 />
@@ -115,21 +133,6 @@ function AppRoutes() {
                 />
 
                 <Route
-                    path="/manager/employees"
-                    element={<Users />}
-                />
-
-                <Route
-                    path="/manager/employees/add"
-                    element={<AddUser />}
-                />
-
-                <Route
-                    path="/manager/employees/edit/:id"
-                    element={<EditUser />}
-                />
-
-                <Route
                     path="/manager/invoices"
                     element={<Invoices />}
                 />
@@ -140,13 +143,18 @@ function AppRoutes() {
                 />
 
                 <Route
+                    path="/manager/settings"
+                    element={<RestaurantSettings />}
+                />
+
+                <Route
                     path="/manager/notifications"
                     element={<Notifications />}
                 />
 
                 <Route
-                    path="/manager/settings"
-                    element={<RestaurantSettings />}
+                    path="/manager/profile"
+                    element={<Profile />}
                 />
             </Route>
 
@@ -191,6 +199,11 @@ function AppRoutes() {
                 <Route
                     path="/employee/notifications"
                     element={<Notifications />}
+                />
+
+                <Route
+                    path="/employee/profile"
+                    element={<Profile />}
                 />
             </Route>
 

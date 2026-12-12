@@ -194,3 +194,72 @@
         gap: 6px;
     }
 }
+
+
+.header-profile-button {
+    min-height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 13px;
+    border: 1px solid #e4e0eb;
+    border-radius: 6px;
+    background: #ffffff;
+    color: var(--primary-color);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.header-profile-button:hover {
+    background: var(--primary-light);
+    border-color: var(--primary-color);
+}
+
+@media (max-width: 600px) {
+    .header-profile-button {
+        width: 36px;
+        min-height: 36px;
+        padding: 0;
+    }
+
+    .header-profile-button span {
+        display: none;
+    }
+}
+
+.header-profile-button {
+    min-height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 12px;
+    border: 1px solid #e4e0eb;
+    border-radius: 6px;
+    background: #ffffff;
+    color: var(--primary-color);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.header-profile-button:hover {
+    background: var(--primary-light);
+    border-color: var(--primary-color);
+}
+
+@media (max-width: 600px) {
+    .header-profile-button {
+        width: 36px;
+        min-height: 36px;
+        padding: 0;
+    }
+
+    .header-profile-button span {
+        display: none;
+    }
+}

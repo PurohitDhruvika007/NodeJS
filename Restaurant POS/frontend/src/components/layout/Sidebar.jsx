@@ -1,15 +1,13 @@
+
 import { NavLink } from "react-router-dom";
 import { useSelector } from "react-redux";
-
 import {
     FaChartPie,
+    FaUsers,
     FaLayerGroup,
     FaUtensils,
     FaChair,
-    FaClipboardList,
-    FaShoppingCart,
     FaFileInvoice,
-    FaUsers,
     FaCog
 } from "react-icons/fa";
 
@@ -69,16 +67,16 @@ const employeeMenu = [
     {
         title: "Waiting List",
         path: "/employee/waiting-list",
-        icon: FaClipboardList
+        icon: FaUsers
     },
     {
         title: "Orders",
         path: "/employee/orders",
-        icon: FaShoppingCart
+        icon: FaUtensils
     }
 ];
 
-function Sidebar() {
+function Sidebar({ isOpen = false, onClose }) {
     const { user } = useSelector((state) => state.auth);
 
     const isManager = user?.role === USER_ROLES.MANAGER;
@@ -91,60 +89,77 @@ function Sidebar() {
             : [];
 
     return (
-        <aside className="app-sidebar">
-            <div className="sidebar-brand">
-                <div className="sidebar-brand-icon">S</div>
+        <>
+            {isOpen && (
+                <button
+                    type="button"
+                    className="sidebar-overlay"
+                    onClick={onClose}
+                    aria-label="Close navigation menu"
+                />
+            )}
 
-                <div className="sidebar-brand-content">
-                    <h2>{APP_CONFIG.NAME}</h2>
-                    <span>{APP_CONFIG.TAGLINE}</span>
-                </div>
-            </div>
+            <aside
+                className={`app-sidebar ${isOpen ? "sidebar-open" : ""}`}
+            >
+                <div className="sidebar-brand">
+                    <div className="sidebar-brand-icon">
+                        S
+                    </div>
 
-            <div className="sidebar-divider" />
-
-            <nav className="sidebar-navigation">
-                <span className="sidebar-section-title">
-                    MAIN MENU
-                </span>
-
-                <div className="sidebar-menu">
-                    {menuItems.map((item) => {
-                        const Icon = item.icon;
-
-                        return (
-                            <NavLink
-                                key={item.path}
-                                to={item.path}
-                                end
-                                className={({ isActive }) =>
-                                    `sidebar-link ${isActive ? "active" : ""}`
-                                }
-                            >
-                                <Icon className="sidebar-link-icon" />
-                                <span>{item.title}</span>
-                            </NavLink>
-                        );
-                    })}
-                </div>
-            </nav>
-
-            <div className="sidebar-footer">
-                <div className="sidebar-user-avatar">
-                    {user?.name?.charAt(0)?.toUpperCase() || "U"}
+                    <div className="sidebar-brand-content">
+                        <h2>{APP_CONFIG.NAME}</h2>
+                        <span>{APP_CONFIG.TAGLINE}</span>
+                    </div>
                 </div>
 
-                <div className="sidebar-user-info">
-                    <span className="sidebar-user-name">
-                        {user?.name || "User"}
+                <div className="sidebar-divider" />
+
+                <nav className="sidebar-navigation">
+                    <span className="sidebar-section-title">
+                        MAIN MENU
                     </span>
 
-                    <span className="sidebar-user-role">
-                        {user?.role || "Account"}
-                    </span>
+                    <div className="sidebar-menu">
+                        {menuItems.map((item) => {
+                            const Icon = item.icon;
+
+                            return (
+                                <NavLink
+                                    key={item.path}
+                                    to={item.path}
+                                    end
+                                    onClick={onClose}
+                                    className={({ isActive }) =>
+                                        `sidebar-link ${isActive ? "active" : ""
+                                        }`
+                                    }
+                                >
+                                    <Icon className="sidebar-link-icon" />
+                                    <span>{item.title}</span>
+                                </NavLink>
+                            );
+                        })}
+                    </div>
+                </nav>
+
+                <div className="sidebar-footer">
+                    <div className="sidebar-user-avatar">
+                        {user?.name?.charAt(0)?.toUpperCase() || "U"}
+                    </div>
+
+                    <div className="sidebar-user-info">
+                        <span className="sidebar-user-name">
+                            {user?.name || "User"}
+                        </span>
+
+                        <span className="sidebar-user-role">
+                            {user?.role || "Account"}
+                        </span>
+                    </div>
                 </div>
-            </div>
-        </aside>
+            </aside>
+        </>
     );
 }
 

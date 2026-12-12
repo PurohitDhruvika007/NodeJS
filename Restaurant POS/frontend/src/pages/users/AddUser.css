@@ -1,0 +1,348 @@
+.add-user-page {
+    width: 100%;
+    padding: 24px;
+    color: #29243d;
+    font-family: "Poppins", sans-serif;
+}
+
+.add-user-page-header {
+    margin-bottom: 24px;
+}
+
+.add-user-back-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    margin-bottom: 15px;
+    border: none;
+    background: transparent;
+    color: #716a85;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.add-user-back-button:hover {
+    color: #1c0770;
+}
+
+.add-user-page-header h1 {
+    margin: 0 0 7px;
+    color: #1c0770;
+    font-size: 25px;
+    font-weight: 700;
+}
+
+.add-user-page-header p {
+    margin: 0;
+    color: #858096;
+    font-size: 12px;
+}
+
+.add-user-form {
+    width: 100%;
+    max-width: 1000px;
+}
+
+.add-user-card {
+    padding: 25px;
+    margin-bottom: 18px;
+    border: 1px solid #eeecf3;
+    border-radius: 11px;
+    background: #ffffff;
+    box-shadow: 0 3px 14px rgba(32, 20, 75, 0.035);
+}
+
+.add-user-card-header {
+    padding-bottom: 20px;
+    margin-bottom: 22px;
+    border-bottom: 1px solid #f0eef4;
+}
+
+.add-user-card-header h2 {
+    margin: 0 0 6px;
+    color: #302a45;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.add-user-card-header p {
+    margin: 0;
+    color: #918ba1;
+    font-size: 11px;
+}
+
+.add-user-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px 20px;
+}
+
+.add-user-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 8px;
+}
+
+.add-user-field label {
+    color: #51496b;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.add-user-field label span {
+    color: #c65345;
+}
+
+.add-user-field>input,
+.add-user-password-wrapper input {
+    width: 100%;
+    height: 43px;
+    padding: 0 13px;
+    border: 1px solid #e8e5ef;
+    border-radius: 8px;
+    outline: none;
+    background: #ffffff;
+    color: #302a45;
+    font-family: inherit;
+    font-size: 11px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.add-user-field>input:focus,
+.add-user-password-wrapper input:focus {
+    border-color: #1c0770;
+    box-shadow: 0 0 0 3px rgba(28, 7, 112, 0.06);
+}
+
+.add-user-field>input::placeholder,
+.add-user-password-wrapper input::placeholder {
+    color: #aaa5b6;
+}
+
+.add-user-field>input:disabled {
+    background: #f7f6fa;
+    color: #81799a;
+    cursor: not-allowed;
+}
+
+.add-user-field small {
+    color: #9993a7;
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+.add-user-password-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.add-user-password-wrapper input {
+    padding-right: 43px;
+}
+
+.add-user-password-wrapper button {
+    position: absolute;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px;
+    border: none;
+    background: transparent;
+    color: #918ba1;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.add-user-password-wrapper button:hover {
+    color: #1c0770;
+}
+
+.add-user-status-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+}
+
+.add-user-status-content {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+}
+
+.add-user-status-content strong {
+    display: block;
+    margin-bottom: 5px;
+    color: #302a45;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.add-user-status-content p {
+    margin: 0;
+    color: #918ba1;
+    font-size: 10px;
+}
+
+.add-user-switch {
+    position: relative;
+    display: inline-block;
+    width: 42px;
+    height: 23px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+.add-user-switch input {
+    width: 0;
+    height: 0;
+    opacity: 0;
+}
+
+.add-user-switch-slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 20px;
+    background: #d8d5df;
+    transition: background 0.2s ease;
+}
+
+.add-user-switch-slider::before {
+    position: absolute;
+    bottom: 3px;
+    left: 3px;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: #ffffff;
+    content: "";
+    transition: transform 0.2s ease;
+}
+
+.add-user-switch input:checked+.add-user-switch-slider {
+    background: #21845c;
+}
+
+.add-user-switch input:checked+.add-user-switch-slider::before {
+    transform: translateX(19px);
+}
+
+.add-user-switch input:focus-visible+.add-user-switch-slider {
+    outline: 3px solid rgba(28, 7, 112, 0.15);
+    outline-offset: 2px;
+}
+
+.add-user-status-label {
+    padding: 6px 11px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.add-user-status-label.active {
+    background: #e8f6ef;
+    color: #21845c;
+}
+
+.add-user-status-label.inactive {
+    background: #f1eff4;
+    color: #81799a;
+}
+
+.add-user-error {
+    padding: 12px 15px;
+    margin-bottom: 18px;
+    border: 1px solid #f2d3ce;
+    border-radius: 8px;
+    background: #fff3f1;
+    color: #b94c3e;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+.add-user-form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    padding-top: 5px;
+}
+
+.add-user-form-actions button {
+    min-width: 125px;
+    min-height: 42px;
+    padding: 0 18px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.add-user-cancel-button {
+    border-color: #e8e5ef !important;
+    background: #ffffff;
+    color: #625c73;
+}
+
+.add-user-cancel-button:hover {
+    background: #f7f6fa;
+}
+
+.add-user-submit-button {
+    background: #1c0770;
+    color: #ffffff;
+}
+
+.add-user-submit-button:hover {
+    background: #2c168a;
+}
+
+.add-user-form-actions button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 650px) {
+    .add-user-page {
+        padding: 16px;
+    }
+
+    .add-user-page-header h1 {
+        font-size: 21px;
+    }
+
+    .add-user-card {
+        padding: 18px;
+    }
+
+    .add-user-fields {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .add-user-status-card {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .add-user-status-content {
+        gap: 12px;
+    }
+
+    .add-user-form-actions {
+        flex-direction: column-reverse;
+    }
+
+    .add-user-form-actions button {
+        width: 100%;
+    }
+}

@@ -1,0 +1,312 @@
+.edit-user-page {
+    width: 100%;
+    padding: 24px;
+    font-family: "Poppins", sans-serif;
+    color: #25213f;
+}
+
+.edit-user-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.edit-user-header h2 {
+    margin: 0 0 6px;
+    font-size: 25px;
+    font-weight: 700;
+    color: #1c0770;
+}
+
+.edit-user-header p {
+    margin: 0;
+    color: #77738b;
+    font-size: 13px;
+}
+
+.edit-user-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 18px;
+    border: 1px solid #e5e1ef;
+    border-radius: 8px;
+    background: #fff;
+    color: #1c0770;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: 0.2s ease;
+}
+
+.edit-user-back:hover {
+    background: #f2effb;
+    border-color: #1c0770;
+    color: #1c0770;
+}
+
+.edit-user-card {
+    width: 100%;
+    max-width: 900px;
+    padding: 28px;
+    border: 1px solid #ece9f2;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 4px 18px rgba(28, 7, 112, 0.04);
+}
+
+.edit-user-section-title {
+    margin-bottom: 24px;
+}
+
+.edit-user-section-title h3 {
+    margin: 0 0 6px;
+    color: #25213f;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.edit-user-section-title p {
+    margin: 0;
+    color: #858197;
+    font-size: 12px;
+}
+
+.edit-user-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+}
+
+.edit-user-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.edit-user-field label {
+    color: #38334f;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.edit-user-field input,
+.edit-user-field select {
+    width: 100%;
+    height: 44px;
+    padding: 0 13px;
+    border: 1px solid #e4e1eb;
+    border-radius: 8px;
+    outline: none;
+    background: #fff;
+    color: #292541;
+    font-family: inherit;
+    font-size: 13px;
+    transition: 0.2s ease;
+}
+
+.edit-user-field input::placeholder {
+    color: #aaa6b7;
+}
+
+.edit-user-field input:focus,
+.edit-user-field select:focus {
+    border-color: #1c0770;
+    box-shadow: 0 0 0 3px rgba(28, 7, 112, 0.08);
+}
+
+.edit-user-field-error {
+    color: #d04444;
+    font-size: 11px;
+}
+
+.edit-user-status {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-top: 28px;
+    padding: 18px;
+    border: 1px solid #ece9f2;
+    border-radius: 10px;
+    background: #faf9fc;
+}
+
+.edit-user-status h4 {
+    margin: 0 0 5px;
+    color: #302b48;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.edit-user-status p {
+    margin: 0;
+    color: #858197;
+    font-size: 11px;
+}
+
+.edit-user-switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+}
+
+.edit-user-switch input {
+    width: 0;
+    height: 0;
+    opacity: 0;
+}
+
+.edit-user-slider {
+    position: absolute;
+    inset: 0;
+    border-radius: 30px;
+    background: #c9c6d2;
+    cursor: pointer;
+    transition: 0.25s ease;
+}
+
+.edit-user-slider::before {
+    position: absolute;
+    content: "";
+    width: 18px;
+    height: 18px;
+    left: 3px;
+    bottom: 3px;
+    border-radius: 50%;
+    background: #fff;
+    transition: 0.25s ease;
+}
+
+.edit-user-switch input:checked+.edit-user-slider {
+    background: #1c0770;
+}
+
+.edit-user-switch input:checked+.edit-user-slider::before {
+    transform: translateX(20px);
+}
+
+.edit-user-switch input:focus-visible+.edit-user-slider {
+    outline: 3px solid rgba(28, 7, 112, 0.18);
+    outline-offset: 2px;
+}
+
+.edit-user-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 12px;
+    margin-top: 28px;
+    padding-top: 22px;
+    border-top: 1px solid #efedf3;
+}
+
+.edit-user-cancel,
+.edit-user-submit {
+    min-width: 130px;
+    padding: 11px 18px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.edit-user-cancel {
+    border: 1px solid #e4e1eb;
+    background: #fff;
+    color: #625e75;
+}
+
+.edit-user-cancel:hover {
+    background: #f5f3f9;
+    color: #1c0770;
+}
+
+.edit-user-submit {
+    border: 1px solid #1c0770;
+    background: #1c0770;
+    color: #fff;
+}
+
+.edit-user-submit:hover:not(:disabled) {
+    background: #2b1590;
+}
+
+.edit-user-submit:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.edit-user-error {
+    max-width: 600px;
+    margin: 50px auto;
+    padding: 30px;
+    border: 1px solid #ece9f2;
+    border-radius: 12px;
+    background: #fff;
+    text-align: center;
+}
+
+.edit-user-error h3 {
+    margin: 0 0 10px;
+    color: #1c0770;
+}
+
+.edit-user-error p {
+    margin: 0 0 18px;
+    color: #77738b;
+    font-size: 13px;
+}
+
+.edit-user-error-message {
+    margin-top: 20px;
+    padding: 12px 14px;
+    border: 1px solid #f3cccc;
+    border-radius: 8px;
+    background: #fff3f3;
+    color: #c03939;
+    font-size: 12px;
+}
+
+@media (max-width: 768px) {
+    .edit-user-page {
+        padding: 16px;
+    }
+
+    .edit-user-card {
+        padding: 20px;
+    }
+
+    .edit-user-form-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+}
+
+@media (max-width: 480px) {
+    .edit-user-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .edit-user-header h2 {
+        font-size: 21px;
+    }
+
+    .edit-user-actions {
+        flex-direction: column-reverse;
+    }
+
+    .edit-user-cancel,
+    .edit-user-submit {
+        width: 100%;
+    }
+}

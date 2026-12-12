@@ -4,11 +4,14 @@ import { useNavigate } from "react-router-dom";
 import {
     FaBars,
     FaSignOutAlt,
-    FaUserCircle
+    FaUserCircle,
+    FaUser
 } from "react-icons/fa";
 
 import { logoutUser } from "../../redux/slices/authSlice";
 import NotificationBell from "../notifications/NotificationBell";
+
+import { USER_ROLES } from "../../utils/constants";
 
 import "./Header.css";
 
@@ -20,9 +23,24 @@ function Header({ title = "Dashboard", onMenuClick }) {
         (state) => state.auth
     );
 
+    const isManager = user?.role === USER_ROLES.MANAGER;
+
+    const profilePath = isManager
+        ? "/manager/profile"
+        : "/employee/profile";
+
+    const notificationsPath = isManager
+        ? "/manager/notifications"
+        : "/employee/notifications";
+
     const handleLogout = async () => {
-        await dispatch(logoutUser());
-        navigate("/login", { replace: true });
+        try {
+            await dispatch(logoutUser()).unwrap();
+        } catch (error) {
+            console.error("Logout failed:", error);
+        } finally {
+            navigate("/login", { replace: true });
+        }
     };
 
     return (
@@ -44,7 +62,20 @@ function Header({ title = "Dashboard", onMenuClick }) {
             </div>
 
             <div className="header-user-section">
-                <NotificationBell notifications={[]} />
+                <NotificationBell
+                    onViewAll={() => navigate(notificationsPath)}
+                />
+
+                <button
+                    type="button"
+                    className="header-profile-button"
+                    onClick={() => navigate(profilePath)}
+                    title="My Profile"
+                    aria-label="My Profile"
+                >
+                    <FaUser />
+                    <span>My Profile</span>
+                </button>
 
                 <div className="header-user-info">
                     <FaUserCircle className="header-user-icon" />
