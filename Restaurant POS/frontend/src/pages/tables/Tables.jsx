@@ -93,9 +93,9 @@ function Tables() {
 
             const matchesSearch =
                 !searchValue ||
-                table.tableNumber?.toLowerCase().includes(searchValue) ||
-                table.name?.toLowerCase().includes(searchValue) ||
-                table.section?.toLowerCase().includes(searchValue);
+                String(table.tableNumber || "").toLowerCase().includes(searchValue) ||
+                String(table.name || "").toLowerCase().includes(searchValue) ||
+                String(table.section || "").toLowerCase().includes(searchValue);
 
             const matchesStatus =
                 statusFilter === "All" ||
@@ -126,9 +126,9 @@ function Tables() {
                 })
             ).unwrap();
 
-            dispatch(fetchTables());
+            await dispatch(fetchTables()).unwrap();
         } catch {
-            // Error is handled by Redux.
+            // Redux handles the error.
         } finally {
             setActionLoading(false);
         }
@@ -143,7 +143,7 @@ function Tables() {
             await dispatch(deleteTable(deleteTarget._id)).unwrap();
             setDeleteTarget(null);
         } catch {
-            // Error is handled by Redux.
+            // Redux handles the error.
         } finally {
             setActionLoading(false);
         }
@@ -172,11 +172,10 @@ function Tables() {
 
     return (
         <div className="tables-page">
-
             <div className="tables-page-header">
                 <div>
                     <span className="tables-eyebrow">
-                        DINING MANAGEMENT
+                        RESTAURANT MANAGEMENT
                     </span>
 
                     <h1>Table Management</h1>
@@ -211,7 +210,6 @@ function Tables() {
             </div>
 
             <div className="tables-statistics">
-
                 <div className="table-stat-card">
                     <div className="table-stat-icon total">
                         <FaChair />
@@ -261,11 +259,9 @@ function Tables() {
                         <h3>{statistics.cleaning}</h3>
                     </div>
                 </div>
-
             </div>
 
             <div className="tables-content-card">
-
                 <div className="tables-content-header">
                     <div>
                         <h2>Restaurant Tables</h2>
@@ -277,7 +273,6 @@ function Tables() {
                 </div>
 
                 <div className="tables-toolbar">
-
                     <div className="tables-search">
                         <FaSearch />
 
@@ -295,6 +290,7 @@ function Tables() {
                         aria-label="Filter by status"
                     >
                         <option value="All">All Statuses</option>
+
                         {STATUS_OPTIONS.map((status) => (
                             <option key={status} value={status}>
                                 {status}
@@ -308,13 +304,13 @@ function Tables() {
                         aria-label="Filter by section"
                     >
                         <option value="All">All Sections</option>
+
                         {sections.map((section) => (
                             <option key={section} value={section}>
                                 {section}
                             </option>
                         ))}
                     </select>
-
                 </div>
 
                 {isLoading && tables.length === 0 ? (
@@ -324,7 +320,11 @@ function Tables() {
                 ) : isError && tables.length === 0 ? (
                     <div className="tables-error">
                         <p>{message || "Unable to load tables."}</p>
-                        <button onClick={handleRefresh} type="button">
+
+                        <button
+                            onClick={handleRefresh}
+                            type="button"
+                        >
                             Try Again
                         </button>
                     </div>
@@ -349,15 +349,12 @@ function Tables() {
                         icon={FaChair}
                     />
                 ) : (
-
                     <div className="tables-grid">
-
                         {filteredTables.map((table) => (
                             <div
                                 className={`table-card ${getStatusClass(table.status)}`}
                                 key={table._id}
                             >
-
                                 <div className="table-card-top">
                                     <div className="table-card-number">
                                         <FaChair />
@@ -384,13 +381,6 @@ function Tables() {
                                         </span>
                                     </div>
                                 </div>
-
-                                {table.currentSession && (
-                                    <div className="table-session-info">
-                                        <FaClock />
-                                        Active dining session
-                                    </div>
-                                )}
 
                                 <div className="table-card-status">
                                     <span className="table-status-label">
@@ -423,7 +413,6 @@ function Tables() {
 
                                 {isManager && (
                                     <div className="table-card-actions">
-
                                         <button
                                             type="button"
                                             className="table-edit-btn"
@@ -443,26 +432,21 @@ function Tables() {
                                             onClick={() => setDeleteTarget(table)}
                                             disabled={
                                                 table.status !== "Available" ||
-                                                Boolean(table.currentSession) ||
                                                 actionLoading
                                             }
                                             title={
-                                                table.status !== "Available" ||
-                                                    table.currentSession
-                                                    ? "Only available tables without an active session can be deleted"
+                                                table.status !== "Available"
+                                                    ? "Only available tables can be deleted"
                                                     : "Delete table"
                                             }
                                         >
                                             <FaTrash />
                                             Delete
                                         </button>
-
                                     </div>
                                 )}
-
                             </div>
                         ))}
-
                     </div>
                 )}
 
@@ -471,7 +455,6 @@ function Tables() {
                         {message || "An operation could not be completed."}
                     </p>
                 )}
-
             </div>
 
             {deleteTarget && (
@@ -485,7 +468,6 @@ function Tables() {
                     isLoading={actionLoading}
                 />
             )}
-
         </div>
     );
 }

@@ -26,12 +26,12 @@ function EditTableForm({ table }) {
 
     const { isLoading } = useSelector((state) => state.tables);
 
-    const [formData, setFormData] = useState(() => ({
+    const [formData, setFormData] = useState({
         tableNumber: table.tableNumber || "",
         name: table.name || "",
         capacity: String(table.capacity || ""),
         section: table.section || "Main Hall"
-    }));
+    });
 
     const [errors, setErrors] = useState({});
 
@@ -73,9 +73,7 @@ function EditTableForm({ table }) {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (!validateForm()) {
-            return;
-        }
+        if (!validateForm()) return;
 
         const tableData = {
             tableNumber: formData.tableNumber.trim(),
@@ -143,9 +141,7 @@ function EditTableForm({ table }) {
                     </div>
 
                     <div className="edit-table-form-group">
-                        <label htmlFor="name">
-                            Table Name
-                        </label>
+                        <label htmlFor="name">Table Name</label>
 
                         <input
                             id="name"
@@ -202,10 +198,9 @@ function EditTableForm({ table }) {
                 </div>
 
                 <div className="edit-table-note">
-                    <strong>Important:</strong> Table status and active
-                    dining sessions are managed separately. If a table
-                    has an active dining session, its capacity cannot
-                    be changed.
+                    <strong>Note:</strong> Table availability is managed
+                    separately from table details. Changes to table
+                    information will not alter its current status.
                 </div>
 
                 <div className="edit-table-actions">
@@ -234,6 +229,7 @@ function EditTableForm({ table }) {
 
 function EditTable() {
     const dispatch = useDispatch();
+    const navigate = useNavigate();
     const { id } = useParams();
 
     const {
@@ -259,7 +255,7 @@ function EditTable() {
                     <button
                         type="button"
                         className="edit-table-back"
-                        onClick={() => window.history.back()}
+                        onClick={() => navigate("/manager/tables")}
                     >
                         <FaArrowLeft />
                         <span>Back to Tables</span>
@@ -275,7 +271,9 @@ function EditTable() {
             ) : isError && !selectedTable ? (
                 <div className="edit-table-error-state">
                     <h3>Unable to load table</h3>
-                    <p>{message || "The requested table could not be found."}</p>
+                    <p>
+                        {message || "The requested table could not be found."}
+                    </p>
 
                     <button
                         type="button"

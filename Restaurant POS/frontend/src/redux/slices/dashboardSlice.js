@@ -2,16 +2,27 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import dashboardService from "../../services/dashboardService";
 
+const getErrorMessage = (error, fallback) =>
+    error.response?.data?.message ||
+    error.message ||
+    fallback;
+
+const extractDashboard = (response) =>
+    response?.dashboard ||
+    response?.data?.dashboard ||
+    response?.data?.data?.dashboard ||
+    response?.data ||
+    response;
+
 export const fetchManagerDashboard = createAsyncThunk(
     "dashboard/fetchManagerDashboard",
-    async (_, thunkAPI) => {
+    async (filters = {}, thunkAPI) => {
         try {
-            const response = await dashboardService.getManagerDashboard();
-            return response.dashboard;
+            const response = await dashboardService.getManagerDashboard(filters);
+            return extractDashboard(response);
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message ||
-                "Unable to load manager dashboard."
+                getErrorMessage(error, "Unable to load manager dashboard.")
             );
         }
     }
@@ -19,14 +30,13 @@ export const fetchManagerDashboard = createAsyncThunk(
 
 export const fetchEmployeeDashboard = createAsyncThunk(
     "dashboard/fetchEmployeeDashboard",
-    async (_, thunkAPI) => {
+    async (filters = {}, thunkAPI) => {
         try {
-            const response = await dashboardService.getEmployeeDashboard();
-            return response.dashboard;
+            const response = await dashboardService.getEmployeeDashboard(filters);
+            return extractDashboard(response);
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message ||
-                "Unable to load employee dashboard."
+                getErrorMessage(error, "Unable to load employee dashboard.")
             );
         }
     }
@@ -35,7 +45,6 @@ export const fetchEmployeeDashboard = createAsyncThunk(
 const initialState = {
     managerData: null,
     employeeData: null,
-
     isLoading: false,
     isError: false,
     message: ""
@@ -44,7 +53,6 @@ const initialState = {
 const dashboardSlice = createSlice({
     name: "dashboard",
     initialState,
-
     reducers: {
         resetDashboard: (state) => {
             state.managerData = null;
@@ -54,10 +62,8 @@ const dashboardSlice = createSlice({
             state.message = "";
         }
     },
-
     extraReducers: (builder) => {
         builder
-            // Manager Dashboard
             .addCase(fetchManagerDashboard.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
@@ -68,14 +74,13 @@ const dashboardSlice = createSlice({
                 state.managerData = action.payload;
                 state.employeeData = null;
                 state.isError = false;
+                state.message = "";
             })
             .addCase(fetchManagerDashboard.rejected, (state, action) => {
                 state.isLoading = false;
                 state.isError = true;
                 state.message = action.payload;
             })
-
-            // Employee Dashboard
             .addCase(fetchEmployeeDashboard.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
@@ -86,6 +91,7 @@ const dashboardSlice = createSlice({
                 state.employeeData = action.payload;
                 state.managerData = null;
                 state.isError = false;
+                state.message = "";
             })
             .addCase(fetchEmployeeDashboard.rejected, (state, action) => {
                 state.isLoading = false;

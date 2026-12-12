@@ -1,4 +1,3 @@
-
 import { NavLink } from "react-router-dom";
 import { useSelector } from "react-redux";
 
@@ -82,19 +81,19 @@ const employeeMenu = [
 function Sidebar() {
     const { user } = useSelector((state) => state.auth);
 
-    const menuItems =
-        user?.role === USER_ROLES.MANAGER
-            ? managerMenu
-            : user?.role === USER_ROLES.EMPLOYEE
-                ? employeeMenu
-                : [];
+    const isManager = user?.role === USER_ROLES.MANAGER;
+    const isEmployee = user?.role === USER_ROLES.EMPLOYEE;
+
+    const menuItems = isManager
+        ? managerMenu
+        : isEmployee
+            ? employeeMenu
+            : [];
 
     return (
         <aside className="app-sidebar">
             <div className="sidebar-brand">
-                <div className="sidebar-brand-icon">
-                    S
-                </div>
+                <div className="sidebar-brand-icon">S</div>
 
                 <div className="sidebar-brand-content">
                     <h2>{APP_CONFIG.NAME}</h2>

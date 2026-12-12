@@ -1,5 +1,4 @@
-
-import { useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
     Chart as ChartJS,
@@ -14,21 +13,19 @@ import {
 import { Line } from "react-chartjs-2";
 import {
     FaUsers,
-    FaUserTie,
     FaUtensils,
     FaChair,
     FaShoppingCart,
-    FaRupeeSign
+    FaRupeeSign,
+    FaSyncAlt,
+    FaFileExcel,
+    FaFilePdf
 } from "react-icons/fa";
 
-import {
-    fetchManagerDashboard
-} from "../../redux/slices/dashboardSlice";
-
+import { fetchManagerDashboard } from "../../redux/slices/dashboardSlice";
 import Loader from "../../components/common/Loader";
 import EmptyState from "../../components/common/EmptyState";
 import StatusBadge from "../../components/common/StatusBadge";
-
 import formatCurrency from "../../utils/formatCurrency";
 import { formatDateTime } from "../../utils/formatDate";
 
@@ -44,6 +41,24 @@ ChartJS.register(
     Filler
 );
 
+const initialFilters = {
+    dateRange: "all",
+    from: "",
+    to: "",
+    status: "",
+    paymentStatus: "",
+    paymentMethod: "",
+    employeeId: "",
+    dishId: "",
+    tableId: ""
+};
+
+const escapeCSV = (value) =>
+    `"${String(value ?? "").replace(/"/g, '""')}"`;
+
+const EMPTY_OBJECT = {};
+const EMPTY_ARRAY = [];
+
 function ManagerDashboard() {
     const dispatch = useDispatch();
 
@@ -56,56 +71,86 @@ function ManagerDashboard() {
         message
     } = useSelector((state) => state.dashboard);
 
-    useEffect(() => {
-        dispatch(fetchManagerDashboard());
+    const [filters, setFilters] = useState(initialFilters);
+    const [chartType, setChartType] = useState("daily");
+
+    const loadDashboard = useCallback((currentFilters) => {
+        const params = Object.fromEntries(
+            Object.entries(currentFilters).filter(
+                ([key, value]) =>
+                    value !== "" &&
+                    !(key === "dateRange" && value === "all")
+            )
+        );
+
+        dispatch(fetchManagerDashboard(params));
     }, [dispatch]);
 
-    const handleRetry = () => {
-        dispatch(fetchManagerDashboard());
+    useEffect(() => {
+        loadDashboard(initialFilters);
+    }, [loadDashboard]);
+
+    const updateFilter = (name, value) => {
+        const updatedFilters = {
+            ...filters,
+            [name]: value
+        };
+
+        if (name === "dateRange" && value !== "custom") {
+            updatedFilters.from = "";
+            updatedFilters.to = "";
+        }
+
+        setFilters(updatedFilters);
+
+        if (name !== "from" && name !== "to") {
+            loadDashboard(updatedFilters);
+        }
     };
 
-    if (isLoading && !managerData) {
-        return <Loader message="Loading manager dashboard..." />;
-    }
+    const applyCustomDates = () => {
+        if (!filters.from || !filters.to) {
+            window.alert("Please select both start and end dates.");
+            return;
+        }
 
-    if (isError && !managerData) {
-        return (
-            <EmptyState
-                title="Unable to load dashboard"
-                message={message || "Something went wrong while loading dashboard data."}
-                actionLabel="Try Again"
-                onAction={handleRetry}
-            />
-        );
-    }
+        if (filters.from > filters.to) {
+            window.alert("Start date cannot be after end date.");
+            return;
+        }
 
-    if (!managerData) {
-        return null;
-    }
+        loadDashboard(filters);
+    };
 
-    const {
-        employees = 0,
-        managers = 0,
-        dishes = 0,
-        tables = {},
-        orders = {},
-        revenue = 0,
-        charts = {},
-        popularDishes = [],
-        employeePerformance = [],
-        recentOrders = []
-    } = managerData;
+    const resetFilters = () => {
+        setFilters(initialFilters);
+        loadDashboard(initialFilters);
+    };
 
-    const dailyRevenue = charts.dailyRevenue || [];
+    const data = managerData || {};
+    const stats = data.stats || {};
+    const tableStats = data.tableStats || {};
+    const orderStats = data.orderStats || {};
+    const charts = data.charts || EMPTY_OBJECT;
+    const filterOptions = data.filterOptions || {};
 
-    const chartData = {
-        labels: dailyRevenue.map((item) => item._id),
+    const popularDishes = data.popularDishes || [];
+    const profitableDishes = data.mostProfitableDishes || [];
+    const employeePerformance = data.employeePerformance || [];
+    const tablePerformance = data.tablePerformance || [];
+    const recentOrders = data.recentOrders || [];
+
+    const chartItems = useMemo(
+        () => charts[`${chartType}Revenue`] || EMPTY_ARRAY,
+        [charts, chartType]
+    );
+
+    const chartData = useMemo(() => ({
+        labels: chartItems.map((item) => item.date),
         datasets: [
             {
-                label: "Net Revenue",
-                data: dailyRevenue.map(
-                    (item) => item.totalRevenue
-                ),
+                label: "Revenue",
+                data: chartItems.map((item) => item.revenue),
                 borderColor: "#1c0770",
                 backgroundColor: "rgba(28, 7, 112, 0.10)",
                 fill: true,
@@ -114,15 +159,13 @@ function ManagerDashboard() {
                 pointHoverRadius: 6
             }
         ]
-    };
+    }), [chartItems]);
 
     const chartOptions = {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-            legend: {
-                display: false
-            },
+            legend: { display: false },
             tooltip: {
                 callbacks: {
                     label: (context) =>
@@ -135,90 +178,398 @@ function ManagerDashboard() {
                 beginAtZero: true,
                 ticks: {
                     callback: (value) => `₹${value}`
-                },
-                grid: {
-                    color: "#eeeaf3"
                 }
             },
             x: {
-                grid: {
-                    display: false
-                }
+                grid: { display: false }
             }
         }
     };
 
     const statistics = [
         {
-            title: "Total Employees",
-            value: employees,
-            icon: FaUsers,
+            title: "Total Revenue",
+            value: formatCurrency(stats.totalRevenue || 0),
+            icon: FaRupeeSign,
             color: "purple"
         },
         {
-            title: "Total Managers",
-            value: managers,
-            icon: FaUserTie,
+            title: "Total Orders",
+            value: stats.totalOrders || 0,
+            icon: FaShoppingCart,
+            color: "red"
+        },
+        {
+            title: "Total Employees",
+            value: stats.totalEmployees || 0,
+            icon: FaUsers,
             color: "blue"
         },
         {
             title: "Total Dishes",
-            value: dishes,
+            value: stats.totalDishes || 0,
             icon: FaUtensils,
             color: "orange"
         },
         {
             title: "Total Tables",
-            value: tables.total || 0,
+            value: stats.totalTables || 0,
             icon: FaChair,
             color: "green"
         },
         {
-            title: "Total Orders",
-            value: orders.total || 0,
-            icon: FaShoppingCart,
-            color: "red"
-        },
-        {
-            title: "Total Revenue",
-            value: formatCurrency(revenue),
+            title: "Paid Orders",
+            value: stats.totalPayments || 0,
             icon: FaRupeeSign,
             color: "purple"
         }
     ];
+
+    const exportCSV = () => {
+        const rows = [
+            ["Restaurant POS Dashboard Report"],
+            ["Generated At", new Date().toLocaleString()],
+            [],
+            ["Summary"],
+            ["Total Revenue", stats.totalRevenue || 0],
+            ["Total Orders", stats.totalOrders || 0],
+            ["Total Employees", stats.totalEmployees || 0],
+            ["Total Dishes", stats.totalDishes || 0],
+            ["Total Tables", stats.totalTables || 0],
+            [],
+            ["Order Statistics"],
+            ["Status", "Count"],
+            ["Pending", orderStats.pending || 0],
+            ["Preparing", orderStats.preparing || 0],
+            ["Ready", orderStats.ready || 0],
+            ["Completed", orderStats.completed || 0],
+            ["Cancelled", orderStats.cancelled || 0],
+            ["Paid", orderStats.paid || 0],
+            ["Unpaid", orderStats.unpaid || 0],
+            [],
+            ["Best-Selling Dishes"],
+            ["Dish", "Quantity", "Sales"],
+            ...popularDishes.map((dish) => [
+                dish.dishName,
+                dish.totalQuantity,
+                dish.totalSales
+            ]),
+            [],
+            ["Most Profitable Dishes"],
+            ["Dish", "Quantity", "Sales", "Cost", "Profit"],
+            ...profitableDishes.map((dish) => [
+                dish.dishName,
+                dish.totalQuantity,
+                dish.totalSales,
+                dish.totalCost,
+                dish.profit
+            ]),
+            [],
+            ["Employee Performance"],
+            ["Employee", "Orders", "Completed", "Cancelled", "Revenue"],
+            ...employeePerformance.map((employee) => [
+                employee.employeeName,
+                employee.totalOrders,
+                employee.completedOrders,
+                employee.cancelledOrders,
+                employee.revenue
+            ]),
+            [],
+            ["Table Performance"],
+            ["Table", "Orders", "Completed", "Cancelled", "Revenue"],
+            ...tablePerformance.map((table) => [
+                table.tableNumber,
+                table.totalOrders,
+                table.completedOrders,
+                table.cancelledOrders,
+                table.revenue
+            ]),
+            [],
+            ["Recent Orders"],
+            ["Order ID", "Employee", "Table", "Status", "Payment", "Amount", "Date"],
+            ...recentOrders.map((order) => [
+                order.orderId,
+                order.employee?.name,
+                order.table?.tableNumber || order.table?.name,
+                order.status,
+                order.paymentStatus,
+                order.totalAmount,
+                order.createdAt
+            ])
+        ];
+
+        const csv = rows
+            .map((row) => row.map(escapeCSV).join(","))
+            .join("\n");
+
+        const blob = new Blob(["\uFEFF" + csv], {
+            type: "text/csv;charset=utf-8;"
+        });
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = "restaurant-dashboard-report.csv";
+        link.click();
+
+        URL.revokeObjectURL(url);
+    };
+
+    const exportPDF = () => {
+        window.print();
+    };
+
+    if (isLoading && !managerData) {
+        return <Loader message="Loading manager dashboard..." />;
+    }
+
+    if (isError && !managerData) {
+        return (
+            <EmptyState
+                title="Unable to load dashboard"
+                message={message || "Unable to load dashboard data."}
+                actionLabel="Try Again"
+                onAction={() => loadDashboard(filters)}
+            />
+        );
+    }
+
+    if (!managerData) return null;
 
     return (
         <div className="manager-dashboard">
             <div className="manager-dashboard-heading">
                 <div>
                     <h2>Welcome back, {user?.name || "Manager"}</h2>
-                    <p>
-                        Here's what's happening at your restaurant.
-                    </p>
+                    <p>Restaurant performance and business analytics</p>
                 </div>
 
-                <button
-                    type="button"
-                    className="dashboard-refresh-button"
-                    onClick={handleRetry}
-                    disabled={isLoading}
-                >
-                    {isLoading ? "Refreshing..." : "Refresh Data"}
-                </button>
+                <div className="dashboard-action-buttons">
+                    <button
+                        type="button"
+                        className="dashboard-refresh-button"
+                        onClick={() => loadDashboard(filters)}
+                        disabled={isLoading}
+                    >
+                        <FaSyncAlt />
+                        Refresh
+                    </button>
+
+                    <button
+                        type="button"
+                        className="dashboard-export-button"
+                        onClick={exportCSV}
+                    >
+                        <FaFileExcel />
+                        Export Excel
+                    </button>
+
+                    <button
+                        type="button"
+                        className="dashboard-export-button"
+                        onClick={exportPDF}
+                    >
+                        <FaFilePdf />
+                        Export PDF
+                    </button>
+                </div>
             </div>
 
             {isError && (
-                <div className="dashboard-error-message" role="alert">
+                <div className="dashboard-error-message">
                     {message || "Unable to refresh dashboard data."}
                 </div>
             )}
 
-            <div className="dashboard-statistics">
+            <section className="dashboard-panel dashboard-filter-panel">
+                <div className="dashboard-panel-heading">
+                    <div>
+                        <h3>Dashboard Filters</h3>
+                        <p>Filter reports and analytics</p>
+                    </div>
+
+                    <button
+                        type="button"
+                        className="dashboard-reset-button"
+                        onClick={resetFilters}
+                    >
+                        Reset Filters
+                    </button>
+                </div>
+
+                <div className="dashboard-filters-grid">
+                    <div className="dashboard-filter-field">
+                        <label htmlFor="dateRange">Date Range</label>
+                        <select
+                            id="dateRange"
+                            value={filters.dateRange}
+                            onChange={(event) =>
+                                updateFilter("dateRange", event.target.value)
+                            }
+                        >
+                            <option value="all">All Time</option>
+                            <option value="today">Today</option>
+                            <option value="week">This Week</option>
+                            <option value="month">This Month</option>
+                            <option value="year">This Year</option>
+                            <option value="custom">Custom Date</option>
+                        </select>
+                    </div>
+
+                    {filters.dateRange === "custom" && (
+                        <>
+                            <div className="dashboard-filter-field">
+                                <label htmlFor="fromDate">From Date</label>
+                                <input
+                                    id="fromDate"
+                                    type="date"
+                                    value={filters.from}
+                                    onChange={(event) =>
+                                        updateFilter("from", event.target.value)
+                                    }
+                                />
+                            </div>
+
+                            <div className="dashboard-filter-field">
+                                <label htmlFor="toDate">To Date</label>
+                                <input
+                                    id="toDate"
+                                    type="date"
+                                    value={filters.to}
+                                    onChange={(event) =>
+                                        updateFilter("to", event.target.value)
+                                    }
+                                />
+                            </div>
+
+                            <button
+                                type="button"
+                                className="dashboard-apply-button"
+                                onClick={applyCustomDates}
+                            >
+                                Apply Dates
+                            </button>
+                        </>
+                    )}
+
+                    <div className="dashboard-filter-field">
+                        <label htmlFor="orderStatus">Order Status</label>
+                        <select
+                            id="orderStatus"
+                            value={filters.status}
+                            onChange={(event) =>
+                                updateFilter("status", event.target.value)
+                            }
+                        >
+                            <option value="">All Statuses</option>
+                            <option value="Pending">Pending</option>
+                            <option value="Preparing">Preparing</option>
+                            <option value="Ready">Ready</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Cancelled">Cancelled</option>
+                        </select>
+                    </div>
+
+                    <div className="dashboard-filter-field">
+                        <label htmlFor="paymentStatus">Payment Status</label>
+                        <select
+                            id="paymentStatus"
+                            value={filters.paymentStatus}
+                            onChange={(event) =>
+                                updateFilter("paymentStatus", event.target.value)
+                            }
+                        >
+                            <option value="">All Payments</option>
+                            <option value="Paid">Paid</option>
+                            <option value="Unpaid">Unpaid</option>
+                        </select>
+                    </div>
+
+                    <div className="dashboard-filter-field">
+                        <label htmlFor="paymentMethod">Payment Method</label>
+                        <select
+                            id="paymentMethod"
+                            value={filters.paymentMethod}
+                            onChange={(event) =>
+                                updateFilter("paymentMethod", event.target.value)
+                            }
+                        >
+                            <option value="">All Methods</option>
+                            <option value="Cash">Cash</option>
+                            <option value="UPI">UPI</option>
+                            <option value="Card">Card</option>
+                        </select>
+                    </div>
+
+                    <div className="dashboard-filter-field">
+                        <label htmlFor="employeeFilter">Employee</label>
+                        <select
+                            id="employeeFilter"
+                            value={filters.employeeId}
+                            onChange={(event) =>
+                                updateFilter("employeeId", event.target.value)
+                            }
+                        >
+                            <option value="">All Employees</option>
+                            {(filterOptions.employees || []).map((employee) => (
+                                <option
+                                    key={employee._id}
+                                    value={employee._id}
+                                >
+                                    {employee.name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="dashboard-filter-field">
+                        <label htmlFor="dishFilter">Dish</label>
+                        <select
+                            id="dishFilter"
+                            value={filters.dishId}
+                            onChange={(event) =>
+                                updateFilter("dishId", event.target.value)
+                            }
+                        >
+                            <option value="">All Dishes</option>
+                            {(filterOptions.dishes || []).map((dish) => (
+                                <option key={dish._id} value={dish._id}>
+                                    {dish.name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className="dashboard-filter-field">
+                        <label htmlFor="tableFilter">Table</label>
+                        <select
+                            id="tableFilter"
+                            value={filters.tableId}
+                            onChange={(event) =>
+                                updateFilter("tableId", event.target.value)
+                            }
+                        >
+                            <option value="">All Tables</option>
+                            {(filterOptions.tables || []).map((table) => (
+                                <option key={table._id} value={table._id}>
+                                    {table.tableNumber || table.name}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <section className="dashboard-statistics">
                 {statistics.map((item) => {
                     const Icon = item.icon;
 
                     return (
-                        <div className="dashboard-stat-card" key={item.title}>
+                        <div
+                            className="dashboard-stat-card"
+                            key={item.title}
+                        >
                             <div className={`dashboard-stat-icon ${item.color}`}>
                                 <Icon />
                             </div>
@@ -230,79 +581,92 @@ function ManagerDashboard() {
                         </div>
                     );
                 })}
-            </div>
+            </section>
 
-            <div className="dashboard-main-grid">
-                <section className="dashboard-panel revenue-panel">
+            <section className="dashboard-main-grid">
+                <div className="dashboard-panel dashboard-chart-container">
                     <div className="dashboard-panel-heading">
                         <div>
                             <h3>Revenue Overview</h3>
-                            <p>Daily net revenue for the last 7 days</p>
+                            <p>Revenue performance over time</p>
                         </div>
+
+                        <select
+                            value={chartType}
+                            onChange={(event) =>
+                                setChartType(event.target.value)
+                            }
+                            aria-label="Revenue chart period"
+                        >
+                            <option value="daily">Daily</option>
+                            <option value="weekly">Weekly</option>
+                            <option value="monthly">Monthly</option>
+                        </select>
                     </div>
 
-                    {dailyRevenue.length > 0 ? (
-                        <div className="dashboard-chart-container">
+                    <div className="dashboard-chart">
+                        {chartItems.length > 0 ? (
                             <Line
                                 data={chartData}
                                 options={chartOptions}
                             />
-                        </div>
-                    ) : (
-                        <EmptyState
-                            title="No revenue data"
-                            message="Revenue chart data is not available yet."
-                        />
-                    )}
-                </section>
+                        ) : (
+                            <p className="dashboard-no-data">
+                                No revenue data available for this period.
+                            </p>
+                        )}
+                    </div>
+                </div>
 
-                <section className="dashboard-panel">
+                <div className="dashboard-panel">
                     <div className="dashboard-panel-heading">
                         <div>
-                            <h3>Table Overview</h3>
+                            <h3>Table Statistics</h3>
                             <p>Current table availability</p>
                         </div>
                     </div>
 
                     <div className="table-overview">
-                        <div className="table-overview-item">
+                        <div className="order-overview-item">
+                            <span>Total Tables</span>
+                            <strong>{tableStats.total || stats.totalTables || 0}</strong>
+                        </div>
+
+                        <div className="order-overview-item">
                             <span>Available</span>
-                            <strong>{tables.available || 0}</strong>
+                            <strong>{tableStats.available || 0}</strong>
                         </div>
 
-                        <div className="table-overview-item">
+                        <div className="order-overview-item">
                             <span>Occupied</span>
-                            <strong>{tables.occupied || 0}</strong>
+                            <strong>{tableStats.occupied || 0}</strong>
                         </div>
 
-                        <div className="table-overview-item">
+                        <div className="order-overview-item">
                             <span>Reserved</span>
-                            <strong>{tables.reserved || 0}</strong>
-                        </div>
-
-                        <div className="table-overview-item">
-                            <span>Cleaning</span>
-                            <strong>{tables.cleaning || 0}</strong>
+                            <strong>{tableStats.reserved || 0}</strong>
                         </div>
                     </div>
-                </section>
-            </div>
+                </div>
+            </section>
 
             <section className="dashboard-panel">
                 <div className="dashboard-panel-heading">
                     <div>
-                        <h3>Order Overview</h3>
-                        <p>Current order status summary</p>
+                        <h3>Order Statistics</h3>
+                        <p>Order and payment status overview</p>
                     </div>
                 </div>
 
                 <div className="order-overview-grid">
                     {[
-                        ["Completed", orders.completed],
-                        ["Pending", orders.pending],
-                        ["Preparing", orders.preparing],
-                        ["Ready", orders.ready],
-                        ["Cancelled", orders.cancelled]
+                        ["Pending", orderStats.pending],
+                        ["Preparing", orderStats.preparing],
+                        ["Ready", orderStats.ready],
+                        ["Completed", orderStats.completed],
+                        ["Cancelled", orderStats.cancelled],
+                        ["Paid", orderStats.paid],
+                        ["Unpaid", orderStats.unpaid]
                     ].map(([label, value]) => (
                         <div className="order-overview-item" key={label}>
                             <span>{label}</span>
@@ -316,25 +680,24 @@ function ManagerDashboard() {
                 <section className="dashboard-panel">
                     <div className="dashboard-panel-heading">
                         <div>
-                            <h3>Popular Dishes</h3>
-                            <p>Top 5 best-selling dishes</p>
+                            <h3>Best-Selling Dishes</h3>
+                            <p>Top dishes by quantity sold</p>
                         </div>
                     </div>
 
-                    {popularDishes.length > 0 ? (
+                    {popularDishes.length ? (
                         <div className="dashboard-table-wrapper">
                             <table className="dashboard-table">
                                 <thead>
                                     <tr>
-                                        <th>Dish Name</th>
+                                        <th>Dish</th>
                                         <th>Quantity</th>
-                                        <th>Total Sales</th>
+                                        <th>Sales</th>
                                     </tr>
                                 </thead>
-
                                 <tbody>
                                     {popularDishes.map((dish, index) => (
-                                        <tr key={`${dish.dishName}-${index}`}>
+                                        <tr key={dish.dishId || index}>
                                             <td>{dish.dishName}</td>
                                             <td>{dish.totalQuantity}</td>
                                             <td>{formatCurrency(dish.totalSales)}</td>
@@ -344,46 +707,41 @@ function ManagerDashboard() {
                             </table>
                         </div>
                     ) : (
-                        <p className="dashboard-no-data">
-                            No popular dishes available.
-                        </p>
+                        <p className="dashboard-no-data">No dish sales available.</p>
                     )}
                 </section>
 
                 <section className="dashboard-panel">
                     <div className="dashboard-panel-heading">
                         <div>
-                            <h3>Employee Performance</h3>
-                            <p>Order and revenue summary</p>
+                            <h3>Most Profitable Dishes</h3>
+                            <p>Top dishes by profit</p>
                         </div>
                     </div>
 
-                    {employeePerformance.length > 0 ? (
+                    {profitableDishes.length ? (
                         <div className="dashboard-table-wrapper">
                             <table className="dashboard-table">
                                 <thead>
                                     <tr>
-                                        <th>Employee</th>
-                                        <th>Orders</th>
-                                        <th>Net Revenue</th>
+                                        <th>Dish</th>
+                                        <th>Sales</th>
+                                        <th>Profit</th>
                                     </tr>
                                 </thead>
-
                                 <tbody>
-                                    {employeePerformance.map((employee) => (
-                                        <tr key={employee.employeeId}>
-                                            <td>{employee.employeeName}</td>
-                                            <td>{employee.totalOrders}</td>
-                                            <td>{formatCurrency(employee.netRevenue)}</td>
+                                    {profitableDishes.map((dish, index) => (
+                                        <tr key={dish.dishId || index}>
+                                            <td>{dish.dishName}</td>
+                                            <td>{formatCurrency(dish.totalSales)}</td>
+                                            <td>{formatCurrency(dish.profit)}</td>
                                         </tr>
                                     ))}
                                 </tbody>
                             </table>
                         </div>
                     ) : (
-                        <p className="dashboard-no-data">
-                            No employee performance data available.
-                        </p>
+                        <p className="dashboard-no-data">No profit data available.</p>
                     )}
                 </section>
             </div>
@@ -391,12 +749,93 @@ function ManagerDashboard() {
             <section className="dashboard-panel">
                 <div className="dashboard-panel-heading">
                     <div>
-                        <h3>Recent Orders</h3>
-                        <p>Latest 8 restaurant orders</p>
+                        <h3>Employee Performance</h3>
+                        <p>Orders and revenue by employee</p>
                     </div>
                 </div>
 
-                {recentOrders.length > 0 ? (
+                {employeePerformance.length ? (
+                    <div className="dashboard-table-wrapper">
+                        <table className="dashboard-table">
+                            <thead>
+                                <tr>
+                                    <th>Employee</th>
+                                    <th>Total Orders</th>
+                                    <th>Completed</th>
+                                    <th>Cancelled</th>
+                                    <th>Paid Orders</th>
+                                    <th>Revenue</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {employeePerformance.map((employee) => (
+                                    <tr key={employee.employeeId}>
+                                        <td>{employee.employeeName}</td>
+                                        <td>{employee.totalOrders}</td>
+                                        <td>{employee.completedOrders}</td>
+                                        <td>{employee.cancelledOrders}</td>
+                                        <td>{employee.paidOrders}</td>
+                                        <td>{formatCurrency(employee.revenue)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <p className="dashboard-no-data">No employee performance data.</p>
+                )}
+            </section>
+
+            <section className="dashboard-panel">
+                <div className="dashboard-panel-heading">
+                    <div>
+                        <h3>Table Performance</h3>
+                        <p>Orders and revenue by table</p>
+                    </div>
+                </div>
+
+                {tablePerformance.length ? (
+                    <div className="dashboard-table-wrapper">
+                        <table className="dashboard-table">
+                            <thead>
+                                <tr>
+                                    <th>Table</th>
+                                    <th>Total Orders</th>
+                                    <th>Completed</th>
+                                    <th>Cancelled</th>
+                                    <th>Revenue</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {tablePerformance.map((table) => (
+                                    <tr key={table.tableId}>
+                                        <td>
+                                            {table.tableNumber}
+                                            {table.tableName ? ` - ${table.tableName}` : ""}
+                                        </td>
+                                        <td>{table.totalOrders}</td>
+                                        <td>{table.completedOrders}</td>
+                                        <td>{table.cancelledOrders}</td>
+                                        <td>{formatCurrency(table.revenue)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <p className="dashboard-no-data">No table performance data.</p>
+                )}
+            </section>
+
+            <section className="dashboard-panel">
+                <div className="dashboard-panel-heading">
+                    <div>
+                        <h3>Recent Orders</h3>
+                        <p>Latest orders matching the selected filters</p>
+                    </div>
+                </div>
+
+                {recentOrders.length ? (
                     <div className="dashboard-table-wrapper">
                         <table className="dashboard-table">
                             <thead>
@@ -404,46 +843,31 @@ function ManagerDashboard() {
                                     <th>Order ID</th>
                                     <th>Employee</th>
                                     <th>Table</th>
+                                    <th>Amount</th>
+                                    <th>Payment</th>
                                     <th>Status</th>
                                     <th>Date</th>
                                 </tr>
                             </thead>
-
                             <tbody>
                                 {recentOrders.map((order) => (
                                     <tr key={order._id}>
+                                        <td>{order.orderId || String(order._id).slice(-8).toUpperCase()}</td>
+                                        <td>{order.employee?.name || "—"}</td>
+                                        <td>{order.table?.tableNumber || order.table?.name || "—"}</td>
+                                        <td>{formatCurrency(order.totalAmount || 0)}</td>
+                                        <td>{order.paymentStatus || "Unpaid"}</td>
                                         <td>
-                                            {String(order._id).slice(-8).toUpperCase()}
+                                            <StatusBadge status={order.status || "Pending"} />
                                         </td>
-
-                                        <td>
-                                            {order.employee?.name || "—"}
-                                        </td>
-
-                                        <td>
-                                            {order.table?.tableNumber ||
-                                                order.table?.name ||
-                                                "—"}
-                                        </td>
-
-                                        <td>
-                                            <StatusBadge
-                                                status={order.status || "Pending"}
-                                            />
-                                        </td>
-
-                                        <td>
-                                            {formatDateTime(order.createdAt)}
-                                        </td>
+                                        <td>{formatDateTime(order.createdAt)}</td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
                     </div>
                 ) : (
-                    <p className="dashboard-no-data">
-                        No recent orders available.
-                    </p>
+                    <p className="dashboard-no-data">No recent orders available.</p>
                 )}
             </section>
         </div>

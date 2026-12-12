@@ -18,7 +18,7 @@ export const store = configureStore({
         dish: dishReducer,
         tables: tableReducer,
         waitingList: waitingListReducer,
-        orders: orderReducer,
-        payments: paymentReducer
+        payments: paymentReducer,
+        orders: orderReducer
     }
 });

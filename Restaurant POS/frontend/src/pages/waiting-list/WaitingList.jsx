@@ -27,8 +27,6 @@ function WaitingList() {
         message
     } = useSelector((state) => state.waitingList);
 
-    const userRole = useSelector((state) => state.auth.user?.role);
-
     const [showForm, setShowForm] = useState(false);
     const [search, setSearch] = useState("");
     const [pageError, setPageError] = useState("");
@@ -132,7 +130,7 @@ function WaitingList() {
             setShowForm(false);
             setSuccessMessage("Customer added to the waiting list.");
 
-            dispatch(fetchWaitingList());
+            await dispatch(fetchWaitingList()).unwrap();
         } catch (error) {
             setPageError(
                 typeof error === "string"
@@ -154,11 +152,11 @@ function WaitingList() {
                 })
             ).unwrap();
 
-            setSuccessMessage(
-                "Customer has been called and a table is reserved."
-            );
+            await dispatch(fetchWaitingList()).unwrap();
 
-            dispatch(fetchWaitingList());
+            setSuccessMessage(
+                "Customer called and a suitable table reserved."
+            );
         } catch (error) {
             setPageError(
                 typeof error === "string"
@@ -186,11 +184,9 @@ function WaitingList() {
                 })
             ).unwrap();
 
-            setSuccessMessage(
-                "Waiting list entry cancelled successfully."
-            );
+            await dispatch(fetchWaitingList()).unwrap();
 
-            dispatch(fetchWaitingList());
+            setSuccessMessage("Waiting list entry cancelled successfully.");
         } catch (error) {
             setPageError(
                 typeof error === "string"
@@ -208,23 +204,20 @@ function WaitingList() {
             return;
         }
 
-        setPageError("");
-        setSuccessMessage("");
-
-        const baseRoute =
-            userRole === "Manager"
-                ? "/manager"
-                : "/employee";
-
         navigate(
-            `${baseRoute}/dining-sessions/open?waitingListId=${entry._id}`
+            `/employee/orders/create?tableId=${entry.table._id}&waitingListId=${entry._id}`
         );
     };
 
-    const handleRefresh = () => {
+    const handleRefresh = async () => {
         setPageError("");
         setSuccessMessage("");
-        dispatch(fetchWaitingList());
+
+        try {
+            await dispatch(fetchWaitingList()).unwrap();
+        } catch {
+            setPageError("Unable to refresh the waiting list.");
+        }
     };
 
     const formatDate = (date) => {
@@ -400,9 +393,7 @@ function WaitingList() {
                                 className="waiting-submit-btn"
                                 disabled={isAdding}
                             >
-                                {isAdding
-                                    ? "Adding..."
-                                    : "Add to Waiting List"}
+                                {isAdding ? "Adding..." : "Add to Waiting List"}
                             </button>
                         </div>
                     </form>
@@ -470,12 +461,8 @@ function WaitingList() {
 
                                         <td>
                                             <div className="waiting-customer">
-                                                <strong>
-                                                    {entry.customerName}
-                                                </strong>
-                                                <span>
-                                                    {entry.customerPhone}
-                                                </span>
+                                                <strong>{entry.customerName}</strong>
+                                                <span>{entry.customerPhone}</span>
                                             </div>
                                         </td>
 
@@ -489,17 +476,14 @@ function WaitingList() {
                                         <td>
                                             {entry.table?.tableNumber
                                                 ? `Table ${entry.table.tableNumber}`
-                                                : "—"}
+                                                : "Not assigned"}
                                         </td>
 
                                         <td>{formatDate(entry.createdAt)}</td>
 
                                         <td>
                                             <span
-                                                className={`waiting-status-badge ${entry.status === "Called"
-                                                        ? "status-called"
-                                                        : "status-waiting"
-                                                    }`}
+                                                className={`waiting-status waiting-status-${entry.status.toLowerCase()}`}
                                             >
                                                 {entry.status}
                                             </span>
@@ -528,7 +512,7 @@ function WaitingList() {
                                                             handleSeatCustomer(entry)
                                                         }
                                                     >
-                                                        Seat Customer
+                                                        Create Order
                                                     </button>
                                                 )}
 

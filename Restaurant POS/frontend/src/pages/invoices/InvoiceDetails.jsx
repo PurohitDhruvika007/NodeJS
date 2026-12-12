@@ -1,0 +1,436 @@
+import { useEffect } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+import {
+    FaArrowLeft,
+    FaCalendarAlt,
+    FaDownload,
+    FaPrint,
+    FaReceipt
+} from "react-icons/fa";
+
+import {
+    fetchInvoiceById,
+    clearSelectedInvoice
+} from "../../redux/slices/invoiceSlice";
+
+import Loader from "../../components/common/Loader";
+import formatCurrency from "../../utils/formatCurrency";
+import { formatDate, formatDateTime } from "../../utils/formatDate";
+
+import "./InvoiceDetails.css";
+
+const getId = (value) => {
+    if (!value) return "—";
+
+    if (typeof value === "object") {
+        return value._id || value.id || "—";
+    }
+
+    return value;
+};
+
+const getName = (value) => {
+    if (!value) return "—";
+
+    if (typeof value === "string") return value;
+
+    return (
+        value.name ||
+        value.fullName ||
+        value.username ||
+        value.customerName ||
+        "—"
+    );
+};
+
+const getInvoiceItems = (invoice) => {
+    return (
+        invoice?.items ||
+        invoice?.order?.items ||
+        invoice?.order?.orderItems ||
+        []
+    );
+};
+
+function InvoiceDetails() {
+    const { id } = useParams();
+    const dispatch = useDispatch();
+
+    const {
+        selectedInvoice,
+        isLoading,
+        isError,
+        message
+    } = useSelector((state) => state.invoices);
+
+    useEffect(() => {
+        dispatch(clearSelectedInvoice());
+        dispatch(fetchInvoiceById(id));
+
+        return () => {
+            dispatch(clearSelectedInvoice());
+        };
+    }, [dispatch, id]);
+
+    const invoice = selectedInvoice;
+    const order = invoice?.order || {};
+    const payment = invoice?.payment || {};
+    const items = getInvoiceItems(invoice);
+
+    const invoiceNumber =
+        invoice?.invoiceNumber ||
+        invoice?.invoiceNo ||
+        invoice?._id ||
+        "—";
+
+    const customer =
+        invoice?.customer ||
+        order?.customer ||
+        invoice?.customerDetails ||
+        {};
+
+    const table =
+        invoice?.table ||
+        order?.table ||
+        {};
+
+    const employee =
+        invoice?.employee ||
+        order?.employee ||
+        invoice?.createdBy ||
+        {};
+
+    const subtotal =
+        invoice?.subtotal ??
+        order?.subtotal ??
+        items.reduce(
+            (total, item) =>
+                total +
+                Number(item.price || item.unitPrice || 0) *
+                Number(item.quantity || 0),
+            0
+        );
+
+    const tax = Number(
+        invoice?.tax ??
+        invoice?.taxAmount ??
+        order?.tax ??
+        0
+    );
+
+    const discount = Number(
+        invoice?.discount ??
+        invoice?.discountAmount ??
+        order?.discount ??
+        0
+    );
+
+    const total = Number(
+        invoice?.totalAmount ??
+        invoice?.total ??
+        invoice?.grandTotal ??
+        order?.totalAmount ??
+        order?.total ??
+        0
+    );
+
+    const handlePrint = () => {
+        window.print();
+    };
+
+    const handleDownload = () => {
+        window.print();
+    };
+
+    if (isLoading && !invoice) {
+        return (
+            <div className="invoice-details-loading">
+                <Loader />
+            </div>
+        );
+    }
+
+    if (isError || !invoice) {
+        return (
+            <div className="invoice-details-page">
+                <div className="invoice-details-error">
+                    <FaReceipt />
+                    <h3>Invoice Not Found</h3>
+                    <p>{message || "Unable to load invoice details."}</p>
+
+                    <Link to="/manager/invoices" className="invoice-back-btn">
+                        <FaArrowLeft />
+                        Back to Invoices
+                    </Link>
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="invoice-details-page">
+            <div className="invoice-details-header no-print">
+                <div>
+                    <Link
+                        to="/manager/invoices"
+                        className="invoice-details-back"
+                    >
+                        <FaArrowLeft />
+                        Back to Invoices
+                    </Link>
+
+                    <h2>Invoice Details</h2>
+                    <p>View complete invoice and payment information.</p>
+                </div>
+
+                <div className="invoice-details-actions">
+                    <button
+                        type="button"
+                        className="invoice-print-btn"
+                        onClick={handlePrint}
+                    >
+                        <FaPrint />
+                        Print
+                    </button>
+
+                    <button
+                        type="button"
+                        className="invoice-download-btn"
+                        onClick={handleDownload}
+                    >
+                        <FaDownload />
+                        Download PDF
+                    </button>
+                </div>
+            </div>
+
+            <div className="invoice-document">
+                <div className="invoice-document-top">
+                    <div className="invoice-brand">
+                        <div className="invoice-brand-icon">
+                            <FaReceipt />
+                        </div>
+
+                        <div>
+                            <h2>Signature</h2>
+                            <p>Where Taste Becomes Art</p>
+                        </div>
+                    </div>
+
+                    <div className="invoice-title">
+                        <h1>INVOICE</h1>
+                        <span>{invoiceNumber}</span>
+                    </div>
+                </div>
+
+                <div className="invoice-document-divider" />
+
+                <div className="invoice-info-grid">
+                    <div className="invoice-info-block">
+                        <h4>Bill To</h4>
+                        <p className="invoice-info-primary">
+                            {getName(customer)}
+                        </p>
+
+                        {customer?.email && <p>{customer.email}</p>}
+                        {customer?.phone && <p>{customer.phone}</p>}
+                    </div>
+
+                    <div className="invoice-info-block invoice-info-right">
+                        <div className="invoice-info-line">
+                            <span>Invoice Number</span>
+                            <strong>{invoiceNumber}</strong>
+                        </div>
+
+                        <div className="invoice-info-line">
+                            <span>Invoice Date</span>
+                            <strong>
+                                {formatDate(
+                                    invoice?.createdAt ||
+                                    invoice?.invoiceDate ||
+                                    invoice?.date
+                                )}
+                            </strong>
+                        </div>
+
+                        <div className="invoice-info-line">
+                            <span>Order ID</span>
+                            <strong>{getId(order)}</strong>
+                        </div>
+
+                        <div className="invoice-info-line">
+                            <span>Table</span>
+                            <strong>
+                                {table?.tableNumber
+                                    ? `Table ${table.tableNumber}`
+                                    : table?.name || getId(table)}
+                            </strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="invoice-extra-info">
+                    <div>
+                        <span>Served By</span>
+                        <strong>{getName(employee)}</strong>
+                    </div>
+
+                    <div>
+                        <span>Order Date</span>
+                        <strong>
+                            {formatDateTime(
+                                order?.createdAt ||
+                                invoice?.orderDate
+                            )}
+                        </strong>
+                    </div>
+
+                    <div>
+                        <span>Payment Method</span>
+                        <strong>
+                            {payment?.method ||
+                                payment?.paymentMethod ||
+                                invoice?.paymentMethod ||
+                                "—"}
+                        </strong>
+                    </div>
+
+                    <div>
+                        <span>Payment Status</span>
+                        <strong className="invoice-paid-status">
+                            {payment?.status ||
+                                invoice?.paymentStatus ||
+                                "Paid"}
+                        </strong>
+                    </div>
+                </div>
+
+                <div className="invoice-items-wrapper">
+                    <table className="invoice-items-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Item Description</th>
+                                <th>Price</th>
+                                <th>Quantity</th>
+                                <th className="invoice-amount-column">
+                                    Amount
+                                </th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {items.length > 0 ? (
+                                items.map((item, index) => {
+                                    const quantity = Number(
+                                        item.quantity || 0
+                                    );
+
+                                    const price = Number(
+                                        item.price ||
+                                        item.unitPrice ||
+                                        item.dish?.price ||
+                                        0
+                                    );
+
+                                    const amount =
+                                        Number(item.totalPrice) ||
+                                        Number(item.subtotal) ||
+                                        price * quantity;
+
+                                    return (
+                                        <tr key={item._id || item.dish?._id || index}>
+                                            <td>{index + 1}</td>
+
+                                            <td>
+                                                <strong>
+                                                    {getName(
+                                                        item.dish ||
+                                                        item.name ||
+                                                        item
+                                                    )}
+                                                </strong>
+                                            </td>
+
+                                            <td>{formatCurrency(price)}</td>
+
+                                            <td>{quantity}</td>
+
+                                            <td className="invoice-amount-column">
+                                                {formatCurrency(amount)}
+                                            </td>
+                                        </tr>
+                                    );
+                                })
+                            ) : (
+                                <tr>
+                                    <td colSpan="5" className="invoice-empty-items">
+                                        No item details available.
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div className="invoice-bottom-section">
+                    <div className="invoice-payment-note">
+                        <h4>Payment Information</h4>
+                        <p>
+                            Payment received in full. Thank you for dining
+                            with Signature.
+                        </p>
+
+                        {payment?.transactionId && (
+                            <p>
+                                Transaction ID: {payment.transactionId}
+                            </p>
+                        )}
+
+                        {payment?.paidAt && (
+                            <p>
+                                Paid On: {formatDateTime(payment.paidAt)}
+                            </p>
+                        )}
+                    </div>
+
+                    <div className="invoice-total-box">
+                        <div className="invoice-total-line">
+                            <span>Subtotal</span>
+                            <strong>{formatCurrency(subtotal)}</strong>
+                        </div>
+
+                        {discount > 0 && (
+                            <div className="invoice-total-line">
+                                <span>Discount</span>
+                                <strong>
+                                    - {formatCurrency(discount)}
+                                </strong>
+                            </div>
+                        )}
+
+                        {tax > 0 && (
+                            <div className="invoice-total-line">
+                                <span>Tax</span>
+                                <strong>{formatCurrency(tax)}</strong>
+                            </div>
+                        )}
+
+                        <div className="invoice-grand-total">
+                            <span>Total Paid</span>
+                            <strong>{formatCurrency(total)}</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div className="invoice-document-footer">
+                    <p>Thank you for choosing Signature!</p>
+                    <span>Where Taste Becomes Art</span>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+export default InvoiceDetails;

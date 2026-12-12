@@ -1,7 +1,6 @@
-
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
     FaArrowLeft,
     FaPlus,
@@ -10,8 +9,10 @@ import {
     FaTrash
 } from "react-icons/fa";
 
-import { fetchTables } from "../../redux/slices/tableSlice";
 import dishService from "../../services/dishService";
+
+import { fetchTables } from "../../redux/slices/tableSlice";
+import { fetchWaitingList } from "../../redux/slices/waitingListSlice";
 import { createOrder } from "../../redux/slices/orderSlice";
 
 import Loader from "../../components/common/Loader";
@@ -20,91 +21,118 @@ import "./CreateOrder.css";
 const CreateOrder = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+
+    const requestedTableId = searchParams.get("tableId") || "";
+    const waitingListId = searchParams.get("waitingListId") || "";
 
     const { tables, isLoading: tablesLoading } = useSelector(
         (state) => state.tables
     );
 
-    const { isCreating } = useSelector((state) => state.orders);
+    const { waitingList } = useSelector(
+        (state) => state.waitingList
+    );
+
+    const { isCreating } = useSelector(
+        (state) => state.orders
+    );
 
     const [dishes, setDishes] = useState([]);
-    const [selectedTable, setSelectedTable] = useState("");
+    const [selectedTable, setSelectedTable] = useState(requestedTableId);
     const [customerName, setCustomerName] = useState("");
     const [customerPhone, setCustomerPhone] = useState("");
-    const [customerCount, setCustomerCount] = useState(1);
+    const [customerCount, setCustomerCount] = useState("1");
+
+    const [customerNameTouched, setCustomerNameTouched] = useState(false);
+    const [customerPhoneTouched, setCustomerPhoneTouched] = useState(false);
+    const [customerCountTouched, setCustomerCountTouched] = useState(false);
 
     const [cart, setCart] = useState([]);
     const [search, setSearch] = useState("");
-    const [loading, setLoading] = useState(true);
+    const [loadingDishes, setLoadingDishes] = useState(true);
     const [error, setError] = useState("");
+
+    const waitingEntry = useMemo(
+        () => waitingList.find((entry) => entry._id === waitingListId),
+        [waitingList, waitingListId]
+    );
+
+    useEffect(() => {
+        dispatch(fetchTables());
+        dispatch(fetchWaitingList());
+    }, [dispatch]);
 
     useEffect(() => {
         let isMounted = true;
 
-        const loadData = async () => {
+        const loadDishes = async () => {
             try {
-                setLoading(true);
+                setLoadingDishes(true);
                 setError("");
 
-                const [tableResponse, dishResponse] = await Promise.all([
-                    dispatch(fetchTables()).unwrap(),
-                    dishService.getDishes()
-                ]);
+                const response = await dishService.getDishes();
 
                 if (!isMounted) return;
 
-                setDishes(dishResponse.dishes || []);
+                const dishData = Array.isArray(response)
+                    ? response
+                    : response?.dishes ||
+                    response?.data?.dishes ||
+                    response?.data ||
+                    [];
 
-                const availableTables = (
-                    tableResponse.tables || []
-                ).filter(
-                    (table) =>
-                        table.isActive !== false &&
-                        ["Available", "Reserved", "Occupied"].includes(
-                            table.status
-                        )
-                );
-
-                if (availableTables.length === 1) {
-                    setSelectedTable(availableTables[0]._id);
-                }
+                setDishes(Array.isArray(dishData) ? dishData : []);
             } catch (err) {
                 if (isMounted) {
                     setError(
                         err.response?.data?.message ||
-                        err.message ||
-                        "Unable to load tables and dishes."
+                        "Unable to load dishes."
                     );
                 }
             } finally {
-                if (isMounted) {
-                    setLoading(false);
-                }
+                if (isMounted) setLoadingDishes(false);
             }
         };
 
-        loadData();
+        loadDishes();
 
         return () => {
             isMounted = false;
         };
-    }, [dispatch]);
+    }, []);
 
-    const usableTables = useMemo(
-        () =>
-            tables.filter(
-                (table) =>
-                    table.isActive !== false &&
-                    ["Available", "Reserved", "Occupied"].includes(
-                        table.status
-                    )
-            ),
-        [tables]
-    );
+    const effectiveSelectedTable =
+        waitingEntry?.table?._id || selectedTable;
 
-    const selectedTableData = usableTables.find(
-        (table) => table._id === selectedTable
-    );
+    const effectiveCustomerName = customerNameTouched
+        ? customerName
+        : waitingEntry?.customerName || customerName;
+
+    const effectiveCustomerPhone = customerPhoneTouched
+        ? customerPhone
+        : waitingEntry?.customerPhone || customerPhone;
+
+    const effectiveCustomerCount = customerCountTouched
+        ? customerCount
+        : String(waitingEntry?.customerCount || customerCount);
+
+    const availableTables = useMemo(() => {
+        return tables.filter((table) => {
+            if (table._id === requestedTableId) {
+                return ["Available", "Reserved"].includes(table.status);
+            }
+
+            if (
+                table._id === effectiveSelectedTable &&
+                table.status === "Reserved"
+            ) {
+                return true;
+            }
+
+            return table.status === "Available";
+        });
+    }, [tables, requestedTableId, effectiveSelectedTable]);
 
     const filteredDishes = useMemo(() => {
         const searchText = search.toLowerCase().trim();
@@ -142,7 +170,7 @@ const CreateOrder = () => {
                 {
                     dishId: dish._id,
                     name: dish.name,
-                    price: Number(dish.price),
+                    price: Number(dish.price || 0),
                     gstRate: Number(dish.gstRate || 0),
                     quantity: 1
                 }
@@ -190,30 +218,27 @@ const CreateOrder = () => {
 
     const handleSubmit = async (event) => {
         event.preventDefault();
-        setError("");
 
-        if (!selectedTable) {
+        if (!effectiveSelectedTable) {
             setError("Please select a table.");
             return;
         }
 
-        if (!selectedTableData) {
-            setError("Selected table is no longer available.");
+        if (!effectiveCustomerName.trim()) {
+            setError("Please enter the customer name.");
             return;
         }
 
-        if (customerCount < 1) {
-            setError("Customer count must be at least 1.");
+        if (!/^[0-9]{10}$/.test(effectiveCustomerPhone.trim())) {
+            setError("Enter a valid 10-digit mobile number.");
             return;
         }
 
         if (
-            selectedTableData.capacity &&
-            customerCount > selectedTableData.capacity
+            !Number.isInteger(Number(effectiveCustomerCount)) ||
+            Number(effectiveCustomerCount) < 1
         ) {
-            setError(
-                `This table can accommodate only ${selectedTableData.capacity} customers.`
-            );
+            setError("Enter a valid number of customers.");
             return;
         }
 
@@ -222,13 +247,40 @@ const CreateOrder = () => {
             return;
         }
 
+        const table = tables.find(
+            (item) => item._id === effectiveSelectedTable
+        );
+
+        if (!table) {
+            setError("Selected table could not be found.");
+            return;
+        }
+
+        if (Number(effectiveCustomerCount) > Number(table.capacity)) {
+            setError(
+                `This table can accommodate only ${table.capacity} customers.`
+            );
+            return;
+        }
+
+        if (
+            table.status !== "Available" &&
+            !(waitingListId && table.status === "Reserved")
+        ) {
+            setError("Selected table is no longer available.");
+            return;
+        }
+
+        setError("");
+
         try {
             const createdOrder = await dispatch(
                 createOrder({
-                    tableId: selectedTable,
-                    customerName: customerName.trim(),
-                    customerPhone: customerPhone.trim(),
-                    customerCount: Number(customerCount),
+                    tableId: effectiveSelectedTable,
+                    waitingListId: waitingListId || undefined,
+                    customerName: effectiveCustomerName.trim(),
+                    customerPhone: effectiveCustomerPhone.trim(),
+                    customerCount: Number(effectiveCustomerCount),
                     items: cart.map((item) => ({
                         dishId: item.dishId,
                         quantity: item.quantity
@@ -236,7 +288,13 @@ const CreateOrder = () => {
                 })
             ).unwrap();
 
-            const orderId = createdOrder?._id;
+            const order =
+                createdOrder?.order ||
+                createdOrder?.data?.order ||
+                createdOrder?.data ||
+                createdOrder;
+
+            const orderId = order?._id;
 
             if (orderId) {
                 navigate(`/employee/orders/${orderId}`);
@@ -247,14 +305,12 @@ const CreateOrder = () => {
             setError(
                 typeof err === "string"
                     ? err
-                    : "Unable to place the order."
+                    : "Unable to place the order. Please try again."
             );
-
-            dispatch(fetchTables());
         }
     };
 
-    if (loading || tablesLoading) {
+    if (loadingDishes || tablesLoading) {
         return <Loader />;
     }
 
@@ -271,7 +327,7 @@ const CreateOrder = () => {
 
                 <div>
                     <h1>Create Order</h1>
-                    <p>Select a table and add dishes to create an order.</p>
+                    <p>Select a table, enter customer details and add dishes.</p>
                 </div>
             </div>
 
@@ -281,90 +337,81 @@ const CreateOrder = () => {
                 </div>
             )}
 
-            <section className="order-session-section">
-                <label htmlFor="order-table">
-                    Select Table
-                </label>
+            <div className="order-session-section">
+                <label htmlFor="order-table">Select Table</label>
 
                 <select
                     id="order-table"
-                    value={selectedTable}
-                    onChange={(event) =>
-                        setSelectedTable(event.target.value)
-                    }
-                    required
+                    value={effectiveSelectedTable}
+                    onChange={(event) => setSelectedTable(event.target.value)}
+                    disabled={Boolean(waitingListId)}
                 >
-                    <option value="">Choose a table</option>
+                    <option value="">Choose an available table</option>
 
-                    {usableTables.map((table) => (
+                    {availableTables.map((table) => (
                         <option key={table._id} value={table._id}>
-                            {table.tableNumber || table.name}
-                            {" - "}
-                            {table.status}
-                            {" - Capacity: "}
-                            {table.capacity}
+                            Table {table.tableNumber} - {table.capacity} Seats
+                            {table.status === "Reserved" ? " (Reserved)" : ""}
                         </option>
                     ))}
                 </select>
 
-                {usableTables.length === 0 && (
+                {waitingListId && (
                     <p className="order-muted-text">
-                        No usable tables available.
+                        Table assigned from the waiting list.
                     </p>
                 )}
 
-                <div className="order-customer-fields">
-                    <div>
-                        <label htmlFor="customer-name">
-                            Customer Name
-                        </label>
-                        <input
-                            id="customer-name"
-                            type="text"
-                            value={customerName}
-                            onChange={(event) =>
-                                setCustomerName(event.target.value)
-                            }
-                            placeholder="Enter customer name"
-                            maxLength={100}
-                        />
-                    </div>
+                {!waitingListId && availableTables.length === 0 && (
+                    <p className="order-muted-text">
+                        No available tables. Please check table availability.
+                    </p>
+                )}
+            </div>
 
-                    <div>
-                        <label htmlFor="customer-phone">
-                            Customer Phone
-                        </label>
-                        <input
-                            id="customer-phone"
-                            type="tel"
-                            value={customerPhone}
-                            onChange={(event) =>
-                                setCustomerPhone(event.target.value)
-                            }
-                            placeholder="Enter phone number"
-                            maxLength={15}
-                        />
-                    </div>
+            <div className="order-session-section">
+                <label htmlFor="customer-name">Customer Name</label>
 
-                    <div>
-                        <label htmlFor="customer-count">
-                            Number of Customers
-                        </label>
-                        <input
-                            id="customer-count"
-                            type="number"
-                            min="1"
-                            max={selectedTableData?.capacity || 100}
-                            value={customerCount}
-                            onChange={(event) =>
-                                setCustomerCount(
-                                    Math.max(1, Number(event.target.value) || 1)
-                                )
-                            }
-                        />
-                    </div>
-                </div>
-            </section>
+                <input
+                    id="customer-name"
+                    type="text"
+                    value={effectiveCustomerName}
+                    onChange={(event) => {
+                        setCustomerNameTouched(true);
+                        setCustomerName(event.target.value);
+                    }}
+                    placeholder="Enter customer name"
+                    maxLength={80}
+                />
+
+                <label htmlFor="customer-phone">Customer Phone</label>
+
+                <input
+                    id="customer-phone"
+                    type="tel"
+                    value={effectiveCustomerPhone}
+                    onChange={(event) => {
+                        setCustomerPhoneTouched(true);
+                        setCustomerPhone(event.target.value);
+                    }}
+                    placeholder="10-digit mobile number"
+                    maxLength={10}
+                />
+
+                <label htmlFor="customer-count">Number of Customers</label>
+
+                <input
+                    id="customer-count"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={effectiveCustomerCount}
+                    onChange={(event) => {
+                        setCustomerCountTouched(true);
+                        setCustomerCount(event.target.value);
+                    }}
+                />
+            </div>
 
             <div className="create-order-layout">
                 <section className="order-menu-section">
@@ -384,9 +431,7 @@ const CreateOrder = () => {
                         className="order-search-input"
                         placeholder="Search dishes..."
                         value={search}
-                        onChange={(event) =>
-                            setSearch(event.target.value)
-                        }
+                        onChange={(event) => setSearch(event.target.value)}
                     />
 
                     {filteredDishes.length === 0 ? (
@@ -402,8 +447,8 @@ const CreateOrder = () => {
                             {filteredDishes.map((dish) => (
                                 <div
                                     className={`order-dish-card ${!dish.isAvailable
-                                            ? "order-dish-inactive"
-                                            : ""
+                                        ? "order-dish-inactive"
+                                        : ""
                                         }`}
                                     key={dish._id}
                                 >
@@ -428,8 +473,8 @@ const CreateOrder = () => {
 
                                             <span
                                                 className={`order-availability ${dish.isAvailable
-                                                        ? "active"
-                                                        : "inactive"
+                                                    ? "active"
+                                                    : "inactive"
                                                     }`}
                                             >
                                                 {dish.isAvailable
@@ -562,7 +607,9 @@ const CreateOrder = () => {
                         disabled={
                             isCreating ||
                             cart.length === 0 ||
-                            !selectedTable
+                            !effectiveSelectedTable ||
+                            !effectiveCustomerName.trim() ||
+                            !/^[0-9]{10}$/.test(effectiveCustomerPhone.trim())
                         }
                         onClick={handleSubmit}
                     >
