@@ -4,11 +4,13 @@ import asyncHandler from "express-async-handler";
 import User from "../models/User.js";
 
 const protect = asyncHandler(async (req, res, next) => {
-    let token = req.cookies?.token;
-
-    if (!token && req.headers.authorization?.startsWith("Bearer ")) {
-        token = req.headers.authorization.slice(7).trim();
-    }
+    const token =
+        req.cookies?.token ||
+        (
+            req.headers.authorization?.startsWith("Bearer ")
+                ? req.headers.authorization.slice(7).trim()
+                : null
+        );
 
     if (!token) {
         res.status(401);
@@ -29,7 +31,11 @@ const protect = asyncHandler(async (req, res, next) => {
         throw new Error("Invalid or expired token. Please login again.");
     }
 
-    if (!decoded || typeof decoded !== "object" || !decoded.id) {
+    if (
+        !decoded ||
+        typeof decoded !== "object" ||
+        !decoded.id
+    ) {
         res.status(401);
         throw new Error("Invalid authentication token.");
     }

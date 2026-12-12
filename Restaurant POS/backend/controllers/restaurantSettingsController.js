@@ -3,7 +3,6 @@ import asyncHandler from "express-async-handler";
 import RestaurantSettings from "../models/RestaurantSettings.js";
 import cloudinary from "../config/cloudinary.js";
 
-// Get restaurant settings
 export const getRestaurantSettings = asyncHandler(async (req, res) => {
     const settings = await RestaurantSettings.findOne();
 
@@ -20,7 +19,6 @@ export const getRestaurantSettings = asyncHandler(async (req, res) => {
     });
 });
 
-// Create or update restaurant settings
 export const updateRestaurantSettings = asyncHandler(async (req, res) => {
     const name = req.body.name?.trim();
     const address = req.body.address?.trim();
@@ -40,10 +38,7 @@ export const updateRestaurantSettings = asyncHandler(async (req, res) => {
         throw new Error("Please enter a valid phone number.");
     }
 
-    if (
-        email &&
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    ) {
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         res.status(400);
         throw new Error("Please enter a valid email address.");
     }
@@ -59,17 +54,17 @@ export const updateRestaurantSettings = asyncHandler(async (req, res) => {
     let settings = await RestaurantSettings.findOne();
 
     const oldLogoPublicId = settings?.logoPublicId || "";
-
     let newLogo = settings?.logo || "";
     let newLogoPublicId = oldLogoPublicId;
-
     let uploadedPublicId = "";
 
     try {
-        // Upload new logo if provided
         if (req.file) {
+            const base64Image =
+                `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
+
             const uploadResult = await cloudinary.uploader.upload(
-                req.file.path,
+                base64Image,
                 {
                     folder: "restaurant-pos/settings",
                     resource_type: "image"
@@ -104,22 +99,17 @@ export const updateRestaurantSettings = asyncHandler(async (req, res) => {
             settings = await RestaurantSettings.create(settingsData);
         }
     } catch (error) {
-        // Remove newly uploaded logo if database saving fails
         if (uploadedPublicId) {
             try {
                 await cloudinary.uploader.destroy(uploadedPublicId);
             } catch (cleanupError) {
-                console.error(
-                    "New logo cleanup failed:",
-                    cleanupError.message
-                );
+                console.error("New logo cleanup failed:", cleanupError.message);
             }
         }
 
         throw error;
     }
 
-    // Delete previous logo only after database saving succeeds
     if (
         uploadedPublicId &&
         oldLogoPublicId &&
@@ -128,10 +118,7 @@ export const updateRestaurantSettings = asyncHandler(async (req, res) => {
         try {
             await cloudinary.uploader.destroy(oldLogoPublicId);
         } catch (cleanupError) {
-            console.error(
-                "Old logo deletion failed:",
-                cleanupError.message
-            );
+            console.error("Old logo deletion failed:", cleanupError.message);
         }
     }
 

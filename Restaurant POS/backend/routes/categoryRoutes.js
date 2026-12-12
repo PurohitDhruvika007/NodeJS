@@ -14,9 +14,15 @@ import authorizeRoles from "../middleware/roleMiddleware.js";
 
 const router = express.Router();
 
-router.get("/", getCategories);
+router.use(protect);
 
-router.use(protect, authorizeRoles("Manager"));
+router.get(
+    "/",
+    authorizeRoles("Manager", "Employee"),
+    getCategories
+);
+
+router.use(authorizeRoles("Manager"));
 
 router.post("/", createCategory);
 router.get("/:id", getCategoryById);

@@ -10,7 +10,7 @@ import {
     FaTrash
 } from "react-icons/fa";
 
-import diningSessionService from "../../services/diningSessionService";
+import { fetchTables } from "../../redux/slices/tableSlice";
 import dishService from "../../services/dishService";
 import { createOrder } from "../../redux/slices/orderSlice";
 
@@ -21,16 +21,22 @@ const CreateOrder = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
 
+    const { tables, isLoading: tablesLoading } = useSelector(
+        (state) => state.tables
+    );
+
     const { isCreating } = useSelector((state) => state.orders);
 
-    const [sessions, setSessions] = useState([]);
     const [dishes, setDishes] = useState([]);
-    const [selectedSession, setSelectedSession] = useState("");
+    const [selectedTable, setSelectedTable] = useState("");
+    const [customerName, setCustomerName] = useState("");
+    const [customerPhone, setCustomerPhone] = useState("");
+    const [customerCount, setCustomerCount] = useState(1);
+
     const [cart, setCart] = useState([]);
     const [search, setSearch] = useState("");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const [successMessage, setSuccessMessage] = useState("");
 
     useEffect(() => {
         let isMounted = true;
@@ -40,25 +46,34 @@ const CreateOrder = () => {
                 setLoading(true);
                 setError("");
 
-                const [sessionResponse, dishResponse] = await Promise.all([
-                    diningSessionService.getActiveSessions(),
+                const [tableResponse, dishResponse] = await Promise.all([
+                    dispatch(fetchTables()).unwrap(),
                     dishService.getDishes()
                 ]);
 
                 if (!isMounted) return;
 
-                setSessions(
-                    sessionResponse.sessions ||
-                    sessionResponse.activeSessions ||
-                    []
+                setDishes(dishResponse.dishes || []);
+
+                const availableTables = (
+                    tableResponse.tables || []
+                ).filter(
+                    (table) =>
+                        table.isActive !== false &&
+                        ["Available", "Reserved", "Occupied"].includes(
+                            table.status
+                        )
                 );
 
-                setDishes(dishResponse.dishes || []);
+                if (availableTables.length === 1) {
+                    setSelectedTable(availableTables[0]._id);
+                }
             } catch (err) {
                 if (isMounted) {
                     setError(
                         err.response?.data?.message ||
-                        "Unable to load sessions and dishes."
+                        err.message ||
+                        "Unable to load tables and dishes."
                     );
                 }
             } finally {
@@ -73,7 +88,23 @@ const CreateOrder = () => {
         return () => {
             isMounted = false;
         };
-    }, []);
+    }, [dispatch]);
+
+    const usableTables = useMemo(
+        () =>
+            tables.filter(
+                (table) =>
+                    table.isActive !== false &&
+                    ["Available", "Reserved", "Occupied"].includes(
+                        table.status
+                    )
+            ),
+        [tables]
+    );
+
+    const selectedTableData = usableTables.find(
+        (table) => table._id === selectedTable
+    );
 
     const filteredDishes = useMemo(() => {
         const searchText = search.toLowerCase().trim();
@@ -88,7 +119,6 @@ const CreateOrder = () => {
     const addToCart = (dish) => {
         if (!dish.isAvailable) return;
 
-        setSuccessMessage("");
         setError("");
 
         setCart((previousCart) => {
@@ -160,9 +190,30 @@ const CreateOrder = () => {
 
     const handleSubmit = async (event) => {
         event.preventDefault();
+        setError("");
 
-        if (!selectedSession) {
-            setError("Please select a dining session.");
+        if (!selectedTable) {
+            setError("Please select a table.");
+            return;
+        }
+
+        if (!selectedTableData) {
+            setError("Selected table is no longer available.");
+            return;
+        }
+
+        if (customerCount < 1) {
+            setError("Customer count must be at least 1.");
+            return;
+        }
+
+        if (
+            selectedTableData.capacity &&
+            customerCount > selectedTableData.capacity
+        ) {
+            setError(
+                `This table can accommodate only ${selectedTableData.capacity} customers.`
+            );
             return;
         }
 
@@ -171,21 +222,19 @@ const CreateOrder = () => {
             return;
         }
 
-        setError("");
-        setSuccessMessage("");
-
         try {
             const createdOrder = await dispatch(
                 createOrder({
-                    sessionId: selectedSession,
+                    tableId: selectedTable,
+                    customerName: customerName.trim(),
+                    customerPhone: customerPhone.trim(),
+                    customerCount: Number(customerCount),
                     items: cart.map((item) => ({
                         dishId: item.dishId,
                         quantity: item.quantity
                     }))
                 })
             ).unwrap();
-
-            setSuccessMessage("Order placed successfully!");
 
             const orderId = createdOrder?._id;
 
@@ -200,10 +249,12 @@ const CreateOrder = () => {
                     ? err
                     : "Unable to place the order."
             );
+
+            dispatch(fetchTables());
         }
     };
 
-    if (loading) {
+    if (loading || tablesLoading) {
         return <Loader />;
     }
 
@@ -220,7 +271,7 @@ const CreateOrder = () => {
 
                 <div>
                     <h1>Create Order</h1>
-                    <p>Select a dining session and add dishes.</p>
+                    <p>Select a table and add dishes to create an order.</p>
                 </div>
             </div>
 
@@ -230,42 +281,90 @@ const CreateOrder = () => {
                 </div>
             )}
 
-            {successMessage && (
-                <div className="order-alert order-alert-success">
-                    {successMessage}
-                </div>
-            )}
-
-            <div className="order-session-section">
-                <label htmlFor="order-session">
-                    Select Dining Session
+            <section className="order-session-section">
+                <label htmlFor="order-table">
+                    Select Table
                 </label>
 
                 <select
-                    id="order-session"
-                    value={selectedSession}
+                    id="order-table"
+                    value={selectedTable}
                     onChange={(event) =>
-                        setSelectedSession(event.target.value)
+                        setSelectedTable(event.target.value)
                     }
+                    required
                 >
-                    <option value="">Choose an active session</option>
+                    <option value="">Choose a table</option>
 
-                    {sessions.map((session) => (
-                        <option key={session._id} value={session._id}>
-                            {session.table?.tableNumber
-                                ? `Table ${session.table.tableNumber}`
-                                : "Table"}{" "}
-                            - {session.customerCount || 0} Customers
+                    {usableTables.map((table) => (
+                        <option key={table._id} value={table._id}>
+                            {table.tableNumber || table.name}
+                            {" - "}
+                            {table.status}
+                            {" - Capacity: "}
+                            {table.capacity}
                         </option>
                     ))}
                 </select>
 
-                {sessions.length === 0 && (
+                {usableTables.length === 0 && (
                     <p className="order-muted-text">
-                        No active dining sessions available.
+                        No usable tables available.
                     </p>
                 )}
-            </div>
+
+                <div className="order-customer-fields">
+                    <div>
+                        <label htmlFor="customer-name">
+                            Customer Name
+                        </label>
+                        <input
+                            id="customer-name"
+                            type="text"
+                            value={customerName}
+                            onChange={(event) =>
+                                setCustomerName(event.target.value)
+                            }
+                            placeholder="Enter customer name"
+                            maxLength={100}
+                        />
+                    </div>
+
+                    <div>
+                        <label htmlFor="customer-phone">
+                            Customer Phone
+                        </label>
+                        <input
+                            id="customer-phone"
+                            type="tel"
+                            value={customerPhone}
+                            onChange={(event) =>
+                                setCustomerPhone(event.target.value)
+                            }
+                            placeholder="Enter phone number"
+                            maxLength={15}
+                        />
+                    </div>
+
+                    <div>
+                        <label htmlFor="customer-count">
+                            Number of Customers
+                        </label>
+                        <input
+                            id="customer-count"
+                            type="number"
+                            min="1"
+                            max={selectedTableData?.capacity || 100}
+                            value={customerCount}
+                            onChange={(event) =>
+                                setCustomerCount(
+                                    Math.max(1, Number(event.target.value) || 1)
+                                )
+                            }
+                        />
+                    </div>
+                </div>
+            </section>
 
             <div className="create-order-layout">
                 <section className="order-menu-section">
@@ -463,7 +562,7 @@ const CreateOrder = () => {
                         disabled={
                             isCreating ||
                             cart.length === 0 ||
-                            !selectedSession
+                            !selectedTable
                         }
                         onClick={handleSubmit}
                     >

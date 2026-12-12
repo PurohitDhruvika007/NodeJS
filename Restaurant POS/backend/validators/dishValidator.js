@@ -25,12 +25,11 @@ export const createDishValidator = [
     body("price")
         .notEmpty()
         .withMessage("Price is required")
-        .isFloat({ min: 0.01 })
-        .withMessage("Price must be greater than zero"),
+        .isFloat({ min: 0 })
+        .withMessage("Price cannot be negative"),
 
     body("gstRate")
-        .notEmpty()
-        .withMessage("GST rate is required")
+        .optional()
         .isFloat({ min: 0, max: 100 })
         .withMessage("GST rate must be between 0 and 100"),
 
@@ -69,8 +68,8 @@ export const updateDishValidator = [
 
     body("price")
         .optional()
-        .isFloat({ min: 0.01 })
-        .withMessage("Price must be greater than zero"),
+        .isFloat({ min: 0 })
+        .withMessage("Price cannot be negative"),
 
     body("gstRate")
         .optional()

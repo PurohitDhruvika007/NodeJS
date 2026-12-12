@@ -17,10 +17,6 @@ import Tables from "../pages/tables/Tables";
 import AddTable from "../pages/tables/AddTable";
 import EditTable from "../pages/tables/EditTable";
 
-import DiningSessions from "../pages/dining-sessions/DiningSessions";
-import DiningSessionDetails from "../pages/dining-sessions/DiningSessionDetails";
-import OpenDiningSession from "../pages/dining-sessions/OpenDiningSession";
-
 import WaitingList from "../pages/waiting-list/WaitingList";
 
 import Orders from "../pages/orders/Orders";
@@ -107,36 +103,6 @@ function AppRoutes() {
                     path="/manager/tables/edit/:id"
                     element={<EditTable />}
                 />
-
-                <Route
-                    path="/manager/dining-sessions"
-                    element={<DiningSessions />}
-                />
-
-                <Route
-                    path="/manager/dining-sessions/open"
-                    element={<OpenDiningSession />}
-                />
-
-                <Route
-                    path="/manager/dining-sessions/:id"
-                    element={<DiningSessionDetails />}
-                />
-
-                <Route
-                    path="/manager/waiting-list"
-                    element={<WaitingList />}
-                />
-
-                <Route
-                    path="/manager/orders"
-                    element={<Orders />}
-                />
-
-                <Route
-                    path="/manager/orders/:id"
-                    element={<OrderDetails />}
-                />
             </Route>
 
             {/* Employee Routes */}
@@ -153,28 +119,8 @@ function AppRoutes() {
                 />
 
                 <Route
-                    path="/employee/dishes"
-                    element={<Dishes />}
-                />
-
-                <Route
                     path="/employee/tables"
                     element={<Tables />}
-                />
-
-                <Route
-                    path="/employee/dining-sessions"
-                    element={<DiningSessions />}
-                />
-
-                <Route
-                    path="/employee/dining-sessions/open"
-                    element={<OpenDiningSession />}
-                />
-
-                <Route
-                    path="/employee/dining-sessions/:id"
-                    element={<DiningSessionDetails />}
                 />
 
                 <Route

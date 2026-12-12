@@ -1,37 +1,35 @@
 
 import api from "./api";
 
-const ORDER_URL = "/orders";
-
 const getOrders = async (params = {}) => {
-    const response = await api.get(ORDER_URL, { params });
+    const response = await api.get("/orders", { params });
     return response.data;
 };
 
 const getOrderById = async (id) => {
-    const response = await api.get(`${ORDER_URL}/${id}`);
+    const response = await api.get(`/orders/${id}`);
     return response.data;
 };
 
 const createOrder = async (orderData) => {
-    const response = await api.post(ORDER_URL, orderData);
+    const response = await api.post("/orders", orderData);
     return response.data;
 };
 
 const updateOrder = async (id, orderData) => {
-    const response = await api.patch(`${ORDER_URL}/${id}`, orderData);
-    return response.data;
-};
-
-const cancelOrder = async (id) => {
-    const response = await api.patch(`${ORDER_URL}/${id}/cancel`);
+    const response = await api.patch(`/orders/${id}`, orderData);
     return response.data;
 };
 
 const updateOrderStatus = async (id, status) => {
-    const response = await api.patch(`${ORDER_URL}/${id}/status`, {
+    const response = await api.patch(`/orders/${id}/status`, {
         status
     });
+    return response.data;
+};
+
+const cancelOrder = async (id) => {
+    const response = await api.patch(`/orders/${id}/cancel`);
     return response.data;
 };
 
@@ -40,8 +38,8 @@ const orderService = {
     getOrderById,
     createOrder,
     updateOrder,
-    cancelOrder,
-    updateOrderStatus
+    updateOrderStatus,
+    cancelOrder
 };
 
 export default orderService;

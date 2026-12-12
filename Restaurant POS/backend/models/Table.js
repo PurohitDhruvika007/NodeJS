@@ -9,11 +9,6 @@ const tableSchema = new mongoose.Schema(
             unique: true,
             trim: true
         },
-        currentSession: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "DiningSession",
-            default: null
-        },
         name: {
             type: String,
             trim: true,

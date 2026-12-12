@@ -6,7 +6,6 @@ import dashboardReducer from "./slices/dashboardSlice";
 import categoryReducer from "./slices/categorySlice";
 import dishReducer from "./slices/dishSlice";
 import tableReducer from "./slices/tableSlice";
-import diningSessionReducer from "./slices/diningSessionSlice";
 import waitingListReducer from "./slices/waitingListSlice";
 import orderReducer from "./slices/orderSlice";
 import paymentReducer from "./slices/paymentSlice";
@@ -18,9 +17,8 @@ export const store = configureStore({
         category: categoryReducer,
         dish: dishReducer,
         tables: tableReducer,
-        diningSessions: diningSessionReducer,
         waitingList: waitingListReducer,
-        payments: paymentReducer,
-        orders: orderReducer
+        orders: orderReducer,
+        payments: paymentReducer
     }
 });

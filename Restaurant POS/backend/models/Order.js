@@ -16,7 +16,8 @@ const orderItemSchema = new mongoose.Schema(
         quantity: {
             type: Number,
             required: true,
-            min: 1
+            min: 1,
+            max: 100
         },
         price: {
             type: Number,
@@ -52,64 +53,97 @@ const orderSchema = new mongoose.Schema(
         orderId: {
             type: String,
             required: true,
-            unique: true
+            unique: true,
+            trim: true
         },
-        diningSession: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "DiningSession",
-            required: true
-        },
+
         employee: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             required: true
         },
+
         table: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Table",
             required: true
         },
+
+        customerName: {
+            type: String,
+            default: "Walk-in Customer",
+            trim: true
+        },
+
+        customerPhone: {
+            type: String,
+            default: "",
+            trim: true
+        },
+
+        customerCount: {
+            type: Number,
+            default: 1,
+            min: 1
+        },
+
         items: {
             type: [orderItemSchema],
             required: true,
             validate: {
-                validator: items => items.length > 0,
+                validator: (items) => items.length > 0,
                 message: "An order must contain at least one dish."
             }
         },
+
         subtotal: {
             type: Number,
             required: true,
             min: 0
         },
+
         gstAmount: {
             type: Number,
             required: true,
             min: 0
         },
+
         totalAmount: {
             type: Number,
             required: true,
             min: 0
         },
+
         amountPaid: {
             type: Number,
             default: 0,
             min: 0
         },
+
         status: {
             type: String,
-            enum: ["Pending", "Preparing", "Ready", "Completed", "Cancelled"],
+            enum: [
+                "Pending",
+                "Preparing",
+                "Ready",
+                "Completed",
+                "Cancelled"
+            ],
             default: "Pending"
         },
+
         paymentStatus: {
             type: String,
-            enum: ["Unpaid", "Partially Paid", "Paid", "Refunded"],
+            enum: ["Unpaid", "Paid"],
             default: "Unpaid"
         }
     },
     { timestamps: true }
 );
+
+orderSchema.index({ employee: 1, createdAt: -1 });
+orderSchema.index({ table: 1, status: 1 });
+orderSchema.index({ paymentStatus: 1, status: 1 });
 
 const Order = mongoose.model("Order", orderSchema);
 

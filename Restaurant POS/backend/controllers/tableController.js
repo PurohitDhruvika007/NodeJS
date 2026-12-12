@@ -1,8 +1,90 @@
 
 import asyncHandler from "express-async-handler";
+
 import Table from "../models/Table.js";
+import Order from "../models/Order.js";
 import WaitingList from "../models/WaitingList.js";
 import { createNotification } from "../services/notificationService.js";
+
+const hasActiveOrders = async (tableId) => {
+    return Order.exists({
+        table: tableId,
+        status: { $ne: "Cancelled" },
+        $or: [
+            { status: { $ne: "Completed" } },
+            { paymentStatus: { $ne: "Paid" } }
+        ]
+    });
+};
+
+const assignWaitingCustomer = async (table) => {
+    const nextCustomer = await WaitingList.findOne({
+        status: "Waiting",
+        customerCount: { $lte: table.capacity }
+    }).sort({
+        queuePosition: 1,
+        createdAt: 1
+    });
+
+    if (!nextCustomer) return null;
+
+    const calledCustomer = await WaitingList.findOneAndUpdate(
+        {
+            _id: nextCustomer._id,
+            status: "Waiting",
+            customerCount: { $lte: table.capacity }
+        },
+        {
+            $set: {
+                status: "Called",
+                table: table._id
+            }
+        },
+        {
+            new: true,
+            runValidators: true
+        }
+    );
+
+    if (!calledCustomer) return null;
+
+    const reservedTable = await Table.findOneAndUpdate(
+        {
+            _id: table._id,
+            status: "Available",
+            isActive: true
+        },
+        {
+            $set: { status: "Reserved" }
+        },
+        { new: true }
+    );
+
+    if (!reservedTable) {
+        await WaitingList.findByIdAndUpdate(calledCustomer._id, {
+            $set: { status: "Waiting" },
+            $unset: { table: 1 }
+        });
+
+        return null;
+    }
+
+    if (calledCustomer.addedBy) {
+        try {
+            await createNotification({
+                recipient: calledCustomer.addedBy,
+                title: "Waiting Customer Called",
+                message: `${calledCustomer.customerName} (Token ${calledCustomer.tokenNumber}) can now be seated at Table ${table.tableNumber}.`,
+                type: "Waiting List",
+                relatedId: calledCustomer._id
+            });
+        } catch (error) {
+            console.error("Waiting-list notification failed:", error.message);
+        }
+    }
+
+    return calledCustomer;
+};
 
 export const createTable = asyncHandler(async (req, res) => {
     const { tableNumber, name, capacity, section } = req.body;
@@ -19,7 +101,9 @@ export const createTable = asyncHandler(async (req, res) => {
         throw new Error("Capacity must be a positive whole number");
     }
 
-    const existingTable = await Table.findOne({ tableNumber });
+    const existingTable = await Table.findOne({
+        tableNumber: tableNumber.trim()
+    });
 
     if (existingTable) {
         res.status(400);
@@ -27,7 +111,7 @@ export const createTable = asyncHandler(async (req, res) => {
     }
 
     const table = await Table.create({
-        tableNumber,
+        tableNumber: tableNumber.trim(),
         name,
         capacity: numericCapacity,
         section
@@ -48,9 +132,9 @@ export const getTables = asyncHandler(async (req, res) => {
     if (status) filter.status = status;
     if (section) filter.section = section;
 
-    const tables = await Table.find(filter)
-        .populate("currentSession")
-        .sort({ tableNumber: 1 });
+    const tables = await Table.find(filter).sort({
+        tableNumber: 1
+    });
 
     res.status(200).json({
         success: true,
@@ -63,7 +147,7 @@ export const getTableById = asyncHandler(async (req, res) => {
     const table = await Table.findOne({
         _id: req.params.id,
         isActive: true
-    }).populate("currentSession");
+    });
 
     if (!table) {
         res.status(404);
@@ -90,8 +174,15 @@ export const updateTable = asyncHandler(async (req, res) => {
     const { tableNumber, name, capacity, section } = req.body;
 
     if (tableNumber !== undefined) {
+        const normalizedNumber = tableNumber.trim();
+
+        if (!normalizedNumber) {
+            res.status(400);
+            throw new Error("Table number is required");
+        }
+
         const duplicate = await Table.findOne({
-            tableNumber,
+            tableNumber: normalizedNumber,
             _id: { $ne: table._id }
         });
 
@@ -100,7 +191,7 @@ export const updateTable = asyncHandler(async (req, res) => {
             throw new Error("Table number already exists");
         }
 
-        table.tableNumber = tableNumber;
+        table.tableNumber = normalizedNumber;
     }
 
     if (capacity !== undefined) {
@@ -111,30 +202,26 @@ export const updateTable = asyncHandler(async (req, res) => {
             throw new Error("Capacity must be a positive whole number");
         }
 
-        if (table.currentSession) {
+        if (await hasActiveOrders(table._id)) {
             res.status(400);
-            throw new Error(
-                "Cannot change table capacity during an active dining session"
-            );
+            throw new Error("Cannot change capacity while this table has an active order");
         }
 
-        if (
-            await WaitingList.exists({
-                status: "Called",
-                table: table._id
-            })
-        ) {
+        const assignedCustomer = await WaitingList.exists({
+            status: "Called",
+            table: table._id
+        });
+
+        if (assignedCustomer) {
             res.status(400);
-            throw new Error(
-                "Cannot change table capacity while a waiting-list customer is assigned to this table"
-            );
+            throw new Error("Cannot change capacity while a waiting-list customer is assigned to this table");
         }
 
         table.capacity = numericCapacity;
     }
 
-    if (name !== undefined) table.name = name;
-    if (section !== undefined) table.section = section;
+    if (name !== undefined) table.name = name.trim();
+    if (section !== undefined) table.section = section.trim();
 
     await table.save();
 
@@ -164,9 +251,7 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
 
     if (!isManager && !["Available", "Cleaning"].includes(status)) {
         res.status(403);
-        throw new Error(
-            "Employees cannot manually reserve or occupy tables"
-        );
+        throw new Error("Employees can only mark tables as Available or Cleaning");
     }
 
     const table = await Table.findOne({
@@ -179,40 +264,26 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
         throw new Error("Table not found");
     }
 
-    if (status === "Occupied" && !table.currentSession) {
-        res.status(400);
-        throw new Error(
-            "Open a dining session before occupying this table"
-        );
-    }
+    if (status === "Available" || status === "Cleaning") {
+        if (await hasActiveOrders(table._id)) {
+            res.status(400);
+            throw new Error("This table has an active unpaid order and cannot be changed to this status");
+        }
 
-    if (status === "Available" && table.currentSession) {
-        res.status(400);
-        throw new Error(
-            "Close the active dining session before making this table available"
-        );
-    }
-
-    if (status === "Reserved" && table.currentSession) {
-        res.status(400);
-        throw new Error(
-            "A table with an active dining session cannot be reserved"
-        );
-    }
-
-    // Protect tables assigned to called waiting-list customers.
-    if (["Available", "Cleaning"].includes(status)) {
-        const assignedCustomer = await WaitingList.findOne({
+        const assignedCustomer = await WaitingList.exists({
             status: "Called",
             table: table._id
         });
 
         if (assignedCustomer) {
             res.status(400);
-            throw new Error(
-                "This table is reserved for a waiting-list customer. Seat or cancel that customer first."
-            );
+            throw new Error("This table is reserved for a waiting-list customer. Seat or cancel that customer first.");
         }
+    }
+
+    if (status === "Reserved") {
+        res.status(400);
+        throw new Error("Tables are reserved automatically when a waiting-list customer is assigned");
     }
 
     const previousStatus = table.status;
@@ -223,84 +294,15 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
     let waitingCustomerCalled = null;
 
     if (status === "Available" && previousStatus !== "Available") {
-        const nextCustomer = await WaitingList.findOne({
-            status: "Waiting",
-            customerCount: { $lte: table.capacity }
-        }).sort({
-            queuePosition: 1,
-            createdAt: 1
-        });
-
-        if (nextCustomer) {
-            const calledCustomer = await WaitingList.findOneAndUpdate(
-                {
-                    _id: nextCustomer._id,
-                    status: "Waiting",
-                    customerCount: { $lte: table.capacity }
-                },
-                {
-                    $set: {
-                        status: "Called",
-                        table: table._id
-                    }
-                },
-                {
-                    new: true,
-                    runValidators: true
-                }
-            );
-
-            if (calledCustomer) {
-                const reservedTable = await Table.findOneAndUpdate(
-                    {
-                        _id: table._id,
-                        status: "Available",
-                        currentSession: null
-                    },
-                    {
-                        $set: { status: "Reserved" }
-                    },
-                    {
-                        new: true
-                    }
-                );
-
-                if (!reservedTable) {
-                    await WaitingList.findByIdAndUpdate(
-                        calledCustomer._id,
-                        {
-                            $set: { status: "Waiting" },
-                            $unset: { table: 1 }
-                        }
-                    );
-                } else {
-                    waitingCustomerCalled = calledCustomer;
-
-                    if (calledCustomer.addedBy) {
-                        try {
-                            await createNotification({
-                                recipient: calledCustomer.addedBy,
-                                title: "Waiting Customer Called",
-                                message: `${calledCustomer.customerName} (Token ${calledCustomer.tokenNumber}) can now be seated at Table ${table.tableNumber}.`,
-                                type: "Waiting List",
-                                relatedId: calledCustomer._id
-                            });
-                        } catch (error) {
-                            console.error(
-                                "Waiting-list notification failed:",
-                                error.message
-                            );
-                        }
-                    }
-                }
-            }
-        }
+        waitingCustomerCalled = await assignWaitingCustomer(table);
     }
+
+    const updatedTable = await Table.findById(table._id);
 
     res.status(200).json({
         success: true,
         message: "Table status updated successfully",
-        table: await Table.findById(table._id),
+        table: updatedTable,
         waitingCustomerCalled
     });
 });
@@ -316,23 +318,24 @@ export const deleteTable = asyncHandler(async (req, res) => {
         throw new Error("Table not found");
     }
 
-    if (table.status !== "Available" || table.currentSession) {
+    if (table.status !== "Available") {
         res.status(400);
-        throw new Error(
-            "Only available tables without an active session can be deleted"
-        );
+        throw new Error("Only available tables can be deleted");
     }
 
-    const assignedCustomer = await WaitingList.findOne({
+    if (await hasActiveOrders(table._id)) {
+        res.status(400);
+        throw new Error("Cannot delete a table with an active order");
+    }
+
+    const assignedCustomer = await WaitingList.exists({
         status: "Called",
         table: table._id
     });
 
     if (assignedCustomer) {
         res.status(400);
-        throw new Error(
-            "Cannot delete a table assigned to a waiting-list customer"
-        );
+        throw new Error("Cannot delete a table assigned to a waiting-list customer");
     }
 
     table.isActive = false;

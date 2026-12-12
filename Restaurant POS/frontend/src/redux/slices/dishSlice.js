@@ -11,7 +11,33 @@ const initialState = {
     message: ""
 };
 
-// Fetch all dishes with optional filters
+const extractDish = (response) => {
+    return (
+        response?.dish ||
+        response?.data?.dish ||
+        response?.data?.data?.dish ||
+        response?.data ||
+        response
+    );
+};
+
+const extractDishes = (response) => {
+    if (Array.isArray(response)) return response;
+    if (Array.isArray(response?.dishes)) return response.dishes;
+    if (Array.isArray(response?.data?.dishes)) return response.data.dishes;
+    if (Array.isArray(response?.data?.data?.dishes)) {
+        return response.data.data.dishes;
+    }
+    if (Array.isArray(response?.data)) return response.data;
+
+    return [];
+};
+
+const getErrorMessage = (error, fallback) =>
+    error.response?.data?.message ||
+    error.message ||
+    fallback;
+
 export const fetchDishes = createAsyncThunk(
     "dish/fetchAll",
     async (filters = {}, thunkAPI) => {
@@ -19,15 +45,12 @@ export const fetchDishes = createAsyncThunk(
             return await dishService.getDishes(filters);
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message ||
-                error.message ||
-                "Failed to fetch dishes"
+                getErrorMessage(error, "Failed to fetch dishes")
             );
         }
     }
 );
 
-// Fetch single dish
 export const fetchDishById = createAsyncThunk(
     "dish/fetchById",
     async (dishId, thunkAPI) => {
@@ -35,15 +58,12 @@ export const fetchDishById = createAsyncThunk(
             return await dishService.getDishById(dishId);
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message ||
-                error.message ||
-                "Failed to fetch dish"
+                getErrorMessage(error, "Failed to fetch dish")
             );
         }
     }
 );
 
-// Create dish
 export const createDish = createAsyncThunk(
     "dish/create",
     async (dishData, thunkAPI) => {
@@ -51,34 +71,25 @@ export const createDish = createAsyncThunk(
             return await dishService.createDish(dishData);
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message ||
-                error.message ||
-                "Failed to create dish"
+                getErrorMessage(error, "Failed to create dish")
             );
         }
     }
 );
 
-// Update dish
 export const updateDish = createAsyncThunk(
     "dish/update",
     async ({ dishId, dishData }, thunkAPI) => {
         try {
-            return await dishService.updateDish(
-                dishId,
-                dishData
-            );
+            return await dishService.updateDish(dishId, dishData);
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message ||
-                error.message ||
-                "Failed to update dish"
+                getErrorMessage(error, "Failed to update dish")
             );
         }
     }
 );
 
-// Update dish availability
 export const updateDishAvailability = createAsyncThunk(
     "dish/updateAvailability",
     async ({ dishId, isAvailable }, thunkAPI) => {
@@ -89,15 +100,12 @@ export const updateDishAvailability = createAsyncThunk(
             );
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message ||
-                error.message ||
-                "Failed to update dish availability"
+                getErrorMessage(error, "Failed to update dish availability")
             );
         }
     }
 );
 
-// Delete dish
 export const deleteDish = createAsyncThunk(
     "dish/delete",
     async (dishId, thunkAPI) => {
@@ -106,9 +114,7 @@ export const deleteDish = createAsyncThunk(
             return dishId;
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message ||
-                error.message ||
-                "Failed to delete dish"
+                getErrorMessage(error, "Failed to delete dish")
             );
         }
     }
@@ -124,16 +130,12 @@ const dishSlice = createSlice({
             state.isSuccess = false;
             state.message = "";
         },
-
         clearSelectedDish: (state) => {
             state.selectedDish = null;
         }
     },
-
     extraReducers: (builder) => {
         builder
-
-            // Fetch dishes
             .addCase(fetchDishes.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
@@ -142,7 +144,7 @@ const dishSlice = createSlice({
             .addCase(fetchDishes.fulfilled, (state, action) => {
                 state.isLoading = false;
                 state.isError = false;
-                state.dishes = action.payload.dishes || [];
+                state.dishes = extractDishes(action.payload);
             })
             .addCase(fetchDishes.rejected, (state, action) => {
                 state.isLoading = false;
@@ -150,16 +152,16 @@ const dishSlice = createSlice({
                 state.message = action.payload;
             })
 
-            // Fetch single dish
             .addCase(fetchDishById.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
+                state.selectedDish = null;
                 state.message = "";
             })
             .addCase(fetchDishById.fulfilled, (state, action) => {
                 state.isLoading = false;
                 state.isError = false;
-                state.selectedDish = action.payload.dish;
+                state.selectedDish = extractDish(action.payload);
             })
             .addCase(fetchDishById.rejected, (state, action) => {
                 state.isLoading = false;
@@ -167,7 +169,6 @@ const dishSlice = createSlice({
                 state.message = action.payload;
             })
 
-            // Create dish
             .addCase(createDish.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
@@ -178,10 +179,13 @@ const dishSlice = createSlice({
                 state.isLoading = false;
                 state.isSuccess = true;
                 state.message =
-                    action.payload.message ||
-                    "Dish created successfully";
+                    action.payload?.message || "Dish created successfully";
 
-                state.dishes.unshift(action.payload.dish);
+                const dish = extractDish(action.payload);
+
+                if (dish?._id) {
+                    state.dishes.unshift(dish);
+                }
             })
             .addCase(createDish.rejected, (state, action) => {
                 state.isLoading = false;
@@ -190,7 +194,6 @@ const dishSlice = createSlice({
                 state.message = action.payload;
             })
 
-            // Update dish
             .addCase(updateDish.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
@@ -201,20 +204,17 @@ const dishSlice = createSlice({
                 state.isLoading = false;
                 state.isSuccess = true;
                 state.message =
-                    action.payload.message ||
-                    "Dish updated successfully";
+                    action.payload?.message || "Dish updated successfully";
 
-                const updatedDish = action.payload.dish;
+                const updatedDish = extractDish(action.payload);
+
+                if (!updatedDish?._id) return;
 
                 state.dishes = state.dishes.map((dish) =>
-                    dish._id === updatedDish._id
-                        ? updatedDish
-                        : dish
+                    dish._id === updatedDish._id ? updatedDish : dish
                 );
 
-                if (
-                    state.selectedDish?._id === updatedDish._id
-                ) {
+                if (state.selectedDish?._id === updatedDish._id) {
                     state.selectedDish = updatedDish;
                 }
             })
@@ -225,49 +225,36 @@ const dishSlice = createSlice({
                 state.message = action.payload;
             })
 
-            // Update availability
-            .addCase(
-                updateDishAvailability.pending,
-                (state) => {
-                    state.isLoading = true;
-                    state.isError = false;
-                    state.message = "";
+            .addCase(updateDishAvailability.pending, (state) => {
+                state.isLoading = true;
+                state.isError = false;
+                state.message = "";
+            })
+            .addCase(updateDishAvailability.fulfilled, (state, action) => {
+                state.isLoading = false;
+                state.isSuccess = true;
+                state.message =
+                    action.payload?.message ||
+                    "Dish availability updated successfully";
+
+                const updatedDish = extractDish(action.payload);
+
+                if (!updatedDish?._id) return;
+
+                state.dishes = state.dishes.map((dish) =>
+                    dish._id === updatedDish._id ? updatedDish : dish
+                );
+
+                if (state.selectedDish?._id === updatedDish._id) {
+                    state.selectedDish = updatedDish;
                 }
-            )
-            .addCase(
-                updateDishAvailability.fulfilled,
-                (state, action) => {
-                    state.isLoading = false;
-                    state.isSuccess = true;
-                    state.message =
-                        action.payload.message ||
-                        "Dish availability updated";
+            })
+            .addCase(updateDishAvailability.rejected, (state, action) => {
+                state.isLoading = false;
+                state.isError = true;
+                state.message = action.payload;
+            })
 
-                    const updatedDish = action.payload.dish;
-
-                    state.dishes = state.dishes.map((dish) =>
-                        dish._id === updatedDish._id
-                            ? updatedDish
-                            : dish
-                    );
-
-                    if (
-                        state.selectedDish?._id === updatedDish._id
-                    ) {
-                        state.selectedDish = updatedDish;
-                    }
-                }
-            )
-            .addCase(
-                updateDishAvailability.rejected,
-                (state, action) => {
-                    state.isLoading = false;
-                    state.isError = true;
-                    state.message = action.payload;
-                }
-            )
-
-            // Delete dish
             .addCase(deleteDish.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
@@ -283,9 +270,7 @@ const dishSlice = createSlice({
                     (dish) => dish._id !== action.payload
                 );
 
-                if (
-                    state.selectedDish?._id === action.payload
-                ) {
+                if (state.selectedDish?._id === action.payload) {
                     state.selectedDish = null;
                 }
             })

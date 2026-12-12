@@ -2,70 +2,87 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import categoryService from "../../services/categoryService";
 
-// Fetch all categories
+const getErrorMessage = (error, fallback) =>
+    error.response?.data?.message ||
+    error.message ||
+    fallback;
+
+const extractCategory = (response) =>
+    response?.category ||
+    response?.data?.category ||
+    response?.data?.data?.category ||
+    response?.data ||
+    response;
+
+const extractCategories = (response) => {
+    if (Array.isArray(response)) return response;
+    if (Array.isArray(response?.categories)) return response.categories;
+    if (Array.isArray(response?.data?.categories)) {
+        return response.data.categories;
+    }
+    if (Array.isArray(response?.data?.data?.categories)) {
+        return response.data.data.categories;
+    }
+    if (Array.isArray(response?.data)) return response.data;
+
+    return [];
+};
+
 export const fetchCategories = createAsyncThunk(
     "category/fetchCategories",
     async (_, thunkAPI) => {
         try {
-            const response = await categoryService.getCategories();
-            return response.categories;
+            return await categoryService.getCategories();
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message || "Failed to fetch categories."
+                getErrorMessage(error, "Failed to fetch categories.")
             );
         }
     }
 );
 
-// Fetch category by ID
 export const fetchCategoryById = createAsyncThunk(
     "category/fetchCategoryById",
     async (categoryId, thunkAPI) => {
         try {
-            const response = await categoryService.getCategoryById(categoryId);
-            return response.category;
+            return await categoryService.getCategoryById(categoryId);
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message || "Failed to fetch category."
+                getErrorMessage(error, "Failed to fetch category.")
             );
         }
     }
 );
 
-// Create category
 export const createCategory = createAsyncThunk(
     "category/createCategory",
     async (categoryData, thunkAPI) => {
         try {
-            const response = await categoryService.createCategory(categoryData);
-            return response.category;
+            return await categoryService.createCategory(categoryData);
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message || "Failed to create category."
+                getErrorMessage(error, "Failed to create category.")
             );
         }
     }
 );
 
-// Update category
 export const updateCategory = createAsyncThunk(
     "category/updateCategory",
     async ({ categoryId, categoryData }, thunkAPI) => {
         try {
-            const response = await categoryService.updateCategory(
+            return await categoryService.updateCategory(
                 categoryId,
                 categoryData
             );
-            return response.category;
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message || "Failed to update category."
+                getErrorMessage(error, "Failed to update category.")
             );
         }
     }
 );
 
-// Delete category
 export const deleteCategory = createAsyncThunk(
     "category/deleteCategory",
     async (categoryId, thunkAPI) => {
@@ -74,7 +91,7 @@ export const deleteCategory = createAsyncThunk(
             return categoryId;
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message || "Failed to delete category."
+                getErrorMessage(error, "Failed to delete category.")
             );
         }
     }
@@ -105,16 +122,15 @@ const categorySlice = createSlice({
     },
     extraReducers: (builder) => {
         builder
-            // Fetch categories
             .addCase(fetchCategories.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
-                state.isSuccess = false;
                 state.message = "";
             })
             .addCase(fetchCategories.fulfilled, (state, action) => {
                 state.isLoading = false;
-                state.categories = action.payload;
+                state.isError = false;
+                state.categories = extractCategories(action.payload);
             })
             .addCase(fetchCategories.rejected, (state, action) => {
                 state.isLoading = false;
@@ -122,15 +138,16 @@ const categorySlice = createSlice({
                 state.message = action.payload;
             })
 
-            // Fetch category by ID
             .addCase(fetchCategoryById.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
+                state.selectedCategory = null;
                 state.message = "";
             })
             .addCase(fetchCategoryById.fulfilled, (state, action) => {
                 state.isLoading = false;
-                state.selectedCategory = action.payload;
+                state.isError = false;
+                state.selectedCategory = extractCategory(action.payload);
             })
             .addCase(fetchCategoryById.rejected, (state, action) => {
                 state.isLoading = false;
@@ -138,7 +155,6 @@ const categorySlice = createSlice({
                 state.message = action.payload;
             })
 
-            // Create category
             .addCase(createCategory.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
@@ -148,16 +164,23 @@ const categorySlice = createSlice({
             .addCase(createCategory.fulfilled, (state, action) => {
                 state.isLoading = false;
                 state.isSuccess = true;
-                state.message = "Category created successfully.";
-                state.categories.push(action.payload);
+                state.isError = false;
+                state.message =
+                    action.payload?.message || "Category created successfully.";
+
+                const category = extractCategory(action.payload);
+
+                if (category?._id) {
+                    state.categories.push(category);
+                }
             })
             .addCase(createCategory.rejected, (state, action) => {
                 state.isLoading = false;
                 state.isError = true;
+                state.isSuccess = false;
                 state.message = action.payload;
             })
 
-            // Update category
             .addCase(updateCategory.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
@@ -167,25 +190,31 @@ const categorySlice = createSlice({
             .addCase(updateCategory.fulfilled, (state, action) => {
                 state.isLoading = false;
                 state.isSuccess = true;
-                state.message = "Category updated successfully.";
+                state.isError = false;
+                state.message =
+                    action.payload?.message || "Category updated successfully.";
+
+                const updatedCategory = extractCategory(action.payload);
+
+                if (!updatedCategory?._id) return;
 
                 state.categories = state.categories.map((category) =>
-                    category._id === action.payload._id
-                        ? action.payload
+                    category._id === updatedCategory._id
+                        ? updatedCategory
                         : category
                 );
 
-                if (state.selectedCategory?._id === action.payload._id) {
-                    state.selectedCategory = action.payload;
+                if (state.selectedCategory?._id === updatedCategory._id) {
+                    state.selectedCategory = updatedCategory;
                 }
             })
             .addCase(updateCategory.rejected, (state, action) => {
                 state.isLoading = false;
                 state.isError = true;
+                state.isSuccess = false;
                 state.message = action.payload;
             })
 
-            // Delete category
             .addCase(deleteCategory.pending, (state) => {
                 state.isLoading = true;
                 state.isError = false;
@@ -195,6 +224,7 @@ const categorySlice = createSlice({
             .addCase(deleteCategory.fulfilled, (state, action) => {
                 state.isLoading = false;
                 state.isSuccess = true;
+                state.isError = false;
                 state.message = "Category deleted successfully.";
 
                 state.categories = state.categories.filter(
@@ -208,6 +238,7 @@ const categorySlice = createSlice({
             .addCase(deleteCategory.rejected, (state, action) => {
                 state.isLoading = false;
                 state.isError = true;
+                state.isSuccess = false;
                 state.message = action.payload;
             });
     }

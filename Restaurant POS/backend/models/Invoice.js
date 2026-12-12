@@ -5,7 +5,8 @@ const invoiceItemSchema = new mongoose.Schema(
     {
         name: {
             type: String,
-            required: true
+            required: true,
+            trim: true
         },
         quantity: {
             type: Number,
@@ -41,66 +42,88 @@ const invoiceSchema = new mongoose.Schema(
         invoiceNumber: {
             type: String,
             required: true,
-            unique: true
+            unique: true,
+            trim: true
         },
+
         order: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Order",
             required: true,
             unique: true
         },
+
         payment: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Payment",
-            default: null
+            required: true,
+            unique: true
         },
+
         customerName: {
             type: String,
-            default: ""
+            default: "Walk-in Customer",
+            trim: true
         },
+
         customerPhone: {
             type: String,
-            default: ""
+            default: "",
+            trim: true
         },
+
         table: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Table",
             default: null
         },
+
         items: {
             type: [invoiceItemSchema],
-            required: true
+            required: true,
+            validate: {
+                validator: (items) => items.length > 0,
+                message: "Invoice must contain at least one item."
+            }
         },
+
         subtotal: {
             type: Number,
             required: true,
             min: 0
         },
+
         gstAmount: {
             type: Number,
             required: true,
             min: 0
         },
+
         discountAmount: {
             type: Number,
             default: 0,
             min: 0
         },
+
         grandTotal: {
             type: Number,
             required: true,
             min: 0
         },
+
         paymentMethod: {
             type: String,
-            enum: ["Cash", "UPI", "Card", "Multiple", "Unpaid"],
-            default: "Unpaid"
+            enum: ["Cash", "UPI", "Card"],
+            required: true
         },
+
         paymentStatus: {
             type: String,
-            enum: ["Unpaid", "Partially Paid", "Paid", "Refunded"],
-            default: "Unpaid"
+            enum: ["Paid"],
+            default: "Paid",
+            required: true
         },
+
         generatedBy: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
@@ -109,6 +132,8 @@ const invoiceSchema = new mongoose.Schema(
     },
     { timestamps: true }
 );
+
+invoiceSchema.index({ createdAt: -1 });
 
 const Invoice = mongoose.model("Invoice", invoiceSchema);
 

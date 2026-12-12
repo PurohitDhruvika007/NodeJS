@@ -10,60 +10,33 @@ import {
     updateOrderStatus
 } from "../controllers/orderController.js";
 
-import protect from "../middleware/authMiddleware.js";
-import authorizeRoles from "../middleware/roleMiddleware.js";
-
 import {
     createOrderValidator,
+    updateOrderValidator,
     updateOrderStatusValidator
 } from "../validators/orderValidator.js";
 
+import protect from "../middleware/authMiddleware.js";
+import authorizeRoles from "../middleware/roleMiddleware.js";
+
 const router = express.Router();
 
-router.use(protect);
+router.use(protect, authorizeRoles("Employee"));
 
-// Create Order
-router.post(
-    "/",
-    authorizeRoles("Employee"),
-    createOrderValidator,
-    createOrder
-);
+router.post("/", createOrderValidator, createOrder);
 
-// Get All Orders
-router.get(
-    "/",
-    authorizeRoles("Manager", "Employee"),
-    getOrders
-);
+router.get("/", getOrders);
 
-// Edit Order
-router.patch(
-    "/:id",
-    authorizeRoles("Manager", "Employee"),
-    updateOrder
-);
+router.get("/:id", getOrderById);
 
-// Update Order Status
+router.patch("/:id", updateOrderValidator, updateOrder);
+
 router.patch(
     "/:id/status",
-    authorizeRoles("Manager", "Employee"),
     updateOrderStatusValidator,
     updateOrderStatus
 );
 
-// Cancel Order
-router.patch(
-    "/:id/cancel",
-    authorizeRoles("Manager", "Employee"),
-    cancelOrder
-);
-
-// Get Single Order
-router.get(
-    "/:id",
-    authorizeRoles("Manager", "Employee"),
-    getOrderById
-);
+router.patch("/:id/cancel", cancelOrder);
 
 export default router;

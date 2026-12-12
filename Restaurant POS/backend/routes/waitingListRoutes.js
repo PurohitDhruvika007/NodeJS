@@ -1,5 +1,6 @@
 
 import express from "express";
+import { body, param } from "express-validator";
 
 import {
     addToWaitingList,
@@ -9,13 +10,11 @@ import {
 
 import protect from "../middleware/authMiddleware.js";
 import authorizeRoles from "../middleware/roleMiddleware.js";
-
-import { body, param } from "express-validator";
 import validate from "../middleware/validateMiddleware.js";
 
 const router = express.Router();
 
-router.use(protect, authorizeRoles("Manager", "Employee"));
+router.use(protect, authorizeRoles("Employee"));
 
 router.post(
     "/",
@@ -49,8 +48,8 @@ router.patch(
             .withMessage("Invalid waiting-list ID."),
 
         body("status")
-            .isIn(["Called", "Cancelled"])
-            .withMessage("Status must be Called or Cancelled."),
+            .isIn(["Called", "Seated", "Cancelled"])
+            .withMessage("Invalid waiting-list status."),
 
         body("tableId")
             .optional()

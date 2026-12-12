@@ -4,13 +4,11 @@ import mongoose from "mongoose";
 
 import User from "../models/User.js";
 import Order from "../models/Order.js";
-import DiningSession from "../models/DiningSession.js";
 import Payment from "../models/Payment.js";
 import Invoice from "../models/Invoice.js";
 import Notification from "../models/Notification.js";
 import WaitingList from "../models/WaitingList.js";
 
-// Validate MongoDB ID
 const validateUserId = (id) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
         const error = new Error("Invalid user ID");
@@ -19,7 +17,6 @@ const validateUserId = (id) => {
     }
 };
 
-// Check whether another active manager exists
 const ensureAnotherActiveManager = async (userId) => {
     const anotherManager = await User.findOne({
         role: "Manager",
@@ -36,7 +33,6 @@ const ensureAnotherActiveManager = async (userId) => {
     }
 };
 
-// Escape special regex characters
 const escapeRegex = (value) => {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 };
@@ -276,7 +272,6 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
 const hasHistoricalRecords = async (userId) => {
     const [
         orders,
-        sessions,
         payments,
         invoices,
         notifications,
@@ -284,7 +279,6 @@ const hasHistoricalRecords = async (userId) => {
         createdUsers
     ] = await Promise.all([
         Order.exists({ employee: userId }),
-        DiningSession.exists({ openedBy: userId }),
         Payment.exists({ receivedBy: userId }),
         Invoice.exists({ generatedBy: userId }),
         Notification.exists({ recipient: userId }),
@@ -294,7 +288,6 @@ const hasHistoricalRecords = async (userId) => {
 
     return Boolean(
         orders ||
-        sessions ||
         payments ||
         invoices ||
         notifications ||

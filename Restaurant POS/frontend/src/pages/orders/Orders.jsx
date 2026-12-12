@@ -51,12 +51,6 @@ const Orders = () => {
         message
     } = useSelector((state) => state.orders);
 
-    const { user } = useSelector((state) => state.auth);
-
-    const isManager = user?.role === "Manager";
-    const isEmployee = user?.role === "Employee";
-    const rolePath = isManager ? "manager" : "employee";
-
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState("All");
     const [processingOrderId, setProcessingOrderId] = useState("");
@@ -76,8 +70,7 @@ const Orders = () => {
             const matchesSearch =
                 !searchText ||
                 order.orderId?.toLowerCase().includes(searchText) ||
-                order.table?.tableNumber?.toString().includes(searchText) ||
-                order.employee?.name?.toLowerCase().includes(searchText);
+                order.table?.tableNumber?.toString().includes(searchText);
 
             const matchesStatus =
                 statusFilter === "All" ||
@@ -87,8 +80,6 @@ const Orders = () => {
         });
     }, [orders, search, statusFilter]);
 
-    const totalOrders = orders.length;
-
     const pendingOrders = orders.filter(
         (order) => order.status === "Pending"
     ).length;
@@ -97,9 +88,10 @@ const Orders = () => {
         (order) => order.status === "Preparing"
     ).length;
 
-    const completedOrders = orders.filter(
-        (order) => order.status === "Completed"
+    const readyOrders = orders.filter(
+        (order) => order.status === "Ready"
     ).length;
+
 
     const getTotalItems = (items = []) => {
         return items.reduce(
@@ -116,12 +108,9 @@ const Orders = () => {
         );
     };
 
-    // Completed orders can still receive payment.
-    // Hide payment action only when cancelled or fully paid.
     const canMakePayment = (order) => {
         return (
-            isEmployee &&
-            order.status !== "Cancelled" &&
+            order.status === "Completed" &&
             order.paymentStatus !== "Paid" &&
             Number(order.totalAmount || 0) >
             Number(order.amountPaid || 0)
@@ -129,15 +118,15 @@ const Orders = () => {
     };
 
     const handleViewOrder = (order) => {
-        navigate(`/${rolePath}/orders/${order._id}`);
+        navigate(`/employee/orders/${order._id}`);
     };
 
     const handleEditOrder = (order) => {
-        navigate(`/${rolePath}/orders/${order._id}?action=edit`);
+        navigate(`/employee/orders/${order._id}?action=edit`);
     };
 
     const handlePayment = (order) => {
-        navigate(`/${rolePath}/orders/${order._id}?action=payment`);
+        navigate(`/employee/orders/${order._id}?action=payment`);
     };
 
     const handleCancelOrder = async (order) => {
@@ -152,7 +141,7 @@ const Orders = () => {
         try {
             await dispatch(cancelOrder(order._id)).unwrap();
         } catch {
-            // Error is displayed through Redux state.
+            // Redux state displays the error.
         } finally {
             setProcessingOrderId("");
         }
@@ -177,7 +166,7 @@ const Orders = () => {
                 })
             ).unwrap();
         } catch {
-            // Error is displayed through Redux state.
+            // Redux state displays the error.
         } finally {
             setProcessingOrderId("");
         }
@@ -206,18 +195,16 @@ const Orders = () => {
                         Refresh
                     </button>
 
-                    {!isManager && (
-                        <button
-                            type="button"
-                            className="orders-create-btn"
-                            onClick={() =>
-                                navigate("/employee/orders/create")
-                            }
-                        >
-                            <FaPlus />
-                            Create Order
-                        </button>
-                    )}
+                    <button
+                        type="button"
+                        className="orders-create-btn"
+                        onClick={() =>
+                            navigate("/employee/orders/create")
+                        }
+                    >
+                        <FaPlus />
+                        Create Order
+                    </button>
                 </div>
             </div>
 
@@ -240,7 +227,7 @@ const Orders = () => {
                     </div>
                     <div>
                         <span>Total Orders</span>
-                        <h3>{totalOrders}</h3>
+                        <h3>{orders.length}</h3>
                     </div>
                 </div>
 
@@ -269,8 +256,8 @@ const Orders = () => {
                         <FaShoppingBag />
                     </div>
                     <div>
-                        <span>Completed</span>
-                        <h3>{completedOrders}</h3>
+                        <span>Ready</span>
+                        <h3>{readyOrders}</h3>
                     </div>
                 </div>
             </div>
@@ -281,7 +268,7 @@ const Orders = () => {
                         <FaSearch />
                         <input
                             type="search"
-                            placeholder="Search order ID, table or employee..."
+                            placeholder="Search order ID or table..."
                             value={search}
                             onChange={(event) =>
                                 setSearch(event.target.value)
@@ -321,7 +308,8 @@ const Orders = () => {
                             const isProcessing =
                                 processingOrderId === order._id;
 
-                            const nextStatuses = getNextStatuses(order.status);
+                            const nextStatuses =
+                                getNextStatuses(order.status);
 
                             const paymentStatus =
                                 order.paymentStatus || "Unpaid";
@@ -353,13 +341,6 @@ const Orders = () => {
                                         </div>
 
                                         <div>
-                                            <span>Employee</span>
-                                            <strong>
-                                                {order.employee?.name || "-"}
-                                            </strong>
-                                        </div>
-
-                                        <div>
                                             <span>Total Items</span>
                                             <strong>
                                                 {getTotalItems(order.items)}
@@ -377,17 +358,19 @@ const Orders = () => {
                                     <div className="order-card-items">
                                         <h4>Order Items</h4>
 
-                                        {order.items?.slice(0, 3).map((item, index) => (
-                                            <div
-                                                className="order-card-item"
-                                                key={`${order._id}-${item.dish || index}`}
-                                            >
-                                                <span>{item.name}</span>
-                                                <strong>
-                                                    × {item.quantity}
-                                                </strong>
-                                            </div>
-                                        ))}
+                                        {order.items?.slice(0, 3).map(
+                                            (item, index) => (
+                                                <div
+                                                    className="order-card-item"
+                                                    key={`${order._id}-${item.dish || index}`}
+                                                >
+                                                    <span>{item.name}</span>
+                                                    <strong>
+                                                        × {item.quantity}
+                                                    </strong>
+                                                </div>
+                                            )
+                                        )}
 
                                         {order.items?.length > 3 && (
                                             <span className="order-more-items">
@@ -461,7 +444,9 @@ const Orders = () => {
                                         <button
                                             type="button"
                                             className="order-action-btn view"
-                                            onClick={() => handleViewOrder(order)}
+                                            onClick={() =>
+                                                handleViewOrder(order)
+                                            }
                                         >
                                             <FaEye />
                                             View
@@ -470,8 +455,12 @@ const Orders = () => {
                                         <button
                                             type="button"
                                             className="order-action-btn edit"
-                                            disabled={!editable || isProcessing}
-                                            onClick={() => handleEditOrder(order)}
+                                            disabled={
+                                                !editable || isProcessing
+                                            }
+                                            onClick={() =>
+                                                handleEditOrder(order)
+                                            }
                                         >
                                             <FaEdit />
                                             Edit
@@ -480,8 +469,12 @@ const Orders = () => {
                                         <button
                                             type="button"
                                             className="order-action-btn cancel"
-                                            disabled={!editable || isProcessing}
-                                            onClick={() => handleCancelOrder(order)}
+                                            disabled={
+                                                !editable || isProcessing
+                                            }
+                                            onClick={() =>
+                                                handleCancelOrder(order)
+                                            }
                                         >
                                             <FaTimes />
                                             Cancel
@@ -492,7 +485,9 @@ const Orders = () => {
                                                 type="button"
                                                 className="order-action-btn payment"
                                                 disabled={isProcessing}
-                                                onClick={() => handlePayment(order)}
+                                                onClick={() =>
+                                                    handlePayment(order)
+                                                }
                                             >
                                                 <FaCreditCard />
                                                 Make Payment

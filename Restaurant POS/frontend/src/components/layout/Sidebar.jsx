@@ -7,15 +7,11 @@ import {
     FaLayerGroup,
     FaUtensils,
     FaChair,
-    FaClock,
     FaClipboardList,
     FaShoppingCart,
-    FaMoneyBillWave,
     FaFileInvoice,
-    FaChartBar,
     FaUsers,
-    FaCog,
-    FaBell
+    FaCog
 } from "react-icons/fa";
 
 import { USER_ROLES, ROUTES, APP_CONFIG } from "../../utils/constants";
@@ -27,6 +23,11 @@ const managerMenu = [
         title: "Dashboard",
         path: ROUTES.MANAGER_DASHBOARD,
         icon: FaChartPie
+    },
+    {
+        title: "Employees",
+        path: "/manager/employees",
+        icon: FaUsers
     },
     {
         title: "Categories",
@@ -44,44 +45,9 @@ const managerMenu = [
         icon: FaChair
     },
     {
-        title: "Dining Sessions",
-        path: "/manager/dining-sessions",
-        icon: FaClock
-    },
-    {
-        title: "Waiting List",
-        path: "/manager/waiting-list",
-        icon: FaClipboardList
-    },
-    {
-        title: "Orders",
-        path: "/manager/orders",
-        icon: FaShoppingCart
-    },
-    {
-        title: "Payments",
-        path: "/manager/payments",
-        icon: FaMoneyBillWave
-    },
-    {
         title: "Invoices",
         path: "/manager/invoices",
         icon: FaFileInvoice
-    },
-    {
-        title: "Reports",
-        path: "/manager/reports",
-        icon: FaChartBar
-    },
-    {
-        title: "Users",
-        path: "/manager/users",
-        icon: FaUsers
-    },
-    {
-        title: "Notifications",
-        path: "/manager/notifications",
-        icon: FaBell
     },
     {
         title: "Settings",
@@ -97,19 +63,9 @@ const employeeMenu = [
         icon: FaChartPie
     },
     {
-        title: "Dishes",
-        path: "/employee/dishes",
-        icon: FaUtensils
-    },
-    {
         title: "Tables",
         path: "/employee/tables",
         icon: FaChair
-    },
-    {
-        title: "Dining Sessions",
-        path: "/employee/dining-sessions",
-        icon: FaClock
     },
     {
         title: "Waiting List",
@@ -120,25 +76,18 @@ const employeeMenu = [
         title: "Orders",
         path: "/employee/orders",
         icon: FaShoppingCart
-    },
-    {
-        title: "Notifications",
-        path: "/employee/notifications",
-        icon: FaBell
     }
 ];
 
 function Sidebar() {
     const { user } = useSelector((state) => state.auth);
 
-    const isManager = user?.role === USER_ROLES.MANAGER;
-    const isEmployee = user?.role === USER_ROLES.EMPLOYEE;
-
-    const menuItems = isManager
-        ? managerMenu
-        : isEmployee
-            ? employeeMenu
-            : [];
+    const menuItems =
+        user?.role === USER_ROLES.MANAGER
+            ? managerMenu
+            : user?.role === USER_ROLES.EMPLOYEE
+                ? employeeMenu
+                : [];
 
     return (
         <aside className="app-sidebar">

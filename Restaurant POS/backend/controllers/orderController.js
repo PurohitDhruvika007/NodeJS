@@ -1,249 +1,338 @@
 
 import asyncHandler from "express-async-handler";
 import mongoose from "mongoose";
+import crypto from "crypto";
 
 import Order from "../models/Order.js";
 import Payment from "../models/Payment.js";
-import DiningSession from "../models/DiningSession.js";
 import Dish from "../models/Dish.js";
 import Table from "../models/Table.js";
+import WaitingList from "../models/WaitingList.js";
 
-import {
-    notifyManagers,
-    createNotification
-} from "../services/notificationService.js";
+import { notifyManagers } from "../services/notificationService.js";
 
 const generateOrderId = () => {
-    return `ORD-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    return `ORD-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 };
 
 const getPopulatedOrder = async (id) => {
     return Order.findById(id)
         .populate("employee", "name email")
-        .populate("table", "tableNumber name")
-        .populate("diningSession");
+        .populate("table")
+        .populate("items.dish");
 };
 
 const checkOrderAccess = (order, user) => {
+    const employeeId = order.employee?._id || order.employee;
+
     if (
         user.role === "Employee" &&
-        order.employee.toString() !== user._id.toString()
+        String(employeeId) !== String(user._id)
     ) {
-        const error = new Error(
-            "You cannot access another employee's order."
-        );
+        const error = new Error("You are not allowed to access this order.");
         error.statusCode = 403;
         throw error;
     }
 };
 
-const checkOrderEditable = async (order, session) => {
-    if (
-        order.status === "Completed" ||
-        order.status === "Cancelled"
-    ) {
-        throw new Error("This order can no longer be edited.");
+const checkOrderEditable = async (order, mongoSession) => {
+    if (["Completed", "Cancelled"].includes(order.status)) {
+        const error = new Error("This order can no longer be modified.");
+        error.statusCode = 400;
+        throw error;
     }
+
+    const paymentExists = await Payment.exists({
+        order: order._id,
+        status: "Success"
+    }).session(mongoSession);
 
     if (
         order.paymentStatus !== "Unpaid" ||
-        order.amountPaid > 0
+        Number(order.amountPaid || 0) > 0 ||
+        paymentExists
     ) {
-        throw new Error(
-            "Orders cannot be edited or cancelled after payment has started."
-        );
-    }
-
-    const payment = await Payment.findOne({
-        order: order._id,
-        status: "Success"
-    }).session(session);
-
-    if (payment) {
-        throw new Error(
-            "Orders cannot be edited or cancelled after payment has started."
-        );
+        const error = new Error("Paid orders cannot be modified.");
+        error.statusCode = 400;
+        throw error;
     }
 };
 
-const calculateOrderItems = async (items, session = null) => {
+const calculateOrderItems = async (items, mongoSession) => {
     if (!Array.isArray(items) || items.length === 0) {
-        throw new Error("Please add at least one dish to the order.");
+        const error = new Error("At least one dish is required.");
+        error.statusCode = 400;
+        throw error;
     }
 
-    const dishIds = items.map(item => item.dishId);
+    const normalizedItems = items.map((item) => ({
+        dish: item.dish || item.dishId,
+        quantity: Number(item.quantity)
+    }));
+
+    const dishIds = normalizedItems.map((item) => item.dish);
 
     if (
-        dishIds.some(id => !mongoose.Types.ObjectId.isValid(id)) ||
+        dishIds.some((id) => !mongoose.Types.ObjectId.isValid(id)) ||
         new Set(dishIds.map(String)).size !== dishIds.length
     ) {
-        throw new Error("Invalid or duplicate dish selection.");
+        const error = new Error("Invalid or duplicate dish selected.");
+        error.statusCode = 400;
+        throw error;
     }
 
-    let dishesQuery = Dish.find({
+    const dishes = await Dish.find({
         _id: { $in: dishIds },
         isAvailable: true
-    });
-
-    if (session) {
-        dishesQuery = dishesQuery.session(session);
-    }
-
-    const dishes = await dishesQuery;
+    }).session(mongoSession);
 
     if (dishes.length !== dishIds.length) {
-        throw new Error("One or more selected dishes are unavailable.");
+        const error = new Error("One or more selected dishes are unavailable.");
+        error.statusCode = 400;
+        throw error;
     }
 
-    const orderItems = [];
     let subtotal = 0;
     let gstAmount = 0;
 
-    for (const item of items) {
-        const quantity = Number(item.quantity);
-
-        if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
-            throw new Error(
-                "Each dish quantity must be between 1 and 100."
-            );
-        }
-
+    const calculatedItems = normalizedItems.map((item) => {
         const dish = dishes.find(
-            currentDish =>
-                currentDish._id.toString() === String(item.dishId)
+            (entry) => String(entry._id) === String(item.dish)
         );
 
-        const itemSubtotal = dish.price * quantity;
-        const itemGST = itemSubtotal * dish.gstRate / 100;
+        const quantity = item.quantity;
 
-        orderItems.push({
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
+            const error = new Error("Dish quantity must be between 1 and 100.");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const price = Number(dish.price);
+        const gstRate = Number(dish.gstRate || 0);
+        const costPrice = Number(dish.costPrice || 0);
+
+        const itemSubtotal = price * quantity;
+        const itemGst = itemSubtotal * gstRate / 100;
+
+        subtotal += itemSubtotal;
+        gstAmount += itemGst;
+
+        return {
             dish: dish._id,
             name: dish.name,
             quantity,
-            price: dish.price,
-            gstRate: dish.gstRate,
-            costPrice: dish.costPrice,
-            subtotal: Number(itemSubtotal.toFixed(2)),
-            gstAmount: Number(itemGST.toFixed(2))
-        });
-
-        subtotal += itemSubtotal;
-        gstAmount += itemGST;
-    }
-
-    subtotal = Number(subtotal.toFixed(2));
-    gstAmount = Number(gstAmount.toFixed(2));
+            price,
+            gstRate,
+            costPrice,
+            subtotal: itemSubtotal,
+            gstAmount: itemGst
+        };
+    });
 
     return {
-        items: orderItems,
+        items: calculatedItems,
         subtotal,
         gstAmount,
         totalAmount: Number((subtotal + gstAmount).toFixed(2))
     };
 };
 
-// CREATE ORDER
-const createOrder = asyncHandler(async (req, res) => {
-    const { sessionId, items } = req.body;
-
-    if (!mongoose.Types.ObjectId.isValid(sessionId)) {
-        res.status(400);
-        throw new Error("Invalid dining session ID.");
-    }
-
-    const diningSession = await DiningSession.findOne({
-        _id: sessionId,
-        status: "Active"
-    });
-
-    if (!diningSession) {
-        res.status(404);
-        throw new Error("Active dining session not found.");
-    }
-
-    if (
-        req.user.role === "Employee" &&
-        diningSession.openedBy.toString() !== req.user._id.toString()
-    ) {
-        res.status(403);
-        throw new Error(
-            "You can only create orders for your own dining sessions."
-        );
-    }
-
-    const table = await Table.findOne({
-        _id: diningSession.table,
-        currentSession: diningSession._id,
-        status: "Occupied",
-        isActive: true
-    });
-
-    if (!table) {
-        res.status(400);
-        throw new Error(
-            "The table is not occupied by this dining session."
-        );
-    }
-
-    const calculated = await calculateOrderItems(items);
-
-    const order = await Order.create({
-        orderId: generateOrderId(),
-        diningSession: diningSession._id,
-        employee: req.user._id,
-        table: diningSession.table,
-        ...calculated
-    });
-
+const notifyOrder = async (title, message, relatedId) => {
     try {
         await notifyManagers({
-            title: "New Order Received",
-            message: `A new order ${order.orderId} has been placed.`,
+            title,
+            message,
             type: "New Order",
-            relatedId: order._id
+            relatedId
         });
     } catch (error) {
-        console.error("Order notification failed:", error.message);
+        console.error("Order notification error:", error.message);
+    }
+};
+
+const releaseTableIfNoActiveOrders = async (tableId, mongoSession) => {
+    const activeOrder = await Order.exists({
+        table: tableId,
+        status: { $ne: "Cancelled" },
+        $or: [
+            { status: { $ne: "Completed" } },
+            { paymentStatus: { $ne: "Paid" } }
+        ]
+    }).session(mongoSession);
+
+    if (activeOrder) return;
+
+    const table = await Table.findOne({
+        _id: tableId,
+        isActive: true,
+        status: { $in: ["Occupied", "Reserved"] }
+    }).session(mongoSession);
+
+    if (!table) return;
+
+    const nextCustomer = await WaitingList.findOne({
+        status: "Waiting",
+        customerCount: { $lte: table.capacity }
+    })
+        .sort({ queuePosition: 1, createdAt: 1 })
+        .session(mongoSession);
+
+    if (nextCustomer) {
+        table.status = "Reserved";
+
+        nextCustomer.status = "Called";
+        nextCustomer.table = table._id;
+
+        await nextCustomer.save({ session: mongoSession });
+    } else {
+        table.status = "Available";
     }
 
-    const populatedOrder = await getPopulatedOrder(order._id);
+    await table.save({ session: mongoSession });
+};
 
-    res.status(201).json({
-        success: true,
-        message: "Order placed successfully.",
-        order: populatedOrder
-    });
+export const createOrder = asyncHandler(async (req, res) => {
+    const {
+        tableId,
+        items,
+        customerName,
+        customerPhone,
+        customerCount
+    } = req.body;
+
+    if (!tableId || !mongoose.Types.ObjectId.isValid(tableId)) {
+        res.status(400);
+        throw new Error("Valid table ID is required.");
+    }
+
+    const mongoSession = await mongoose.startSession();
+    let createdOrder;
+
+    try {
+        await mongoSession.withTransaction(async () => {
+            const table = await Table.findOne({
+                _id: tableId,
+                isActive: true,
+                status: { $in: ["Available", "Reserved", "Occupied"] }
+            }).session(mongoSession);
+
+            if (!table) {
+                const error = new Error("Selected table is not available.");
+                error.statusCode = 400;
+                throw error;
+            }
+
+            const count = customerCount === undefined
+                ? 1
+                : Number(customerCount);
+
+            if (
+                !Number.isInteger(count) ||
+                count < 1 ||
+                count > table.capacity
+            ) {
+                const error = new Error(
+                    "Customer count exceeds table capacity or is invalid."
+                );
+                error.statusCode = 400;
+                throw error;
+            }
+
+            if (table.status === "Reserved") {
+                const waitingEntry = await WaitingList.findOne({
+                    table: table._id,
+                    status: "Called"
+                }).session(mongoSession);
+
+                if (!waitingEntry) {
+                    const error = new Error(
+                        "This table is reserved for a waiting-list customer."
+                    );
+                    error.statusCode = 400;
+                    throw error;
+                }
+
+                waitingEntry.status = "Seated";
+                waitingEntry.seatedAt = new Date();
+
+                await waitingEntry.save({ session: mongoSession });
+            }
+
+            const calculated = await calculateOrderItems(items, mongoSession);
+
+            const [order] = await Order.create(
+                [{
+                    orderId: generateOrderId(),
+                    employee: req.user._id,
+                    table: table._id,
+                    customerName: customerName?.trim() || "",
+                    customerPhone: customerPhone?.trim() || "",
+                    customerCount: count,
+                    ...calculated,
+                    amountPaid: 0,
+                    paymentStatus: "Unpaid",
+                    status: "Pending"
+                }],
+                { session: mongoSession }
+            );
+
+            table.status = "Occupied";
+            await table.save({ session: mongoSession });
+
+            createdOrder = order;
+        });
+
+        await notifyOrder(
+            "New Order",
+            `New order ${createdOrder.orderId} has been placed.`,
+            createdOrder._id
+        );
+
+        const populatedOrder = await getPopulatedOrder(createdOrder._id);
+
+        res.status(201).json({
+            success: true,
+            message: "Order created successfully.",
+            order: populatedOrder
+        });
+    } finally {
+        await mongoSession.endSession();
+    }
 });
 
-// GET ALL ORDERS
-const getOrders = asyncHandler(async (req, res) => {
+export const getOrders = asyncHandler(async (req, res) => {
+    const { status, paymentStatus, tableId, activeOnly } = req.query;
+
     const filter = {};
 
     if (req.user.role === "Employee") {
         filter.employee = req.user._id;
     }
 
-    if (req.query.status) {
-        filter.status = req.query.status;
-    }
+    if (status) filter.status = status;
+    if (paymentStatus) filter.paymentStatus = paymentStatus;
 
-    if (req.query.paymentStatus) {
-        filter.paymentStatus = req.query.paymentStatus;
-    }
-
-    if (req.query.sessionId) {
-        if (!mongoose.Types.ObjectId.isValid(req.query.sessionId)) {
+    if (tableId) {
+        if (!mongoose.Types.ObjectId.isValid(tableId)) {
             res.status(400);
-            throw new Error("Invalid dining session ID.");
+            throw new Error("Invalid table ID.");
         }
 
-        filter.diningSession = req.query.sessionId;
+        filter.table = tableId;
+    }
+
+    // Include Completed but Unpaid orders so employees can collect payment.
+    // Paid and Cancelled orders are removed from the active orders list.
+    if (activeOnly === "true") {
+        filter.status = { $ne: "Cancelled" };
+        filter.paymentStatus = "Unpaid";
     }
 
     const orders = await Order.find(filter)
         .populate("employee", "name email")
-        .populate("table", "tableNumber name")
-        .populate("diningSession")
+        .populate("table")
+        .populate("items.dish")
         .sort({ createdAt: -1 });
 
     res.status(200).json({
@@ -253,14 +342,13 @@ const getOrders = asyncHandler(async (req, res) => {
     });
 });
 
-// GET SINGLE ORDER
-const getOrderById = asyncHandler(async (req, res) => {
+export const getOrderById = asyncHandler(async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         res.status(400);
         throw new Error("Invalid order ID.");
     }
 
-    const order = await Order.findById(req.params.id);
+    const order = await getPopulatedOrder(req.params.id);
 
     if (!order) {
         res.status(404);
@@ -269,52 +357,33 @@ const getOrderById = asyncHandler(async (req, res) => {
 
     checkOrderAccess(order, req.user);
 
-    const populatedOrder = await getPopulatedOrder(order._id);
-
     res.status(200).json({
         success: true,
-        order: populatedOrder
+        order
     });
 });
 
-// EDIT ORDER
-const updateOrder = asyncHandler(async (req, res) => {
+export const updateOrder = asyncHandler(async (req, res) => {
     const { items } = req.body;
-    const { id } = req.params;
-
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-        res.status(400);
-        throw new Error("Invalid order ID.");
-    }
 
     const mongoSession = await mongoose.startSession();
+    let updatedOrder;
 
     try {
         await mongoSession.withTransaction(async () => {
-            const order = await Order.findById(id).session(mongoSession);
+            const order = await Order.findById(req.params.id)
+                .session(mongoSession);
 
             if (!order) {
-                res.status(404);
-                throw new Error("Order not found.");
+                const error = new Error("Order not found.");
+                error.statusCode = 404;
+                throw error;
             }
 
             checkOrderAccess(order, req.user);
             await checkOrderEditable(order, mongoSession);
 
-            const diningSession = await DiningSession.findOne({
-                _id: order.diningSession,
-                status: "Active"
-            }).session(mongoSession);
-
-            if (!diningSession) {
-                res.status(400);
-                throw new Error("The dining session is no longer active.");
-            }
-
-            const calculated = await calculateOrderItems(
-                items,
-                mongoSession
-            );
+            const calculated = await calculateOrderItems(items, mongoSession);
 
             order.items = calculated.items;
             order.subtotal = calculated.subtotal;
@@ -322,152 +391,125 @@ const updateOrder = asyncHandler(async (req, res) => {
             order.totalAmount = calculated.totalAmount;
 
             await order.save({ session: mongoSession });
+
+            updatedOrder = order;
+        });
+
+        const populatedOrder = await getPopulatedOrder(updatedOrder._id);
+
+        res.status(200).json({
+            success: true,
+            message: "Order updated successfully.",
+            order: populatedOrder
         });
     } finally {
         await mongoSession.endSession();
     }
-
-    const updatedOrder = await getPopulatedOrder(id);
-
-    res.status(200).json({
-        success: true,
-        message: "Order updated successfully.",
-        order: updatedOrder
-    });
 });
 
-// CANCEL ORDER
-const cancelOrder = asyncHandler(async (req, res) => {
-    const { id } = req.params;
-
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-        res.status(400);
-        throw new Error("Invalid order ID.");
-    }
-
+export const cancelOrder = asyncHandler(async (req, res) => {
     const mongoSession = await mongoose.startSession();
+    let cancelledOrder;
 
     try {
         await mongoSession.withTransaction(async () => {
-            const order = await Order.findById(id).session(mongoSession);
+            const order = await Order.findById(req.params.id)
+                .session(mongoSession);
 
             if (!order) {
-                res.status(404);
-                throw new Error("Order not found.");
+                const error = new Error("Order not found.");
+                error.statusCode = 404;
+                throw error;
             }
 
             checkOrderAccess(order, req.user);
             await checkOrderEditable(order, mongoSession);
 
             order.status = "Cancelled";
-
             await order.save({ session: mongoSession });
+
+            await releaseTableIfNoActiveOrders(order.table, mongoSession);
+
+            cancelledOrder = order;
+        });
+
+        await notifyOrder(
+            "Order Cancelled",
+            `Order ${cancelledOrder.orderId} has been cancelled.`,
+            cancelledOrder._id
+        );
+
+        const populatedOrder = await getPopulatedOrder(cancelledOrder._id);
+
+        res.status(200).json({
+            success: true,
+            message: "Order cancelled successfully.",
+            order: populatedOrder
         });
     } finally {
         await mongoSession.endSession();
     }
-
-    const cancelledOrder = await getPopulatedOrder(id);
-
-    try {
-        await createNotification({
-            recipient: cancelledOrder.employee._id,
-            title: "Order Cancelled",
-            message: `Your order ${cancelledOrder.orderId} has been cancelled.`,
-            type: "Order Status",
-            relatedId: cancelledOrder._id
-        });
-    } catch (error) {
-        console.error("Order cancellation notification failed:", error.message);
-    }
-
-    res.status(200).json({
-        success: true,
-        message: "Order cancelled successfully.",
-        order: cancelledOrder
-    });
 });
 
-// UPDATE ORDER STATUS
-const updateOrderStatus = asyncHandler(async (req, res) => {
+export const updateOrderStatus = asyncHandler(async (req, res) => {
     const { status } = req.body;
-    const { id } = req.params;
 
-    const allowedStatuses = [
-        "Preparing",
-        "Ready",
-        "Completed"
-    ];
-
-    if (!allowedStatuses.includes(status)) {
-        res.status(400);
-        throw new Error("Invalid order status.");
-    }
-
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-        res.status(400);
-        throw new Error("Invalid order ID.");
-    }
-
-    const order = await Order.findById(id);
-
-    if (!order) {
-        res.status(404);
-        throw new Error("Order not found.");
-    }
-
-    checkOrderAccess(order, req.user);
-
-    if (
-        order.status === "Completed" ||
-        order.status === "Cancelled"
-    ) {
-        res.status(400);
-        throw new Error("This order can no longer be updated.");
-    }
-
-    const transitions = {
+    const allowedTransitions = {
         Pending: ["Preparing"],
         Preparing: ["Ready"],
         Ready: ["Completed"]
     };
 
-    if (!transitions[order.status]?.includes(status)) {
+    if (!["Preparing", "Ready", "Completed"].includes(status)) {
         res.status(400);
-        throw new Error(
-            `Cannot change order from ${order.status} to ${status}.`
-        );
+        throw new Error("Invalid order status.");
     }
 
-    order.status = status;
-    await order.save();
+    const mongoSession = await mongoose.startSession();
+    let updatedOrder;
 
     try {
-        await createNotification({
-            recipient: order.employee,
-            title: "Order Status Updated",
-            message: `Your order ${order.orderId} is now ${order.status}.`,
-            type: "Order Status",
-            relatedId: order._id
+        await mongoSession.withTransaction(async () => {
+            const order = await Order.findById(req.params.id)
+                .session(mongoSession);
+
+            if (!order) {
+                const error = new Error("Order not found.");
+                error.statusCode = 404;
+                throw error;
+            }
+
+            checkOrderAccess(order, req.user);
+
+            if (!allowedTransitions[order.status]?.includes(status)) {
+                const error = new Error(
+                    `Cannot change order status from ${order.status} to ${status}.`
+                );
+                error.statusCode = 400;
+                throw error;
+            }
+
+            order.status = status;
+
+            await order.save({ session: mongoSession });
+
+            updatedOrder = order;
         });
-    } catch (error) {
-        console.error("Order status notification failed:", error.message);
+
+        await notifyOrder(
+            "Order Status Updated",
+            `Order ${updatedOrder.orderId} is now ${updatedOrder.status}.`,
+            updatedOrder._id
+        );
+
+        const populatedOrder = await getPopulatedOrder(updatedOrder._id);
+
+        res.status(200).json({
+            success: true,
+            message: "Order status updated successfully.",
+            order: populatedOrder
+        });
+    } finally {
+        await mongoSession.endSession();
     }
-
-    const updatedOrder = await getPopulatedOrder(order._id);
-
-    res.status(200).json({
-        success: true,
-        message: `Order status updated to ${status}.`,
-        order: updatedOrder
-    });
 });
-
-export {
-    createOrder,
-    getOrders,
-    getOrderById,
-    updateOrder,
-    cancelOrder,
-    updateOrderStatus
-};
