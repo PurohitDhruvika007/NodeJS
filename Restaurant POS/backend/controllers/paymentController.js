@@ -11,9 +11,8 @@ import WaitingList from "../models/WaitingList.js";
 import { notifyManagers } from "../services/notificationService.js";
 import { createInvoiceForOrder } from "./invoiceController.js";
 
-const generatePaymentId = () => {
-    return `PAY-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
-};
+const generatePaymentId = () =>
+    `PAY-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
 
 const checkEmployeeOrderAccess = (order, user) => {
     if (
@@ -41,9 +40,14 @@ const notifyPayment = async (title, message, relatedId) => {
     }
 };
 
-// Release table only when no other active unpaid order exists.
-// Assign the earliest suitable waiting customer when possible.
 const releaseTableAfterPayment = async (tableId, session) => {
+    if (!tableId) {
+        return {
+            released: false,
+            assignedWaitingCustomer: null
+        };
+    }
+
     const activeOrders = await Order.find({
         table: tableId,
         status: { $ne: "Cancelled" },
@@ -102,7 +106,47 @@ const releaseTableAfterPayment = async (tableId, session) => {
     };
 };
 
-// Create full payment
+const getExistingPaymentResponse = async (payment, requestedOrderId, user) => {
+    if (String(payment.order) !== String(requestedOrderId)) {
+        const error = new Error(
+            "This idempotency key has already been used for another order."
+        );
+        error.statusCode = 409;
+        throw error;
+    }
+
+    const order = await Order.findById(payment.order);
+
+    if (!order) {
+        const error = new Error("Payment order not found.");
+        error.statusCode = 404;
+        throw error;
+    }
+
+    checkEmployeeOrderAccess(order, user);
+
+    const invoice = await createInvoiceForOrder({
+        orderId: order._id,
+        paymentId: payment._id,
+        generatedBy: payment.receivedBy
+    });
+
+    const populatedPayment = await Payment.findById(payment._id)
+        .populate("order")
+        .populate("receivedBy", "name email");
+
+    const freshOrder = await Order.findById(order._id)
+        .populate("employee", "name email")
+        .populate("table");
+
+    return {
+        payment: populatedPayment,
+        order: freshOrder,
+        invoice
+    };
+};
+
+// Create exactly one full payment for a completed order.
 export const createPayment = asyncHandler(async (req, res) => {
     const {
         orderId,
@@ -117,14 +161,26 @@ export const createPayment = asyncHandler(async (req, res) => {
         throw new Error("Valid order ID is required.");
     }
 
-    if (!idempotencyKey || !String(idempotencyKey).trim()) {
+    if (
+        typeof idempotencyKey !== "string" ||
+        !idempotencyKey.trim()
+    ) {
         res.status(400);
         throw new Error("Idempotency key is required.");
     }
 
+    const normalizedKey = idempotencyKey.trim();
+
     if (!["Cash", "UPI", "Card"].includes(method)) {
         res.status(400);
         throw new Error("Invalid payment method.");
+    }
+
+    if (
+        typeof transactionReference !== "string"
+    ) {
+        res.status(400);
+        throw new Error("Invalid transaction reference.");
     }
 
     const paymentAmount = Number(amount);
@@ -134,57 +190,51 @@ export const createPayment = asyncHandler(async (req, res) => {
         throw new Error("Valid payment amount is required.");
     }
 
-    // Idempotency: return an already processed payment safely.
+    // Check idempotency before starting a transaction.
     const existingPayment = await Payment.findOne({
-        idempotencyKey
+        idempotencyKey: normalizedKey
     });
 
     if (existingPayment) {
-        const existingOrder = await Order.findById(
-            existingPayment.order
+        const result = await getExistingPaymentResponse(
+            existingPayment,
+            orderId,
+            req.user
         );
 
-        if (existingOrder) {
-            checkEmployeeOrderAccess(existingOrder, req.user);
-
-            const invoice = await createInvoiceForOrder({
-                orderId: existingOrder._id,
-                paymentId: existingPayment._id,
-                generatedBy: existingPayment.receivedBy
-            });
-
-            const populatedPayment = await Payment.findById(
-                existingPayment._id
-            )
-                .populate("order")
-                .populate("receivedBy", "name email");
-
-            return res.status(200).json({
-                success: true,
-                message: "Payment already processed.",
-                payment: populatedPayment,
-                order: existingOrder,
-                invoice
-            });
-        }
+        return res.status(200).json({
+            success: true,
+            message: "Payment already processed.",
+            ...result
+        });
     }
 
     const mongoSession = await mongoose.startSession();
 
-    let createdPayment;
-    let updatedOrder;
+    let createdPayment = null;
+    let updatedOrder = null;
     let tableResult = {
         released: false,
         assignedWaitingCustomer: null
     };
+    let paymentCreatedNow = false;
 
     try {
         await mongoSession.withTransaction(async () => {
+            // Protect against simultaneous requests using the same key.
             const duplicate = await Payment.findOne({
-                idempotencyKey
+                idempotencyKey: normalizedKey
             }).session(mongoSession);
 
             if (duplicate) {
+                if (String(duplicate.order) !== String(orderId)) {
+                    const error = new Error(
+                        "This idempotency key has already been used for another order."
+                    );
+                    error.statusCode = 409;
+                    throw error;
+                }
+
                 createdPayment = duplicate;
                 updatedOrder = await Order.findById(
                     duplicate.order
@@ -220,6 +270,7 @@ export const createPayment = asyncHandler(async (req, res) => {
                 throw error;
             }
 
+            // One payment record per order.
             const existingOrderPayment = await Payment.findOne({
                 order: order._id
             }).session(mongoSession);
@@ -227,6 +278,14 @@ export const createPayment = asyncHandler(async (req, res) => {
             if (existingOrderPayment) {
                 const error = new Error(
                     "This order has already been paid."
+                );
+                error.statusCode = 409;
+                throw error;
+            }
+
+            if (order.paymentStatus !== "Unpaid") {
+                const error = new Error(
+                    "This order is not available for payment."
                 );
                 error.statusCode = 400;
                 throw error;
@@ -248,23 +307,15 @@ export const createPayment = asyncHandler(async (req, res) => {
                 throw error;
             }
 
-            if (order.paymentStatus !== "Unpaid") {
-                const error = new Error(
-                    "This order is not available for payment."
-                );
-                error.statusCode = 400;
-                throw error;
-            }
-
             const payment = new Payment({
                 paymentId: generatePaymentId(),
-                idempotencyKey: String(idempotencyKey).trim(),
+                idempotencyKey: normalizedKey,
                 order: order._id,
                 receivedBy: req.user._id,
                 amount: totalAmount,
                 method,
                 status: "Success",
-                transactionReference
+                transactionReference: transactionReference.trim()
             });
 
             await payment.save({
@@ -285,26 +336,28 @@ export const createPayment = asyncHandler(async (req, res) => {
 
             createdPayment = payment;
             updatedOrder = order;
+            paymentCreatedNow = true;
         });
 
         if (!createdPayment || !updatedOrder) {
             throw new Error("Payment could not be processed.");
         }
 
-        // Create invoice after payment transaction commits.
-        // If invoice creation fails, retrying with the same
-        // idempotency key will attempt invoice creation again.
+        // Invoice creation happens after the payment transaction commits.
         const invoice = await createInvoiceForOrder({
             orderId: updatedOrder._id,
             paymentId: createdPayment._id,
-            generatedBy: req.user._id
+            generatedBy: createdPayment.receivedBy
         });
 
-        await notifyPayment(
-            "Payment Received",
-            `Full payment of Rs. ${paymentAmount.toFixed(2)} received for order ${updatedOrder.orderId}.`,
-            updatedOrder._id
-        );
+        // Do not send duplicate notifications for retry requests.
+        if (paymentCreatedNow) {
+            await notifyPayment(
+                "Payment Received",
+                `Full payment of Rs. ${Number(createdPayment.amount).toFixed(2)} received for order ${updatedOrder.orderId}.`,
+                updatedOrder._id
+            );
+        }
 
         const populatedPayment = await Payment.findById(
             createdPayment._id
@@ -316,42 +369,51 @@ export const createPayment = asyncHandler(async (req, res) => {
             .populate("employee", "name email")
             .populate("table");
 
-        return res.status(201).json({
+        return res.status(paymentCreatedNow ? 201 : 200).json({
             success: true,
-            message: "Full payment received and invoice generated successfully.",
+            message: paymentCreatedNow
+                ? "Full payment received and invoice generated successfully."
+                : "Payment already processed.",
             payment: populatedPayment,
             order: freshOrder,
             invoice,
-            tableReleased: tableResult.released,
-            assignedWaitingCustomer:
-                tableResult.assignedWaitingCustomer
+            tableReleased: paymentCreatedNow
+                ? tableResult.released
+                : false,
+            assignedWaitingCustomer: paymentCreatedNow
+                ? tableResult.assignedWaitingCustomer
+                : null
         });
     } catch (error) {
+        // Handle concurrent duplicate-key requests safely.
         if (error.code === 11000) {
-            const duplicate = await Payment.findOne({
-                idempotencyKey
+            const duplicateByKey = await Payment.findOne({
+                idempotencyKey: normalizedKey
             });
 
-            if (duplicate) {
-                const order = await Order.findById(duplicate.order);
+            if (duplicateByKey) {
+                const result = await getExistingPaymentResponse(
+                    duplicateByKey,
+                    orderId,
+                    req.user
+                );
 
-                if (order) {
-                    checkEmployeeOrderAccess(order, req.user);
+                return res.status(200).json({
+                    success: true,
+                    message: "Payment already processed.",
+                    ...result
+                });
+            }
 
-                    const invoice = await createInvoiceForOrder({
-                        orderId: order._id,
-                        paymentId: duplicate._id,
-                        generatedBy: duplicate.receivedBy
-                    });
+            const duplicateByOrder = await Payment.findOne({
+                order: orderId
+            });
 
-                    return res.status(200).json({
-                        success: true,
-                        message: "Payment already processed.",
-                        payment: duplicate,
-                        order,
-                        invoice
-                    });
-                }
+            if (duplicateByOrder) {
+                res.status(409);
+                throw new Error(
+                    "This order has already been paid."
+                );
             }
         }
 

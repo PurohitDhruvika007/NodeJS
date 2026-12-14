@@ -1,9 +1,9 @@
 
-import { Routes, Route, Navigate } from "react-router-dom";
-import { useSelector } from "react-redux";
+import { Routes, Route } from "react-router-dom";
 
 import Login from "../pages/auth/Login";
 import NotFound from "../pages/errors/NotFound";
+import RestaurantHero from "../pages/home/RestaurantHero";
 
 import ManagerDashboard from "../pages/dashboard/ManagerDashboard";
 import EmployeeDashboard from "../pages/dashboard/EmployeeDashboard";
@@ -41,29 +41,15 @@ import MainLayout from "../components/layout/MainLayout";
 
 import { ROUTES, USER_ROLES } from "../utils/constants";
 
-function HomeRedirect() {
-    const { user, isAuthenticated } = useSelector(
-        (state) => state.auth
-    );
-
-    if (!isAuthenticated || !user) {
-        return <Navigate to={ROUTES.LOGIN} replace />;
-    }
-
-    if (user.role === USER_ROLES.MANAGER) {
-        return <Navigate to={ROUTES.MANAGER_DASHBOARD} replace />;
-    }
-
-    if (user.role === USER_ROLES.EMPLOYEE) {
-        return <Navigate to={ROUTES.EMPLOYEE_DASHBOARD} replace />;
-    }
-
-    return <Navigate to={ROUTES.LOGIN} replace />;
-}
-
 function AppRoutes() {
     return (
         <Routes>
+            {/* Public Routes */}
+            <Route
+                path="/"
+                element={<RestaurantHero />}
+            />
+
             <Route
                 path={ROUTES.LOGIN}
                 element={<Login />}
@@ -206,11 +192,6 @@ function AppRoutes() {
                     element={<Profile />}
                 />
             </Route>
-
-            <Route
-                path="/"
-                element={<HomeRedirect />}
-            />
 
             <Route
                 path="*"

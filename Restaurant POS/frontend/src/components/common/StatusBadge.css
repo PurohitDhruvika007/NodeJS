@@ -11,35 +11,51 @@
     white-space: nowrap;
 }
 
+/* Green */
 .status-active,
 .status-completed,
 .status-paid,
-.status-available,
-.status-confirmed {
+.status-available {
     background: #e8f5ed;
     color: #198754;
 }
 
+/* Red */
 .status-inactive,
 .status-cancelled,
 .status-rejected,
-.status-unpaid {
+.status-unpaid,
+.status-refunded {
     background: #fff0ef;
     color: #b42318;
 }
 
+/* Amber */
 .status-pending,
 .status-waiting {
     background: #fff5df;
     color: #a66a00;
 }
 
+/* Blue */
+.status-preparing,
+.status-ready,
 .status-processing,
-.status-occupied {
+.status-occupied,
+.status-confirmed {
     background: #e9f0f8;
     color: #245b91;
 }
 
+/* Purple */
+.status-reserved,
+.status-cleaning,
+.status-partially-paid {
+    background: #f2effa;
+    color: #62518f;
+}
+
+/* Default */
 .status-default {
     background: #f0edf3;
     color: #625d70;

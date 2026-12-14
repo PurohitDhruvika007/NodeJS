@@ -1,9 +1,9 @@
-import { useEffect } from "react";
+
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {
     FaArrowLeft,
-    FaCalendarAlt,
     FaDownload,
     FaPrint,
     FaReceipt
@@ -14,8 +14,10 @@ import {
     clearSelectedInvoice
 } from "../../redux/slices/invoiceSlice";
 
+import invoiceService from "../../services/invoiceService";
 import Loader from "../../components/common/Loader";
 import formatCurrency from "../../utils/formatCurrency";
+import downloadFile from "../../utils/downloadFile";
 import { formatDate, formatDateTime } from "../../utils/formatDate";
 
 import "./InvoiceDetails.css";
@@ -57,6 +59,9 @@ function InvoiceDetails() {
     const { id } = useParams();
     const dispatch = useDispatch();
 
+    const [isDownloading, setIsDownloading] = useState(false);
+    const [downloadError, setDownloadError] = useState("");
+
     const {
         selectedInvoice,
         isLoading,
@@ -82,13 +87,23 @@ function InvoiceDetails() {
         invoice?.invoiceNumber ||
         invoice?.invoiceNo ||
         invoice?._id ||
-        "—";
+        "invoice";
 
-    const customer =
-        invoice?.customer ||
-        order?.customer ||
-        invoice?.customerDetails ||
-        {};
+    const customerName =
+        invoice?.customerName ||
+        order?.customerName ||
+        getName(invoice?.customer);
+
+    const customerPhone =
+        invoice?.customerPhone ||
+        invoice?.customer?.phone ||
+        order?.customerPhone ||
+        "";
+
+    const customerEmail =
+        invoice?.customer?.email ||
+        order?.customer?.email ||
+        "";
 
     const table =
         invoice?.table ||
@@ -96,12 +111,13 @@ function InvoiceDetails() {
         {};
 
     const employee =
+        invoice?.generatedBy ||
         invoice?.employee ||
         order?.employee ||
         invoice?.createdBy ||
         {};
 
-    const subtotal =
+    const subtotal = Number(
         invoice?.subtotal ??
         order?.subtotal ??
         items.reduce(
@@ -110,26 +126,31 @@ function InvoiceDetails() {
                 Number(item.price || item.unitPrice || 0) *
                 Number(item.quantity || 0),
             0
-        );
+        )
+    );
 
     const tax = Number(
+        invoice?.gstAmount ??
         invoice?.tax ??
         invoice?.taxAmount ??
+        order?.gstAmount ??
         order?.tax ??
         0
     );
 
     const discount = Number(
-        invoice?.discount ??
         invoice?.discountAmount ??
+        invoice?.discount ??
+        order?.discountAmount ??
         order?.discount ??
         0
     );
 
     const total = Number(
+        invoice?.grandTotal ??
         invoice?.totalAmount ??
         invoice?.total ??
-        invoice?.grandTotal ??
+        order?.grandTotal ??
         order?.totalAmount ??
         order?.total ??
         0
@@ -139,8 +160,28 @@ function InvoiceDetails() {
         window.print();
     };
 
-    const handleDownload = () => {
-        window.print();
+    const handleDownload = async () => {
+        if (!id || isDownloading) return;
+
+        try {
+            setIsDownloading(true);
+            setDownloadError("");
+
+            const pdfBlob = await invoiceService.downloadInvoicePDF(id);
+
+            downloadFile(
+                pdfBlob,
+                `${invoiceNumber}.pdf`,
+                "application/pdf"
+            );
+        } catch (error) {
+            setDownloadError(
+                error.response?.data?.message ||
+                "Unable to download invoice PDF. Please try again."
+            );
+        } finally {
+            setIsDownloading(false);
+        }
     };
 
     if (isLoading && !invoice) {
@@ -159,7 +200,10 @@ function InvoiceDetails() {
                     <h3>Invoice Not Found</h3>
                     <p>{message || "Unable to load invoice details."}</p>
 
-                    <Link to="/manager/invoices" className="invoice-back-btn">
+                    <Link
+                        to="/manager/invoices"
+                        className="invoice-back-btn"
+                    >
                         <FaArrowLeft />
                         Back to Invoices
                     </Link>
@@ -198,12 +242,19 @@ function InvoiceDetails() {
                         type="button"
                         className="invoice-download-btn"
                         onClick={handleDownload}
+                        disabled={isDownloading}
                     >
                         <FaDownload />
-                        Download PDF
+                        {isDownloading ? "Downloading..." : "Download PDF"}
                     </button>
                 </div>
             </div>
+
+            {downloadError && (
+                <div className="invoice-details-error no-print">
+                    <p>{downloadError}</p>
+                </div>
+            )}
 
             <div className="invoice-document">
                 <div className="invoice-document-top">
@@ -229,12 +280,13 @@ function InvoiceDetails() {
                 <div className="invoice-info-grid">
                     <div className="invoice-info-block">
                         <h4>Bill To</h4>
+
                         <p className="invoice-info-primary">
-                            {getName(customer)}
+                            {customerName}
                         </p>
 
-                        {customer?.email && <p>{customer.email}</p>}
-                        {customer?.phone && <p>{customer.phone}</p>}
+                        {customerEmail && <p>{customerEmail}</p>}
+                        {customerPhone && <p>{customerPhone}</p>}
                     </div>
 
                     <div className="invoice-info-block invoice-info-right">
@@ -340,7 +392,13 @@ function InvoiceDetails() {
                                         price * quantity;
 
                                     return (
-                                        <tr key={item._id || item.dish?._id || index}>
+                                        <tr
+                                            key={
+                                                item._id ||
+                                                item.dish?._id ||
+                                                index
+                                            }
+                                        >
                                             <td>{index + 1}</td>
 
                                             <td>
@@ -365,7 +423,10 @@ function InvoiceDetails() {
                                 })
                             ) : (
                                 <tr>
-                                    <td colSpan="5" className="invoice-empty-items">
+                                    <td
+                                        colSpan="5"
+                                        className="invoice-empty-items"
+                                    >
                                         No item details available.
                                     </td>
                                 </tr>
@@ -377,6 +438,7 @@ function InvoiceDetails() {
                 <div className="invoice-bottom-section">
                     <div className="invoice-payment-note">
                         <h4>Payment Information</h4>
+
                         <p>
                             Payment received in full. Thank you for dining
                             with Signature.
@@ -412,7 +474,7 @@ function InvoiceDetails() {
 
                         {tax > 0 && (
                             <div className="invoice-total-line">
-                                <span>Tax</span>
+                                <span>GST</span>
                                 <strong>{formatCurrency(tax)}</strong>
                             </div>
                         )}

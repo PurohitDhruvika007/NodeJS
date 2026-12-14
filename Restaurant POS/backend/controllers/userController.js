@@ -39,14 +39,16 @@ const escapeRegex = (value) => {
 
 // Create Manager or Employee
 export const createUser = asyncHandler(async (req, res) => {
-    const { name, email, password, phone, role } = req.body;
+    const { name, email, password, phone, role, isActive } = req.body;
 
-    if (!name || !email || !password || !phone || !role) {
+    if (!name || !email || !password || !role) {
         res.status(400);
-        throw new Error("All fields are required");
+        throw new Error("Name, email, password and role are required");
     }
 
-    if (!["Manager", "Employee"].includes(role)) {
+    const normalizedRole = String(role).toLowerCase();
+
+    if (!["manager", "employee"].includes(normalizedRole)) {
         res.status(400);
         throw new Error("Invalid user role");
     }
@@ -58,6 +60,13 @@ export const createUser = asyncHandler(async (req, res) => {
 
     const normalizedEmail = email.toLowerCase().trim();
 
+    const normalizedPhone = phone?.trim() || "";
+
+    if (normalizedPhone && !/^\d{10}$/.test(normalizedPhone)) {
+        res.status(400);
+        throw new Error("Phone number must contain exactly 10 digits");
+    }
+
     const existingUser = await User.findOne({
         email: normalizedEmail
     });
@@ -68,17 +77,18 @@ export const createUser = asyncHandler(async (req, res) => {
     }
 
     const user = await User.create({
-        name,
+        name: name.trim(),
         email: normalizedEmail,
         password,
-        phone,
-        role,
+        ...(normalizedPhone ? { phone: normalizedPhone } : {}),
+        role: normalizedRole === "manager" ? "Manager" : "Employee",
+        isActive: typeof isActive === "boolean" ? isActive : true,
         createdBy: req.user._id
     });
 
     res.status(201).json({
         success: true,
-        message: `${role} created successfully`,
+        message: `${user.role} created successfully`,
         user: {
             id: user._id,
             name: user.name,
@@ -105,12 +115,15 @@ export const getAllUsers = asyncHandler(async (req, res) => {
     const filter = {};
 
     if (role) {
-        if (!["Manager", "Employee"].includes(role)) {
+        const normalizedRole = String(role).toLowerCase();
+
+        if (!["manager", "employee"].includes(normalizedRole)) {
             res.status(400);
             throw new Error("Invalid user role filter");
         }
 
-        filter.role = role;
+        filter.role =
+            normalizedRole === "manager" ? "Manager" : "Employee";
     }
 
     if (search) {
@@ -160,11 +173,11 @@ export const getUserById = asyncHandler(async (req, res) => {
     });
 });
 
-// Update user
+
 export const updateUser = asyncHandler(async (req, res) => {
     validateUserId(req.params.id);
 
-    const { name, email, phone, role } = req.body;
+    const { name, email, phone, role, isActive } = req.body;
 
     const user = await User.findById(req.params.id);
 
@@ -194,24 +207,64 @@ export const updateUser = asyncHandler(async (req, res) => {
         user.email = normalizedEmail;
     }
 
-    if (name !== undefined) user.name = name;
-    if (phone !== undefined) user.phone = phone;
+    if (name !== undefined) {
+        user.name = name.trim();
+    }
+
+    if (phone !== undefined) {
+        const normalizedPhone = phone.trim();
+
+        if (normalizedPhone && !/^\d{10}$/.test(normalizedPhone)) {
+            res.status(400);
+            throw new Error("Phone number must contain exactly 10 digits");
+        }
+
+        user.phone = normalizedPhone;
+    }
 
     if (role !== undefined) {
-        if (!["Manager", "Employee"].includes(role)) {
+        const normalizedRole = String(role).toLowerCase();
+
+        if (!["manager", "employee"].includes(normalizedRole)) {
             res.status(400);
             throw new Error("Invalid user role");
         }
 
+        const newRole =
+            normalizedRole === "manager" ? "Manager" : "Employee";
+
         if (
             user.role === "Manager" &&
             user.isActive &&
-            role === "Employee"
+            newRole === "Employee"
         ) {
             await ensureAnotherActiveManager(user._id);
         }
 
-        user.role = role;
+        user.role = newRole;
+    }
+
+    if (isActive !== undefined) {
+        if (typeof isActive !== "boolean") {
+            res.status(400);
+            throw new Error("Please provide a valid account status");
+        }
+
+        if (user._id.equals(req.user._id) && !isActive) {
+            res.status(400);
+            throw new Error("You cannot deactivate your own account");
+        }
+
+        if (user.isDefaultManager && !isActive) {
+            res.status(403);
+            throw new Error("Default manager cannot be deactivated");
+        }
+
+        if (user.role === "Manager" && user.isActive && !isActive) {
+            await ensureAnotherActiveManager(user._id);
+        }
+
+        user.isActive = isActive;
     }
 
     await user.save();
@@ -225,6 +278,7 @@ export const updateUser = asyncHandler(async (req, res) => {
         user: updatedUser
     });
 });
+
 
 // Activate or deactivate user
 export const updateUserStatus = asyncHandler(async (req, res) => {

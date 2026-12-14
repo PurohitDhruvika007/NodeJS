@@ -9,6 +9,7 @@ import tableReducer from "./slices/tableSlice";
 import waitingListReducer from "./slices/waitingListSlice";
 import orderReducer from "./slices/orderSlice";
 import paymentReducer from "./slices/paymentSlice";
+import invoiceReducer from "./slices/invoiceSlice";
 import userReducer from "./slices/userSlice";
 import notificationReducer from "./slices/notificationSlice";
 
@@ -22,6 +23,7 @@ export const store = configureStore({
         waitingList: waitingListReducer,
         orders: orderReducer,
         payments: paymentReducer,
+        invoices: invoiceReducer,
         users: userReducer,
         notifications: notificationReducer,
     },

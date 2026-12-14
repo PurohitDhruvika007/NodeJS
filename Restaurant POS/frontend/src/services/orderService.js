@@ -1,8 +1,13 @@
-
 import api from "./api";
 
 const getOrders = async (params = {}) => {
-    const response = await api.get("/orders", { params });
+    const response = await api.get("/orders", {
+        params: {
+            activeOnly: "true",
+            ...params
+        }
+    });
+
     return response.data;
 };
 
@@ -25,6 +30,7 @@ const updateOrderStatus = async (id, status) => {
     const response = await api.patch(`/orders/${id}/status`, {
         status
     });
+
     return response.data;
 };
 

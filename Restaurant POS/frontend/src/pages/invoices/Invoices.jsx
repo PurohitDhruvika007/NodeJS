@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -10,6 +11,8 @@ import {
 } from "react-icons/fa";
 
 import { fetchInvoices } from "../../redux/slices/invoiceSlice";
+import invoiceService from "../../services/invoiceService";
+import downloadFile from "../../utils/downloadFile";
 
 import Loader from "../../components/common/Loader";
 import { formatDate } from "../../utils/formatDate";
@@ -30,6 +33,8 @@ const Invoices = () => {
 
     const [search, setSearch] = useState("");
     const [paymentFilter, setPaymentFilter] = useState("All");
+    const [downloadingId, setDownloadingId] = useState(null);
+    const [downloadError, setDownloadError] = useState("");
 
     useEffect(() => {
         dispatch(fetchInvoices());
@@ -60,31 +65,46 @@ const Invoices = () => {
     const getCustomerName = (invoice) => {
         return (
             invoice.customerName ||
-                invoice.customer?.name ||
-                invoice.order?.customerName ||
-                invoice.order?.table?.tableNumber
-                ? invoice.customerName ||
-                invoice.customer?.name ||
-                invoice.order?.customerName ||
-                `Table ${invoice.order?.table?.tableNumber}`
-                : "Walk-in Customer"
+            invoice.customer?.name ||
+            invoice.order?.customerName ||
+            (invoice.order?.table?.tableNumber
+                ? `Table ${invoice.order.table.tableNumber}`
+                : "Walk-in Customer")
         );
     };
 
     const getPaymentMethod = (invoice) => {
         return (
+            invoice.payment?.method ||
             invoice.payment?.paymentMethod ||
             invoice.paymentMethod ||
-            invoice.payment?.method ||
             "N/A"
         );
     };
 
+    const getPaymentStatus = (invoice) => {
+        const status =
+            invoice.paymentStatus ||
+            invoice.payment?.status ||
+            "Paid";
+
+        if (status === "Success" || status === "Paid") {
+            return "Paid";
+        }
+
+        if (status === "Failed" || status === "Unpaid") {
+            return "Unpaid";
+        }
+
+        return status;
+    };
+
     const getAmount = (invoice) => {
         return Number(
-            invoice.totalAmount ??
             invoice.grandTotal ??
+            invoice.totalAmount ??
             invoice.amount ??
+            invoice.order?.grandTotal ??
             invoice.order?.totalAmount ??
             0
         );
@@ -112,10 +132,7 @@ const Invoices = () => {
                 orderId.includes(searchText) ||
                 customerName.includes(searchText);
 
-            const paymentStatus =
-                invoice.payment?.status ||
-                invoice.paymentStatus ||
-                "Paid";
+            const paymentStatus = getPaymentStatus(invoice);
 
             const matchesPayment =
                 paymentFilter === "All" ||
@@ -132,21 +149,39 @@ const Invoices = () => {
 
     const totalInvoices = invoices.length;
 
-    const paidInvoices = invoices.filter((invoice) => {
-        const status =
-            invoice.payment?.status ||
-            invoice.paymentStatus ||
-            "Paid";
-
-        return status === "Paid";
-    }).length;
+    const paidInvoices = invoices.filter(
+        (invoice) => getPaymentStatus(invoice) === "Paid"
+    ).length;
 
     const handleViewInvoice = (invoice) => {
         navigate(`/manager/invoices/${invoice._id}`);
     };
 
-    const handleDownload = (invoice) => {
-        navigate(`/manager/invoices/${invoice._id}?action=download`);
+    const handleDownload = async (invoice) => {
+        if (!invoice?._id || downloadingId) return;
+
+        try {
+            setDownloadingId(invoice._id);
+            setDownloadError("");
+
+            const pdfBlob = await invoiceService.downloadInvoicePDF(
+                invoice._id
+            );
+
+            const invoiceNumber = getInvoiceNumber(invoice);
+
+            downloadFile(
+                pdfBlob,
+                `${invoiceNumber}.pdf`,
+                "application/pdf"
+            );
+        } catch {
+            setDownloadError(
+                `Unable to download invoice ${getInvoiceNumber(invoice)}. Please try again.`
+            );
+        } finally {
+            setDownloadingId(null);
+        }
     };
 
     if (isLoading && invoices.length === 0) {
@@ -177,6 +212,12 @@ const Invoices = () => {
             {isError && (
                 <div className="invoices-error">
                     {message || "Unable to load invoices."}
+                </div>
+            )}
+
+            {downloadError && (
+                <div className="invoices-error">
+                    {downloadError}
                 </div>
             )}
 
@@ -273,9 +314,10 @@ const Invoices = () => {
                             <tbody>
                                 {filteredInvoices.map((invoice) => {
                                     const paymentStatus =
-                                        invoice.payment?.status ||
-                                        invoice.paymentStatus ||
-                                        "Paid";
+                                        getPaymentStatus(invoice);
+
+                                    const isRowDownloading =
+                                        downloadingId === invoice._id;
 
                                     return (
                                         <tr key={invoice._id}>
@@ -313,8 +355,7 @@ const Invoices = () => {
 
                                             <td>
                                                 <span
-                                                    className={`invoice-status ${paymentStatus.toLowerCase()
-                                                        }`}
+                                                    className={`invoice-status ${paymentStatus.toLowerCase()}`}
                                                 >
                                                     {paymentStatus}
                                                 </span>
@@ -338,8 +379,14 @@ const Invoices = () => {
                                                         onClick={() =>
                                                             handleDownload(invoice)
                                                         }
+                                                        disabled={Boolean(downloadingId)}
                                                     >
                                                         <FaDownload />
+                                                        {isRowDownloading && (
+                                                            <span className="invoice-download-progress">
+                                                                ...
+                                                            </span>
+                                                        )}
                                                     </button>
                                                 </div>
                                             </td>

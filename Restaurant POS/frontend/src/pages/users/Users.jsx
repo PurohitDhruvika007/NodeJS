@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -51,9 +52,17 @@ function Users() {
         dispatch(fetchUsers());
     }, [dispatch]);
 
+    const getUserStatus = (user) => {
+        if (typeof user.isActive === "boolean") {
+            return user.isActive ? "Active" : "Inactive";
+        }
+
+        return user.status || "Inactive";
+    };
+
     const statistics = useMemo(() => {
         const active = users.filter(
-            (user) => user.status === "Active" || user.isActive === true
+            (user) => getUserStatus(user) === "Active"
         ).length;
 
         return {
@@ -85,8 +94,7 @@ function Users() {
                 phone.includes(searchValue) ||
                 role.includes(searchValue);
 
-            const active =
-                user.status === "Active" || user.isActive === true;
+            const active = getUserStatus(user) === "Active";
 
             const matchesStatus =
                 statusFilter === "All" ||
@@ -146,12 +154,6 @@ function Users() {
         return [user.firstName, user.lastName]
             .filter(Boolean)
             .join(" ") || "Unnamed User";
-    };
-
-    const getUserStatus = (user) => {
-        if (user.status) return user.status;
-
-        return user.isActive ? "Active" : "Inactive";
     };
 
     const getInitials = (name) => {

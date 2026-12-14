@@ -11,16 +11,14 @@ import WaitingList from "../models/WaitingList.js";
 
 import { notifyManagers } from "../services/notificationService.js";
 
-const generateOrderId = () => {
-    return `ORD-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-};
+const generateOrderId = () =>
+    `ORD-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
-const getPopulatedOrder = async (id) => {
-    return Order.findById(id)
+const getPopulatedOrder = async (id) =>
+    Order.findById(id)
         .populate("employee", "name email")
         .populate("table")
         .populate("items.dish");
-};
 
 const checkOrderAccess = (order, user) => {
     const employeeId = order.employee?._id || order.employee;
@@ -180,7 +178,6 @@ const releaseTableIfNoActiveOrders = async (tableId, mongoSession) => {
 
     if (nextCustomer) {
         table.status = "Reserved";
-
         nextCustomer.status = "Called";
         nextCustomer.table = table._id;
 
@@ -213,13 +210,47 @@ export const createOrder = asyncHandler(async (req, res) => {
         await mongoSession.withTransaction(async () => {
             const table = await Table.findOne({
                 _id: tableId,
-                isActive: true,
-                status: { $in: ["Available", "Reserved", "Occupied"] }
+                isActive: true
             }).session(mongoSession);
 
             if (!table) {
                 const error = new Error("Selected table is not available.");
                 error.statusCode = 400;
+                throw error;
+            }
+
+            // An occupied table already has an active customer/order.
+            if (table.status === "Occupied") {
+                const error = new Error(
+                    "This table is already occupied. Add dishes to its existing order instead."
+                );
+                error.statusCode = 409;
+                throw error;
+            }
+
+            if (!["Available", "Reserved"].includes(table.status)) {
+                const error = new Error("Selected table is not available.");
+                error.statusCode = 400;
+                throw error;
+            }
+
+            // Extra protection against stale table status.
+            const existingActiveOrder = await Order.exists({
+                table: table._id,
+                status: { $nin: ["Completed", "Cancelled"] }
+            }).session(mongoSession);
+
+            const completedUnpaidOrder = await Order.exists({
+                table: table._id,
+                status: "Completed",
+                paymentStatus: "Unpaid"
+            }).session(mongoSession);
+
+            if (existingActiveOrder || completedUnpaidOrder) {
+                const error = new Error(
+                    "This table already has an active or unpaid order."
+                );
+                error.statusCode = 409;
                 throw error;
             }
 
@@ -248,6 +279,14 @@ export const createOrder = asyncHandler(async (req, res) => {
                 if (!waitingEntry) {
                     const error = new Error(
                         "This table is reserved for a waiting-list customer."
+                    );
+                    error.statusCode = 400;
+                    throw error;
+                }
+
+                if (count > waitingEntry.customerCount) {
+                    const error = new Error(
+                        "Customer count exceeds the reserved customer's party size."
                     );
                     error.statusCode = 400;
                     throw error;
@@ -322,8 +361,6 @@ export const getOrders = asyncHandler(async (req, res) => {
         filter.table = tableId;
     }
 
-    // Include Completed but Unpaid orders so employees can collect payment.
-    // Paid and Cancelled orders are removed from the active orders list.
     if (activeOnly === "true") {
         filter.status = { $ne: "Cancelled" };
         filter.paymentStatus = "Unpaid";

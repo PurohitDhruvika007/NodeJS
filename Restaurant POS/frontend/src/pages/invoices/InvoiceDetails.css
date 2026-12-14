@@ -1,5 +1,6 @@
 .invoice-details-page {
     width: 100%;
+    min-width: 0;
     padding: 24px;
     color: #25213b;
     font-family: "Poppins", sans-serif;
@@ -15,9 +16,9 @@
 
 .invoice-details-header h2 {
     margin: 14px 0 5px;
+    color: #1c0770;
     font-size: 25px;
     font-weight: 700;
-    color: #1c0770;
 }
 
 .invoice-details-header p {
@@ -64,23 +65,42 @@
 }
 
 .invoice-print-btn {
-    background: #ffffff;
     border-color: #e8e5ef !important;
+    background: #fff;
     color: #51496b;
 }
 
 .invoice-print-btn:hover {
-    background: #f6f4fa;
     border-color: #cfc8e2 !important;
+    background: #f6f4fa;
 }
 
 .invoice-download-btn {
     background: #1c0770;
-    color: #ffffff;
+    color: #fff;
 }
 
 .invoice-download-btn:hover {
     background: #2c168a;
+}
+
+.invoice-details-actions button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.invoice-details-error {
+    margin-bottom: 18px;
+    padding: 12px 15px;
+    border: 1px solid #f0caca;
+    border-radius: 8px;
+    background: #fff1f1;
+    color: #b42318;
+    font-size: 13px;
+}
+
+.invoice-details-error p {
+    margin: 0;
 }
 
 .invoice-document {
@@ -88,9 +108,9 @@
     max-width: 1050px;
     margin: 0 auto;
     padding: 42px;
-    background: #ffffff;
     border: 1px solid #eceaf1;
     border-radius: 12px;
+    background: #fff;
     box-shadow: 0 5px 24px rgba(32, 20, 75, 0.05);
 }
 
@@ -111,11 +131,12 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     width: 49px;
     height: 49px;
     border-radius: 12px;
     background: #1c0770;
-    color: #ffffff;
+    color: #fff;
     font-size: 20px;
 }
 
@@ -133,6 +154,7 @@
 }
 
 .invoice-title {
+    min-width: 0;
     text-align: right;
 }
 
@@ -148,7 +170,7 @@
     color: #777187;
     font-size: 12px;
     font-weight: 500;
-    word-break: break-all;
+    overflow-wrap: anywhere;
 }
 
 .invoice-document-divider {
@@ -178,6 +200,7 @@
     color: #777187;
     font-size: 12px;
     line-height: 1.6;
+    overflow-wrap: anywhere;
 }
 
 .invoice-info-block .invoice-info-primary {
@@ -201,6 +224,7 @@
 }
 
 .invoice-info-line span {
+    flex-shrink: 0;
     color: #858096;
 }
 
@@ -288,13 +312,13 @@
 
 .invoice-empty-items {
     padding: 25px !important;
-    text-align: center;
     color: #9690a3 !important;
+    text-align: center;
 }
 
 .invoice-bottom-section {
     display: grid;
-    grid-template-columns: 1fr 330px;
+    grid-template-columns: minmax(0, 1fr) 330px;
     gap: 35px;
     align-items: start;
     margin-top: 30px;
@@ -309,6 +333,7 @@
     color: #858096;
     font-size: 11px;
     line-height: 1.7;
+    overflow-wrap: anywhere;
 }
 
 .invoice-total-box {
@@ -330,6 +355,7 @@
 .invoice-total-line strong {
     color: #302a45;
     font-weight: 600;
+    white-space: nowrap;
 }
 
 .invoice-grand-total {
@@ -347,6 +373,7 @@
 
 .invoice-grand-total strong {
     font-size: 18px;
+    white-space: nowrap;
 }
 
 .invoice-document-footer {
@@ -375,13 +402,16 @@
     min-height: 350px;
 }
 
-.invoice-details-error {
+.invoice-details-page>.invoice-details-error:not(.no-print) {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     min-height: 400px;
     padding: 30px;
+    border: 0;
+    background: transparent;
+    color: #858096;
     text-align: center;
 }
 
@@ -399,7 +429,6 @@
 
 .invoice-details-error p {
     margin: 0 0 20px;
-    color: #858096;
     font-size: 13px;
 }
 
@@ -410,10 +439,14 @@
     padding: 11px 17px;
     border-radius: 8px;
     background: #1c0770;
-    color: #ffffff;
+    color: #fff;
     font-size: 12px;
     font-weight: 600;
     text-decoration: none;
+}
+
+.invoice-back-btn:hover {
+    background: #2c168a;
 }
 
 @media (max-width: 900px) {
@@ -426,7 +459,7 @@
     }
 
     .invoice-bottom-section {
-        grid-template-columns: 1fr 280px;
+        grid-template-columns: minmax(0, 1fr) 280px;
         gap: 20px;
     }
 }
@@ -456,6 +489,7 @@
 
     .invoice-document-top {
         align-items: flex-start;
+        gap: 12px;
     }
 
     .invoice-brand {
@@ -522,7 +556,7 @@
     }
 
     body {
-        background: #ffffff !important;
+        background: #fff !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
     }
@@ -565,6 +599,10 @@
     .invoice-bottom-section,
     .invoice-extra-info,
     .invoice-info-grid {
+        break-inside: avoid;
+    }
+
+    .invoice-items-table tr {
         break-inside: avoid;
     }
 }

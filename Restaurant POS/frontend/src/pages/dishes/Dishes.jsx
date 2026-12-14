@@ -20,14 +20,14 @@ function Dishes() {
 
     const {
         dishes = [],
-        isLoading,
-        isError,
-        message
-    } = useSelector((state) => state.dish);
+        isLoading = false,
+        isError = false,
+        message = ""
+    } = useSelector((state) => state.dishes || {});
 
     const {
         categories = []
-    } = useSelector((state) => state.category);
+    } = useSelector((state) => state.categories || {});
 
     const [search, setSearch] = useState("");
     const [categoryFilter, setCategoryFilter] = useState("all");
@@ -93,6 +93,7 @@ function Dishes() {
             ).unwrap();
         } catch (error) {
             console.error("Availability update failed:", error);
+
             window.alert(
                 typeof error === "string"
                     ? error
@@ -114,7 +115,8 @@ function Dishes() {
             window.alert(
                 typeof error === "string"
                     ? error
-                    : error?.message || "Unable to delete this dish. Please try again."
+                    : error?.message ||
+                    "Unable to delete this dish. Please try again."
             );
         }
     };
@@ -160,6 +162,7 @@ function Dishes() {
                     <span className="dishes-stat-label">
                         Total Dishes
                     </span>
+
                     <strong>{dishes.length}</strong>
                 </div>
 
@@ -167,6 +170,7 @@ function Dishes() {
                     <span className="dishes-stat-label">
                         Available
                     </span>
+
                     <strong className="dishes-stat-green">
                         {availableCount}
                     </strong>
@@ -176,6 +180,7 @@ function Dishes() {
                     <span className="dishes-stat-label">
                         Unavailable
                     </span>
+
                     <strong className="dishes-stat-red">
                         {unavailableCount}
                     </strong>

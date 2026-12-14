@@ -25,16 +25,15 @@ export const createUserValidator = [
         .withMessage("Password must be at least 8 characters"),
 
     body("phone")
+        .optional({ checkFalsy: true })
         .trim()
-        .notEmpty()
-        .withMessage("Phone number is required")
-        .matches(/^[0-9+\-\s()]{7,20}$/)
-        .withMessage("Enter a valid phone number"),
+        .matches(/^[0-9]{10}$/)
+        .withMessage("Phone number must contain exactly 10 digits"),
 
     body("role")
-        .notEmpty()
-        .withMessage("Role is required")
-        .isIn(["Manager", "Employee"])
+        .trim()
+        .customSanitizer((value) => value.toUpperCase())
+        .isIn(["MANAGER", "EMPLOYEE"])
         .withMessage("Role must be Manager or Employee"),
 
     validate
@@ -59,17 +58,17 @@ export const updateUserValidator = [
         .normalizeEmail(),
 
     body("phone")
+        .optional({ checkFalsy: true })
         .trim()
-        .notEmpty()
-        .withMessage("Phone number is required")
-        .matches(/^[0-9+\-\s()]{7,20}$/)
-        .withMessage("Enter a valid phone number")
-        .custom((value) => {
-            const digits = value.replace(/\D/g, "");
+        .matches(/^[0-9]{10}$/)
+        .withMessage("Phone number must contain exactly 10 digits"),
 
-            return digits.length >= 7 && digits.length <= 15;
-        })
-        .withMessage("Phone number must contain 7 to 15 digits"),
+    body("role")
+        .optional()
+        .trim()
+        .customSanitizer((value) => value.toUpperCase())
+        .isIn(["MANAGER", "EMPLOYEE"])
+        .withMessage("Role must be Manager or Employee"),
 
     validate
 ];

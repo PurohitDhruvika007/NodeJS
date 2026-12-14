@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
     useNavigate,
@@ -28,9 +28,13 @@ import {
     resetOrderStatus
 } from "../../redux/slices/orderSlice";
 
+import {
+    createPayment,
+    clearPaymentError
+} from "../../redux/slices/paymentSlice";
+
 import { fetchTables } from "../../redux/slices/tableSlice";
 import dishService from "../../services/dishService";
-import api from "../../services/api";
 
 import Loader from "../../components/common/Loader";
 import StatusBadge from "../../components/common/StatusBadge";
@@ -38,6 +42,8 @@ import formatCurrency from "../../utils/formatCurrency";
 import { formatDate } from "../../utils/formatDate";
 
 import "./OrderDetails.css";
+
+/* ---------------- HELPERS ---------------- */
 
 const getNextStatuses = (status) => {
     const transitions = {
@@ -53,23 +59,38 @@ const getNextStatuses = (status) => {
 
 const getDishId = (dish) => {
     if (!dish) return null;
+
     return typeof dish === "object" ? dish._id : dish;
 };
 
 const getDishesData = (response) => {
-    return (
+    const data =
         response?.dishes ||
         response?.data?.dishes ||
         response?.data ||
-        response ||
-        []
-    );
+        response;
+
+    return Array.isArray(data) ? data : [];
 };
 
 const calculatePaymentStatus = (order) => {
     if (!order) return "Unpaid";
 
-    return order.paymentStatus || "Unpaid";
+    if (order.paymentStatus) {
+        return order.paymentStatus;
+    }
+
+    const total = Number(order.totalAmount || 0);
+    const paid = Number(order.amountPaid || 0);
+
+    return total > 0 && paid >= total ? "Paid" : "Unpaid";
+};
+
+const createIdempotencyKey = () => {
+    return (
+        globalThis.crypto?.randomUUID?.() ||
+        `PAY-${Date.now()}-${Math.random().toString(16).slice(2)}`
+    );
 };
 
 /* ---------------- ORDER EDITOR ---------------- */
@@ -82,8 +103,8 @@ const OrderEditor = ({
 }) => {
     const [items, setItems] = useState(() =>
         (order.items || []).map((item) => ({
-            dishId: getDishId(item.dish),
-            name: item.name,
+            dishId: getDishId(item.dish || item.dishId),
+            name: item.name || item.dish?.name || "Dish",
             quantity: Number(item.quantity || 1),
             price: Number(item.price || 0),
             gstRate: Number(item.gstRate || 0)
@@ -116,6 +137,8 @@ const OrderEditor = ({
         [items]
     );
 
+    const grandTotal = subtotal + gstAmount;
+
     const updateQuantity = (index, change) => {
         setItems((currentItems) =>
             currentItems.map((item, itemIndex) =>
@@ -134,7 +157,9 @@ const OrderEditor = ({
 
     const removeItem = (index) => {
         setItems((currentItems) =>
-            currentItems.filter((_, itemIndex) => itemIndex !== index)
+            currentItems.filter(
+                (_, itemIndex) => itemIndex !== index
+            )
         );
     };
 
@@ -150,9 +175,9 @@ const OrderEditor = ({
             const dishes = getDishesData(response);
 
             setAvailableDishes(
-                Array.isArray(dishes)
-                    ? dishes.filter((dish) => dish.isAvailable !== false)
-                    : []
+                dishes.filter(
+                    (dish) => dish.isAvailable !== false
+                )
             );
 
             setShowDishes(true);
@@ -167,11 +192,11 @@ const OrderEditor = ({
     };
 
     const addDish = (dish) => {
-        const dishId = dish._id;
+        if (!dish?._id || dish.isAvailable === false) return;
 
         setItems((currentItems) => {
             const existingIndex = currentItems.findIndex(
-                (item) => item.dishId === dishId
+                (item) => item.dishId === dish._id
             );
 
             if (existingIndex !== -1) {
@@ -179,7 +204,10 @@ const OrderEditor = ({
                     index === existingIndex
                         ? {
                             ...item,
-                            quantity: Math.min(100, item.quantity + 1)
+                            quantity: Math.min(
+                                100,
+                                item.quantity + 1
+                            )
                         }
                         : item
                 );
@@ -188,7 +216,7 @@ const OrderEditor = ({
             return [
                 ...currentItems,
                 {
-                    dishId,
+                    dishId: dish._id,
                     name: dish.name,
                     quantity: 1,
                     price: Number(dish.price || 0),
@@ -203,7 +231,9 @@ const OrderEditor = ({
             <div className="order-section-heading">
                 <div>
                     <h3>Edit Order</h3>
-                    <p>Update quantities, remove dishes or add more dishes.</p>
+                    <p>
+                        Update quantities, remove dishes or add more dishes.
+                    </p>
                 </div>
             </div>
 
@@ -223,8 +253,13 @@ const OrderEditor = ({
                         <div className="order-quantity-control">
                             <button
                                 type="button"
-                                onClick={() => updateQuantity(index, -1)}
-                                disabled={item.quantity <= 1 || isSaving}
+                                onClick={() =>
+                                    updateQuantity(index, -1)
+                                }
+                                disabled={
+                                    item.quantity <= 1 || isSaving
+                                }
+                                aria-label="Decrease quantity"
                             >
                                 <FaMinus />
                             </button>
@@ -233,22 +268,31 @@ const OrderEditor = ({
 
                             <button
                                 type="button"
-                                onClick={() => updateQuantity(index, 1)}
-                                disabled={item.quantity >= 100 || isSaving}
+                                onClick={() =>
+                                    updateQuantity(index, 1)
+                                }
+                                disabled={
+                                    item.quantity >= 100 || isSaving
+                                }
+                                aria-label="Increase quantity"
                             >
                                 <FaPlus />
                             </button>
                         </div>
 
                         <strong className="order-edit-line-total">
-                            {formatCurrency(item.price * item.quantity)}
+                            {formatCurrency(
+                                item.price * item.quantity
+                            )}
                         </strong>
 
                         <button
                             type="button"
                             className="order-detail-danger-btn"
                             onClick={() => removeItem(index)}
-                            disabled={isSaving || items.length <= 1}
+                            disabled={
+                                isSaving || items.length <= 1
+                            }
                             title="Remove dish"
                         >
                             <FaTrash />
@@ -265,7 +309,9 @@ const OrderEditor = ({
                     disabled={loadingDishes || isSaving}
                 >
                     <FaPlus />
-                    {loadingDishes ? "Loading Dishes..." : "Add Item"}
+                    {loadingDishes
+                        ? "Loading Dishes..."
+                        : "Add Item"}
                 </button>
             </div>
 
@@ -280,13 +326,16 @@ const OrderEditor = ({
                     <div className="order-section-heading">
                         <div>
                             <h3>Available Dishes</h3>
-                            <p>Select a dish to add it to this order.</p>
+                            <p>
+                                Select a dish to add it to this order.
+                            </p>
                         </div>
 
                         <button
                             type="button"
                             className="order-detail-secondary-btn"
                             onClick={() => setShowDishes(false)}
+                            disabled={isSaving}
                         >
                             <FaTimes /> Close
                         </button>
@@ -297,9 +346,13 @@ const OrderEditor = ({
                     ) : (
                         <div className="order-edit-items">
                             {availableDishes.map((dish) => {
-                                const alreadyAdded = items.some(
-                                    (item) => item.dishId === dish._id
+                                const existingItem = items.find(
+                                    (item) =>
+                                        item.dishId === dish._id
                                 );
+
+                                const atLimit =
+                                    existingItem?.quantity >= 100;
 
                                 return (
                                     <div
@@ -318,18 +371,13 @@ const OrderEditor = ({
                                             className="order-detail-primary-btn"
                                             onClick={() => addDish(dish)}
                                             disabled={
-                                                isSaving ||
-                                                (
-                                                    alreadyAdded &&
-                                                    items.find(
-                                                        (item) =>
-                                                            item.dishId === dish._id
-                                                    )?.quantity >= 100
-                                                )
+                                                isSaving || atLimit
                                             }
                                         >
                                             <FaPlus />
-                                            {alreadyAdded ? "Add More" : "Add"}
+                                            {existingItem
+                                                ? "Add More"
+                                                : "Add"}
                                         </button>
                                     </div>
                                 );
@@ -352,9 +400,7 @@ const OrderEditor = ({
 
                 <div className="order-edit-grand-total">
                     <span>New Total</span>
-                    <strong>
-                        {formatCurrency(subtotal + gstAmount)}
-                    </strong>
+                    <strong>{formatCurrency(grandTotal)}</strong>
                 </div>
             </div>
 
@@ -365,7 +411,12 @@ const OrderEditor = ({
                     disabled={
                         isSaving ||
                         items.length === 0 ||
-                        items.some((item) => !item.dishId)
+                        items.some(
+                            (item) =>
+                                !item.dishId ||
+                                item.quantity < 1 ||
+                                item.quantity > 100
+                        )
                     }
                     onClick={() =>
                         onSave(
@@ -401,57 +452,56 @@ const PaymentForm = ({
     onPaymentSuccess,
     onCancel
 }) => {
+    const dispatch = useDispatch();
+
+    const {
+        loading,
+        error
+    } = useSelector((state) => state.payments);
+
     const totalAmount = Number(order.totalAmount || 0);
     const amountPaid = Number(order.amountPaid || 0);
 
-    const fullAmount = Number(
-        (totalAmount - amountPaid).toFixed(2)
-    );
-
     const [method, setMethod] = useState("Cash");
-    const [transactionReference, setTransactionReference] = useState("");
-    const [paymentError, setPaymentError] = useState("");
-    const [isSaving, setIsSaving] = useState(false);
+    const [transactionReference, setTransactionReference] =
+        useState("");
+
+    const idempotencyKey = useRef(createIdempotencyKey());
+
+    useEffect(() => {
+        dispatch(clearPaymentError());
+    }, [dispatch]);
 
     const handleSubmit = async (event) => {
         event.preventDefault();
-        setPaymentError("");
 
         if (order.status !== "Completed") {
-            setPaymentError(
-                "Payment can only be collected after the order is Completed."
-            );
             return;
         }
 
-        if (order.paymentStatus === "Paid" || fullAmount <= 0) {
-            setPaymentError("This order is already paid.");
+        if (
+            calculatePaymentStatus(order) === "Paid" ||
+            amountPaid !== 0 ||
+            totalAmount <= 0
+        ) {
             return;
         }
-
-        setIsSaving(true);
 
         try {
-            const idempotencyKey =
-                globalThis.crypto?.randomUUID?.() ||
-                `PAY-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-
-            await api.post("/payments", {
-                orderId: order._id,
-                amount: fullAmount,
-                method,
-                idempotencyKey,
-                transactionReference: transactionReference.trim()
-            });
+            await dispatch(
+                createPayment({
+                    orderId: order._id,
+                    amount: Number(totalAmount.toFixed(2)),
+                    method,
+                    idempotencyKey: idempotencyKey.current,
+                    transactionReference:
+                        transactionReference.trim()
+                })
+            ).unwrap();
 
             await onPaymentSuccess();
-        } catch (error) {
-            setPaymentError(
-                error.response?.data?.message ||
-                "Unable to process payment. Please try again."
-            );
-
-            setIsSaving(false);
+        } catch (paymentError) {
+            console.error("Payment failed:", paymentError);
         }
     };
 
@@ -460,13 +510,16 @@ const PaymentForm = ({
             <div className="order-section-heading">
                 <div>
                     <h3>Collect Full Payment</h3>
-                    <p>Only one full payment is allowed for an order.</p>
+                    <p>
+                        One complete payment is required.
+                        Partial payments are not allowed.
+                    </p>
                 </div>
             </div>
 
             <div className="order-payment-balance">
                 <span>Full Order Amount</span>
-                <strong>{formatCurrency(fullAmount)}</strong>
+                <strong>{formatCurrency(totalAmount)}</strong>
             </div>
 
             <form
@@ -474,10 +527,14 @@ const PaymentForm = ({
                 className="order-payment-form"
             >
                 <div className="order-payment-field">
-                    <label>Payment Amount</label>
+                    <label htmlFor="paymentAmount">
+                        Payment Amount
+                    </label>
+
                     <input
+                        id="paymentAmount"
                         type="text"
-                        value={formatCurrency(fullAmount)}
+                        value={formatCurrency(totalAmount)}
                         readOnly
                     />
                 </div>
@@ -490,8 +547,10 @@ const PaymentForm = ({
                     <select
                         id="paymentMethod"
                         value={method}
-                        onChange={(event) => setMethod(event.target.value)}
-                        disabled={isSaving}
+                        onChange={(event) =>
+                            setMethod(event.target.value)
+                        }
+                        disabled={loading}
                     >
                         <option value="Cash">Cash</option>
                         <option value="UPI">UPI</option>
@@ -510,17 +569,19 @@ const PaymentForm = ({
                             type="text"
                             value={transactionReference}
                             onChange={(event) =>
-                                setTransactionReference(event.target.value)
+                                setTransactionReference(
+                                    event.target.value
+                                )
                             }
                             placeholder="Enter transaction reference"
-                            disabled={isSaving}
+                            disabled={loading}
                         />
                     </div>
                 )}
 
-                {paymentError && (
+                {error && (
                     <div className="order-details-error">
-                        {paymentError}
+                        {error}
                     </div>
                 )}
 
@@ -528,17 +589,24 @@ const PaymentForm = ({
                     <button
                         type="submit"
                         className="order-detail-primary-btn"
-                        disabled={isSaving || fullAmount <= 0}
+                        disabled={
+                            loading ||
+                            totalAmount <= 0 ||
+                            amountPaid !== 0 ||
+                            order.status !== "Completed"
+                        }
                     >
                         <FaCreditCard />
-                        {isSaving ? "Processing..." : "Collect Full Payment"}
+                        {loading
+                            ? "Processing..."
+                            : "Collect Full Payment"}
                     </button>
 
                     <button
                         type="button"
                         className="order-detail-secondary-btn"
                         onClick={onCancel}
-                        disabled={isSaving}
+                        disabled={loading}
                     >
                         <FaTimes />
                         Close
@@ -553,6 +621,7 @@ const PaymentForm = ({
 
 const OrderDetails = () => {
     const { id } = useParams();
+
     const dispatch = useDispatch();
     const navigate = useNavigate();
 
@@ -579,6 +648,7 @@ const OrderDetails = () => {
         return () => {
             dispatch(clearSelectedOrder());
             dispatch(resetOrderStatus());
+            dispatch(clearPaymentError());
         };
     }, [dispatch, id]);
 
@@ -593,7 +663,10 @@ const OrderDetails = () => {
         );
 
         if (failed.length > 0) {
-            console.error("Some POS data could not be refreshed:", failed);
+            console.error(
+                "Some POS data could not be refreshed:",
+                failed
+            );
         }
     }, [dispatch, id]);
 
@@ -603,20 +676,39 @@ const OrderDetails = () => {
 
     const paymentStatus = calculatePaymentStatus(selectedOrder);
 
+    const totalAmount = Number(
+        selectedOrder?.totalAmount || 0
+    );
+
+    const amountPaid = Number(
+        selectedOrder?.amountPaid || 0
+    );
+
     const canEditOrder =
         selectedOrder &&
         isEmployee &&
         paymentStatus === "Unpaid" &&
-        Number(selectedOrder.amountPaid || 0) === 0 &&
-        !["Completed", "Cancelled"].includes(selectedOrder.status);
+        amountPaid === 0 &&
+        !["Completed", "Cancelled"].includes(
+            selectedOrder.status
+        );
 
     const canMakePayment =
         selectedOrder &&
         isEmployee &&
         selectedOrder.status === "Completed" &&
-        paymentStatus !== "Paid" &&
-        Number(selectedOrder.totalAmount || 0) >
-        Number(selectedOrder.amountPaid || 0);
+        paymentStatus === "Unpaid" &&
+        amountPaid === 0 &&
+        totalAmount > 0;
+
+    const nextStatuses = selectedOrder && isEmployee
+        ? getNextStatuses(selectedOrder.status)
+        : [];
+
+    const remainingBalance = Math.max(
+        0,
+        totalAmount - amountPaid
+    );
 
     const handleSaveOrder = async (items) => {
         try {
@@ -635,6 +727,8 @@ const OrderDetails = () => {
     };
 
     const handleCancelOrder = async () => {
+        if (!canEditOrder || isCancelling) return;
+
         const confirmed = window.confirm(
             `Are you sure you want to cancel order ${selectedOrder.orderId}?`
         );
@@ -652,7 +746,10 @@ const OrderDetails = () => {
     };
 
     const handleStatusUpdate = async (status) => {
-        if (!getNextStatuses(selectedOrder.status).includes(status)) {
+        if (
+            !isEmployee ||
+            !getNextStatuses(selectedOrder.status).includes(status)
+        ) {
             return;
         }
 
@@ -683,18 +780,26 @@ const OrderDetails = () => {
                 <button
                     type="button"
                     className="order-back-btn"
-                    onClick={() => navigate(`${basePath}/orders`)}
+                    onClick={() =>
+                        navigate(`${basePath}/orders`)
+                    }
                 >
                     <FaArrowLeft /> Back to Orders
                 </button>
 
                 <div className="order-details-empty">
                     <h3>Order Not Found</h3>
-                    <p>{message || "Unable to load order details."}</p>
+
+                    <p>
+                        {message ||
+                            "Unable to load order details."}
+                    </p>
 
                     <button
                         type="button"
-                        onClick={() => dispatch(fetchOrderById(id))}
+                        onClick={() =>
+                            dispatch(fetchOrderById(id))
+                        }
                     >
                         <FaSyncAlt /> Retry
                     </button>
@@ -703,14 +808,6 @@ const OrderDetails = () => {
         );
     }
 
-    const nextStatuses = getNextStatuses(selectedOrder.status);
-
-    const remainingBalance = Math.max(
-        0,
-        Number(selectedOrder.totalAmount || 0) -
-        Number(selectedOrder.amountPaid || 0)
-    );
-
     return (
         <div className="order-details-page">
             <div className="order-details-header">
@@ -718,7 +815,9 @@ const OrderDetails = () => {
                     <button
                         type="button"
                         className="order-back-btn"
-                        onClick={() => navigate(`${basePath}/orders`)}
+                        onClick={() =>
+                            navigate(`${basePath}/orders`)
+                        }
                     >
                         <FaArrowLeft /> Back to Orders
                     </button>
@@ -749,7 +848,9 @@ const OrderDetails = () => {
                     <button
                         type="button"
                         className="order-detail-primary-btn"
-                        onClick={() => setSearchParams({ action: "edit" })}
+                        onClick={() =>
+                            setSearchParams({ action: "edit" })
+                        }
                     >
                         <FaEdit /> Edit Order
                     </button>
@@ -763,7 +864,9 @@ const OrderDetails = () => {
                         disabled={isCancelling}
                     >
                         <FaTimes />
-                        {isCancelling ? "Cancelling..." : "Cancel Order"}
+                        {isCancelling
+                            ? "Cancelling..."
+                            : "Cancel Order"}
                     </button>
                 )}
 
@@ -771,7 +874,9 @@ const OrderDetails = () => {
                     <button
                         type="button"
                         className="order-detail-primary-btn"
-                        onClick={() => setSearchParams({ action: "payment" })}
+                        onClick={() =>
+                            setSearchParams({ action: "payment" })
+                        }
                     >
                         <FaCreditCard /> Make Payment
                     </button>
@@ -811,25 +916,31 @@ const OrderDetails = () => {
                         <strong>
                             {selectedOrder.table?.tableNumber
                                 ? `Table ${selectedOrder.table.tableNumber}`
-                                : "-"}
+                                : selectedOrder.table?.name || "-"}
                         </strong>
                     </div>
 
                     <div className="order-detail-row">
                         <span>Employee</span>
                         <strong>
-                            {selectedOrder.employee?.name || "-"}
+                            {selectedOrder.employee?.name ||
+                                selectedOrder.createdBy?.name ||
+                                "-"}
                         </strong>
                     </div>
 
                     <div className="order-detail-row">
                         <span>Customer</span>
-                        <strong>{selectedOrder.customerName || "-"}</strong>
+                        <strong>
+                            {selectedOrder.customerName || "-"}
+                        </strong>
                     </div>
 
                     <div className="order-detail-row">
                         <span>Created At</span>
-                        <strong>{formatDate(selectedOrder.createdAt)}</strong>
+                        <strong>
+                            {formatDate(selectedOrder.createdAt)}
+                        </strong>
                     </div>
                 </section>
 
@@ -838,8 +949,11 @@ const OrderDetails = () => {
 
                     <div className="order-detail-row">
                         <span>Payment Status</span>
+
                         <strong
-                            className={`order-payment-status ${paymentStatus.toLowerCase().replace(/\s+/g, "-")}`}
+                            className={`order-payment-status ${paymentStatus
+                                .toLowerCase()
+                                .replace(/\s+/g, "-")}`}
                         >
                             {paymentStatus}
                         </strong>
@@ -848,40 +962,48 @@ const OrderDetails = () => {
                     <div className="order-detail-row">
                         <span>Amount Paid</span>
                         <strong>
-                            {formatCurrency(selectedOrder.amountPaid || 0)}
+                            {formatCurrency(amountPaid)}
                         </strong>
                     </div>
 
                     <div className="order-detail-row">
                         <span>Subtotal</span>
                         <strong>
-                            {formatCurrency(selectedOrder.subtotal)}
+                            {formatCurrency(
+                                selectedOrder.subtotal || 0
+                            )}
                         </strong>
                     </div>
 
                     <div className="order-detail-row">
                         <span>GST</span>
                         <strong>
-                            {formatCurrency(selectedOrder.gstAmount)}
+                            {formatCurrency(
+                                selectedOrder.gstAmount || 0
+                            )}
                         </strong>
                     </div>
 
                     <div className="order-detail-total">
                         <span>Total Amount</span>
                         <strong>
-                            {formatCurrency(selectedOrder.totalAmount)}
+                            {formatCurrency(totalAmount)}
                         </strong>
                     </div>
 
                     <div className="order-detail-row">
                         <span>Remaining Balance</span>
-                        <strong>{formatCurrency(remainingBalance)}</strong>
+                        <strong>
+                            {formatCurrency(remainingBalance)}
+                        </strong>
                     </div>
 
                     {paymentStatus === "Paid" && (
                         <div className="order-payment-paid-message">
                             <strong>Paid</strong>
-                            <span>Payment completed successfully.</span>
+                            <span>
+                                Payment completed successfully.
+                            </span>
                         </div>
                     )}
                 </section>
@@ -903,27 +1025,52 @@ const OrderDetails = () => {
                         </thead>
 
                         <tbody>
-                            {selectedOrder.items?.map((item, index) => (
-                                <tr
-                                    key={
-                                        item._id ||
-                                        item.dish?._id ||
-                                        item.dish ||
-                                        index
-                                    }
-                                >
-                                    <td>{item.name}</td>
-                                    <td>{item.quantity}</td>
-                                    <td>{formatCurrency(item.price)}</td>
-                                    <td>{formatCurrency(item.gstAmount)}</td>
-                                    <td>
-                                        {formatCurrency(
-                                            Number(item.subtotal || 0) +
-                                            Number(item.gstAmount || 0)
-                                        )}
+                            {selectedOrder.items?.length > 0 ? (
+                                selectedOrder.items.map(
+                                    (item, index) => (
+                                        <tr
+                                            key={
+                                                item._id ||
+                                                getDishId(item.dish) ||
+                                                index
+                                            }
+                                        >
+                                            <td>
+                                                {item.name ||
+                                                    item.dish?.name ||
+                                                    "Dish"}
+                                            </td>
+
+                                            <td>{item.quantity}</td>
+
+                                            <td>
+                                                {formatCurrency(
+                                                    item.price || 0
+                                                )}
+                                            </td>
+
+                                            <td>
+                                                {formatCurrency(
+                                                    item.gstAmount || 0
+                                                )}
+                                            </td>
+
+                                            <td>
+                                                {formatCurrency(
+                                                    Number(item.subtotal || 0) +
+                                                    Number(item.gstAmount || 0)
+                                                )}
+                                            </td>
+                                        </tr>
+                                    )
+                                )
+                            ) : (
+                                <tr>
+                                    <td colSpan="5">
+                                        No order items found.
                                     </td>
                                 </tr>
-                            ))}
+                            )}
                         </tbody>
                     </table>
                 </div>
@@ -940,9 +1087,13 @@ const OrderDetails = () => {
                                 type="button"
                                 disabled={isUpdating}
                                 className={`order-status-btn ${status.toLowerCase()}`}
-                                onClick={() => handleStatusUpdate(status)}
+                                onClick={() =>
+                                    handleStatusUpdate(status)
+                                }
                             >
-                                {isUpdating ? "Updating..." : status}
+                                {isUpdating
+                                    ? "Updating..."
+                                    : status}
                             </button>
                         ))}
                     </div>

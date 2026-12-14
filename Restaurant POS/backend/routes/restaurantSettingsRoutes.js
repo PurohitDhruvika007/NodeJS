@@ -1,3 +1,4 @@
+
 import express from "express";
 
 import {
@@ -11,10 +12,10 @@ import upload from "../middleware/uploadMiddleware.js";
 
 const router = express.Router();
 
-// Public: Get restaurant details
+// Public restaurant information
 router.get("/", getRestaurantSettings);
 
-// Manager only: Create or update restaurant details
+// Only Manager can create or update restaurant settings
 router.put(
     "/",
     protect,

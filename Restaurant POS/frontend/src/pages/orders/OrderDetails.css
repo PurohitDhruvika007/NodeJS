@@ -179,6 +179,38 @@
     font-size: 16px;
 }
 
+.order-payment-status {
+    padding: 4px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+}
+
+.order-payment-status.paid {
+    color: #198754;
+    background: #e8f5ed;
+}
+
+.order-payment-status.unpaid {
+    color: #b42318;
+    background: #fff0ef;
+}
+
+.order-payment-paid-message {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px;
+    margin-top: 12px;
+    border-radius: 8px;
+    color: #198754;
+    background: #e8f5ed;
+    font-size: 12px;
+}
+
+.order-payment-paid-message span {
+    font-size: 11px;
+}
+
 .order-items-card {
     margin-bottom: 18px;
 }
@@ -242,8 +274,8 @@
 }
 
 .order-status-btn.ready {
-    color: #94651b;
-    background: #fff5df;
+    color: #315ca8;
+    background: #e8f0ff;
 }
 
 .order-status-btn.completed {
@@ -313,6 +345,7 @@
     margin: 0;
     color: #858397;
     font-size: 11px;
+    line-height: 1.6;
 }
 
 .order-edit-items {
@@ -321,7 +354,7 @@
 
 .order-edit-item {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     align-items: center;
     gap: 18px;
     padding: 15px 4px;
@@ -427,6 +460,11 @@
     gap: 10px;
 }
 
+.order-edit-actions .order-detail-primary-btn,
+.order-edit-actions .order-detail-secondary-btn {
+    min-width: 140px;
+}
+
 /* Payment form */
 
 .order-payment-balance {
@@ -490,6 +528,11 @@
     box-shadow: 0 0 0 3px rgba(28, 7, 112, 0.06);
 }
 
+.order-payment-field input:read-only {
+    color: #77758a;
+    background: #f7f6fa;
+}
+
 .order-payment-form .order-details-error,
 .order-payment-form .order-edit-actions {
     grid-column: 1 / -1;
@@ -501,6 +544,10 @@
 @media (max-width: 900px) {
     .order-details-grid {
         grid-template-columns: 1fr;
+    }
+
+    .order-edit-item {
+        gap: 12px;
     }
 }
 
@@ -528,8 +575,13 @@
     }
 
     .order-edit-line-total {
-        grid-column: 1 / -1;
+        grid-column: 1;
         text-align: left;
+    }
+
+    .order-edit-item>.order-detail-danger-btn {
+        grid-column: 2;
+        grid-row: 2;
     }
 
     .order-payment-form {
@@ -571,5 +623,9 @@
 
     .order-payment-balance strong {
         font-size: 16px;
+    }
+
+    .order-section-heading {
+        flex-direction: column;
     }
 }

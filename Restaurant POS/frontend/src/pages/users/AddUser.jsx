@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
@@ -31,37 +32,55 @@ function AddUser() {
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [error, setError] = useState("");
 
+    const roleLabel =
+        formData.role === "manager" ? "Manager" : "Employee";
+
     const handleChange = (event) => {
         const { name, value, type, checked } = event.target;
+
+        if (name === "phone") {
+            setFormData((previous) => ({
+                ...previous,
+                phone: value.replace(/\D/g, "").slice(0, 10)
+            }));
+            return;
+        }
 
         setFormData((previous) => ({
             ...previous,
             [name]: type === "checkbox" ? checked : value
         }));
+
+        setError("");
     };
 
     const validateForm = () => {
-        if (!formData.name.trim()) {
-            return "Please enter employee name.";
+        if (!formData.name.trim() || formData.name.trim().length < 2) {
+            return "Name must contain at least 2 characters.";
+        }
+
+        if (formData.name.trim().length > 50) {
+            return "Name cannot exceed 50 characters.";
         }
 
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
             return "Please enter a valid email address.";
         }
 
-        if (
-            formData.phone &&
-            !/^[0-9+\-\s()]{7,15}$/.test(formData.phone.trim())
-        ) {
-            return "Please enter a valid phone number.";
+        if (formData.phone && !/^\d{10}$/.test(formData.phone)) {
+            return "Phone number must contain exactly 10 digits.";
         }
 
-        if (formData.password.length < 6) {
-            return "Password must contain at least 6 characters.";
+        if (formData.password.length < 8) {
+            return "Password must contain at least 8 characters.";
         }
 
         if (formData.password !== formData.confirmPassword) {
             return "Password and confirm password do not match.";
+        }
+
+        if (!["employee", "manager"].includes(formData.role)) {
+            return "Please select a valid role.";
         }
 
         return "";
@@ -82,9 +101,9 @@ function AddUser() {
         const userData = {
             name: formData.name.trim(),
             email: formData.email.trim().toLowerCase(),
-            phone: formData.phone.trim(),
+            phone: formData.phone,
             password: formData.password,
-            role: "employee",
+            role: formData.role,
             isActive: formData.isActive
         };
 
@@ -100,7 +119,8 @@ function AddUser() {
             setError(
                 typeof err === "string"
                     ? err
-                    : err?.message || "Unable to create employee. Please try again."
+                    : err?.message ||
+                    `Unable to create ${roleLabel.toLowerCase()}. Please try again.`
             );
         }
     };
@@ -122,18 +142,15 @@ function AddUser() {
                         <span>Back to Employees</span>
                     </button>
 
-                    <h1>Add New Employee</h1>
+                    <h1>Add New {roleLabel}</h1>
 
                     <p>
-                        Create an employee account for your restaurant.
+                        Create a {roleLabel.toLowerCase()} account for your restaurant.
                     </p>
                 </div>
             </div>
 
-            <form
-                className="add-user-form"
-                onSubmit={handleSubmit}
-            >
+            <form className="add-user-form" onSubmit={handleSubmit}>
                 {error && (
                     <div className="add-user-error">
                         {error}
@@ -142,9 +159,9 @@ function AddUser() {
 
                 <div className="add-user-card">
                     <div className="add-user-card-header">
-                        <h2>Employee Information</h2>
+                        <h2>{roleLabel} Information</h2>
                         <p>
-                            Enter the employee's personal and login details.
+                            Enter personal and login details.
                         </p>
                     </div>
 
@@ -158,10 +175,10 @@ function AddUser() {
                                 id="employee-name"
                                 type="text"
                                 name="name"
-                                placeholder="Enter employee name"
+                                placeholder="Enter full name"
                                 value={formData.name}
                                 onChange={handleChange}
-                                maxLength={100}
+                                maxLength={50}
                                 autoComplete="name"
                                 required
                             />
@@ -176,7 +193,7 @@ function AddUser() {
                                 id="employee-email"
                                 type="email"
                                 name="email"
-                                placeholder="employee@example.com"
+                                placeholder="example@restaurant.com"
                                 value={formData.email}
                                 onChange={handleChange}
                                 autoComplete="email"
@@ -193,28 +210,37 @@ function AddUser() {
                                 id="employee-phone"
                                 type="tel"
                                 name="phone"
-                                placeholder="Enter phone number"
+                                placeholder="Enter 10-digit phone number"
                                 value={formData.phone}
                                 onChange={handleChange}
-                                maxLength={15}
+                                maxLength={10}
+                                inputMode="numeric"
                                 autoComplete="tel"
                             />
+
+                            <small>
+                                Enter exactly 10 digits. This field is optional.
+                            </small>
                         </div>
 
                         <div className="add-user-field">
                             <label htmlFor="employee-role">
-                                Employee Role
+                                Account Role <span>*</span>
                             </label>
 
-                            <input
+                            <select
                                 id="employee-role"
-                                type="text"
-                                value="Employee"
-                                disabled
-                            />
+                                name="role"
+                                value={formData.role}
+                                onChange={handleChange}
+                                required
+                            >
+                                <option value="employee">Employee</option>
+                                <option value="manager">Manager</option>
+                            </select>
 
                             <small>
-                                Employee accounts have operational access only.
+                                Select Employee or Manager access.
                             </small>
                         </div>
 
@@ -231,7 +257,7 @@ function AddUser() {
                                     placeholder="Create password"
                                     value={formData.password}
                                     onChange={handleChange}
-                                    minLength={6}
+                                    minLength={8}
                                     autoComplete="new-password"
                                     required
                                 />
@@ -242,9 +268,7 @@ function AddUser() {
                                         setShowPassword((previous) => !previous)
                                     }
                                     aria-label={
-                                        showPassword
-                                            ? "Hide password"
-                                            : "Show password"
+                                        showPassword ? "Hide password" : "Show password"
                                     }
                                 >
                                     {showPassword ? <FaEyeSlash /> : <FaEye />}
@@ -252,7 +276,7 @@ function AddUser() {
                             </div>
 
                             <small>
-                                Password must contain at least 6 characters.
+                                Password must contain at least 8 characters.
                             </small>
                         </div>
 
@@ -264,11 +288,7 @@ function AddUser() {
                             <div className="add-user-password-wrapper">
                                 <input
                                     id="employee-confirm-password"
-                                    type={
-                                        showConfirmPassword
-                                            ? "text"
-                                            : "password"
-                                    }
+                                    type={showConfirmPassword ? "text" : "password"}
                                     name="confirmPassword"
                                     placeholder="Confirm password"
                                     value={formData.confirmPassword}
@@ -280,9 +300,7 @@ function AddUser() {
                                 <button
                                     type="button"
                                     onClick={() =>
-                                        setShowConfirmPassword(
-                                            (previous) => !previous
-                                        )
+                                        setShowConfirmPassword((previous) => !previous)
                                     }
                                     aria-label={
                                         showConfirmPassword
@@ -290,9 +308,7 @@ function AddUser() {
                                             : "Show password"
                                     }
                                 >
-                                    {showConfirmPassword
-                                        ? <FaEyeSlash />
-                                        : <FaEye />}
+                                    {showConfirmPassword ? <FaEyeSlash /> : <FaEye />}
                                 </button>
                             </div>
                         </div>
@@ -304,7 +320,7 @@ function AddUser() {
                         <div>
                             <strong>Account Status</strong>
                             <p>
-                                Allow this employee to access their account.
+                                Allow this {roleLabel.toLowerCase()} to access their account.
                             </p>
                         </div>
 
@@ -320,7 +336,10 @@ function AddUser() {
                         </label>
                     </div>
 
-                    <span className={`add-user-status-label ${formData.isActive ? "active" : "inactive"}`}>
+                    <span
+                        className={`add-user-status-label ${formData.isActive ? "active" : "inactive"
+                            }`}
+                    >
                         {formData.isActive ? "Active" : "Inactive"}
                     </span>
                 </div>
@@ -340,7 +359,9 @@ function AddUser() {
                         className="add-user-submit-button"
                         disabled={isLoading}
                     >
-                        {isLoading ? "Creating Employee..." : "Create Employee"}
+                        {isLoading
+                            ? `Creating ${roleLabel}...`
+                            : `Create ${roleLabel}`}
                     </button>
                 </div>
             </form>

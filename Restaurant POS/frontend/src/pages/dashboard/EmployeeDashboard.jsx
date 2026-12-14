@@ -1,6 +1,7 @@
 
 import { useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
+
 import {
     Chart as ChartJS,
     CategoryScale,
@@ -11,7 +12,9 @@ import {
     Legend,
     Filler
 } from "chart.js";
+
 import { Line } from "react-chartjs-2";
+
 import {
     FaShoppingCart,
     FaCheckCircle,
@@ -86,23 +89,27 @@ function EmployeeDashboard() {
         return null;
     }
 
-    const {
-        orders = {},
-        revenue = 0,
-        charts = {},
-        recentOrders = []
-    } = employeeData;
+    const orders = employeeData.orders || employeeData.orderStats || {};
+    const revenue = employeeData.revenue ?? 0;
+    const charts = employeeData.charts || {};
+    const recentOrders = employeeData.recentOrders || [];
 
     const dailyRevenue = charts.dailyRevenue || [];
 
     const chartData = {
-        labels: dailyRevenue.map((item) => item._id),
+        labels: dailyRevenue.map(
+            (item) => item._id || item.date || ""
+        ),
+
         datasets: [
             {
                 label: "Net Revenue",
+
                 data: dailyRevenue.map(
-                    (item) => item.totalRevenue
+                    (item) =>
+                        item.totalRevenue ?? item.revenue ?? 0
                 ),
+
                 borderColor: "#1c0770",
                 backgroundColor: "rgba(28, 7, 112, 0.10)",
                 fill: true,
@@ -116,10 +123,12 @@ function EmployeeDashboard() {
     const chartOptions = {
         responsive: true,
         maintainAspectRatio: false,
+
         plugins: {
             legend: {
                 display: false
             },
+
             tooltip: {
                 callbacks: {
                     label: (context) =>
@@ -127,16 +136,20 @@ function EmployeeDashboard() {
                 }
             }
         },
+
         scales: {
             y: {
                 beginAtZero: true,
+
                 ticks: {
                     callback: (value) => `₹${value}`
                 },
+
                 grid: {
                     color: "#eeeaf3"
                 }
             },
+
             x: {
                 grid: {
                     display: false
@@ -148,31 +161,31 @@ function EmployeeDashboard() {
     const statistics = [
         {
             title: "Total Orders",
-            value: orders.total || 0,
+            value: orders.total ?? 0,
             icon: FaShoppingCart,
             color: "purple"
         },
         {
             title: "Completed Orders",
-            value: orders.completed || 0,
+            value: orders.completed ?? 0,
             icon: FaCheckCircle,
             color: "green"
         },
         {
             title: "Pending Orders",
-            value: orders.pending || 0,
+            value: orders.pending ?? 0,
             icon: FaClock,
             color: "orange"
         },
         {
             title: "Preparing Orders",
-            value: orders.preparing || 0,
+            value: orders.preparing ?? 0,
             icon: FaUtensils,
             color: "blue"
         },
         {
             title: "Ready Orders",
-            value: orders.ready || 0,
+            value: orders.ready ?? 0,
             icon: FaClipboardCheck,
             color: "green"
         },
@@ -184,11 +197,22 @@ function EmployeeDashboard() {
         }
     ];
 
+    const orderOverview = [
+        ["Completed", orders.completed],
+        ["Pending", orders.pending],
+        ["Preparing", orders.preparing],
+        ["Ready", orders.ready],
+        ["Cancelled", orders.cancelled]
+    ];
+
     return (
         <div className="employee-dashboard">
             <div className="employee-dashboard-heading">
                 <div>
-                    <h2>Welcome back, {user?.name || "Employee"}</h2>
+                    <h2>
+                        Welcome back, {user?.name || "Employee"}
+                    </h2>
+
                     <p>
                         Here's your restaurant activity overview.
                     </p>
@@ -205,7 +229,10 @@ function EmployeeDashboard() {
             </div>
 
             {isError && (
-                <div className="employee-dashboard-error" role="alert">
+                <div
+                    className="employee-dashboard-error"
+                    role="alert"
+                >
                     {message || "Unable to refresh dashboard data."}
                 </div>
             )}
@@ -219,7 +246,9 @@ function EmployeeDashboard() {
                             className="employee-stat-card"
                             key={item.title}
                         >
-                            <div className={`employee-stat-icon ${item.color}`}>
+                            <div
+                                className={`employee-stat-icon ${item.color}`}
+                            >
                                 <Icon />
                             </div>
 
@@ -237,7 +266,7 @@ function EmployeeDashboard() {
                     <div className="employee-panel-heading">
                         <div>
                             <h3>Revenue Overview</h3>
-                            <p>Daily net revenue for the last 7 days</p>
+                            <p>Daily net revenue</p>
                         </div>
                     </div>
 
@@ -265,19 +294,13 @@ function EmployeeDashboard() {
                     </div>
 
                     <div className="employee-order-overview">
-                        {[
-                            ["Completed", orders.completed],
-                            ["Pending", orders.pending],
-                            ["Preparing", orders.preparing],
-                            ["Ready", orders.ready],
-                            ["Cancelled", orders.cancelled]
-                        ].map(([label, value]) => (
+                        {orderOverview.map(([label, value]) => (
                             <div
                                 className="employee-order-overview-item"
                                 key={label}
                             >
                                 <span>{label}</span>
-                                <strong>{value || 0}</strong>
+                                <strong>{value ?? 0}</strong>
                             </div>
                         ))}
                     </div>
@@ -288,7 +311,7 @@ function EmployeeDashboard() {
                 <div className="employee-panel-heading">
                     <div>
                         <h3>Recent Orders</h3>
-                        <p>Your latest 8 restaurant orders</p>
+                        <p>Your latest restaurant orders</p>
                     </div>
                 </div>
 
@@ -309,9 +332,10 @@ function EmployeeDashboard() {
                                 {recentOrders.map((order) => (
                                     <tr key={order._id}>
                                         <td>
-                                            {String(order._id)
-                                                .slice(-8)
-                                                .toUpperCase()}
+                                            {order.orderId ||
+                                                String(order._id || "")
+                                                    .slice(-8)
+                                                    .toUpperCase()}
                                         </td>
 
                                         <td>
@@ -329,8 +353,7 @@ function EmployeeDashboard() {
                                         <td>
                                             <StatusBadge
                                                 status={
-                                                    order.paymentStatus ||
-                                                    "Unpaid"
+                                                    order.paymentStatus || "Unpaid"
                                                 }
                                             />
                                         </td>

@@ -15,11 +15,11 @@ function CategoryManagement() {
     const dispatch = useDispatch();
 
     const {
-        categories,
-        isLoading,
-        isError,
-        message
-    } = useSelector((state) => state.category);
+        categories = [],
+        isLoading = false,
+        isError = false,
+        message = ""
+    } = useSelector((state) => state.categories || {});
 
     const [searchTerm, setSearchTerm] = useState("");
     const [showForm, setShowForm] = useState(false);
@@ -396,8 +396,8 @@ function CategoryManagement() {
                                         <td>
                                             <span
                                                 className={`category-status ${category.isActive
-                                                    ? "active"
-                                                    : "inactive"
+                                                        ? "active"
+                                                        : "inactive"
                                                     }`}
                                             >
                                                 {category.isActive

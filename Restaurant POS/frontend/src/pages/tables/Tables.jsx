@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
+
 import {
     FaPlus,
     FaSearch,
@@ -43,7 +44,7 @@ function Tables() {
     const { user } = useSelector((state) => state.auth);
 
     const {
-        tables,
+        tables = [],
         isLoading,
         isError,
         message
@@ -93,9 +94,15 @@ function Tables() {
 
             const matchesSearch =
                 !searchValue ||
-                String(table.tableNumber || "").toLowerCase().includes(searchValue) ||
-                String(table.name || "").toLowerCase().includes(searchValue) ||
-                String(table.section || "").toLowerCase().includes(searchValue);
+                String(table.tableNumber || "")
+                    .toLowerCase()
+                    .includes(searchValue) ||
+                String(table.name || "")
+                    .toLowerCase()
+                    .includes(searchValue) ||
+                String(table.section || "")
+                    .toLowerCase()
+                    .includes(searchValue);
 
             const matchesStatus =
                 statusFilter === "All" ||
@@ -105,7 +112,11 @@ function Tables() {
                 sectionFilter === "All" ||
                 table.section === sectionFilter;
 
-            return matchesSearch && matchesStatus && matchesSection;
+            return (
+                matchesSearch &&
+                matchesStatus &&
+                matchesSection
+            );
         });
     }, [tables, search, statusFilter, sectionFilter]);
 
@@ -127,23 +138,28 @@ function Tables() {
             ).unwrap();
 
             await dispatch(fetchTables()).unwrap();
-        } catch {
-            // Redux handles the error.
+        } catch (error) {
+            console.error("Table status update failed:", error);
         } finally {
             setActionLoading(false);
         }
     };
 
     const handleDelete = async () => {
-        if (!deleteTarget) return;
+        if (!deleteTarget || actionLoading) return;
 
         setActionLoading(true);
 
         try {
-            await dispatch(deleteTable(deleteTarget._id)).unwrap();
+            await dispatch(
+                deleteTable(deleteTarget._id)
+            ).unwrap();
+
             setDeleteTarget(null);
-        } catch {
-            // Redux handles the error.
+
+        } catch (error) {
+            console.error("Table deletion failed:", error);
+
         } finally {
             setActionLoading(false);
         }
@@ -172,6 +188,7 @@ function Tables() {
 
     return (
         <div className="tables-page">
+
             <div className="tables-page-header">
                 <div>
                     <span className="tables-eyebrow">
@@ -186,6 +203,7 @@ function Tables() {
                 </div>
 
                 <div className="tables-header-actions">
+
                     <button
                         type="button"
                         className="tables-refresh-btn"
@@ -200,16 +218,20 @@ function Tables() {
                         <button
                             type="button"
                             className="tables-add-btn"
-                            onClick={() => navigate("/manager/tables/add")}
+                            onClick={() =>
+                                navigate("/manager/tables/add")
+                            }
                         >
                             <FaPlus />
                             Add Table
                         </button>
                     )}
+
                 </div>
             </div>
 
             <div className="tables-statistics">
+
                 <div className="table-stat-card">
                     <div className="table-stat-icon total">
                         <FaChair />
@@ -259,12 +281,15 @@ function Tables() {
                         <h3>{statistics.cleaning}</h3>
                     </div>
                 </div>
+
             </div>
 
             <div className="tables-content-card">
+
                 <div className="tables-content-header">
                     <div>
                         <h2>Restaurant Tables</h2>
+
                         <p>
                             {filteredTables.length} table
                             {filteredTables.length !== 1 ? "s" : ""} displayed
@@ -273,6 +298,7 @@ function Tables() {
                 </div>
 
                 <div className="tables-toolbar">
+
                     <div className="tables-search">
                         <FaSearch />
 
@@ -280,13 +306,17 @@ function Tables() {
                             type="search"
                             placeholder="Search table, name or section..."
                             value={search}
-                            onChange={(event) => setSearch(event.target.value)}
+                            onChange={(event) =>
+                                setSearch(event.target.value)
+                            }
                         />
                     </div>
 
                     <select
                         value={statusFilter}
-                        onChange={(event) => setStatusFilter(event.target.value)}
+                        onChange={(event) =>
+                            setStatusFilter(event.target.value)
+                        }
                         aria-label="Filter by status"
                     >
                         <option value="All">All Statuses</option>
@@ -300,7 +330,9 @@ function Tables() {
 
                     <select
                         value={sectionFilter}
-                        onChange={(event) => setSectionFilter(event.target.value)}
+                        onChange={(event) =>
+                            setSectionFilter(event.target.value)
+                        }
                         aria-label="Filter by section"
                     >
                         <option value="All">All Sections</option>
@@ -311,13 +343,17 @@ function Tables() {
                             </option>
                         ))}
                     </select>
+
                 </div>
 
                 {isLoading && tables.length === 0 ? (
+
                     <div className="tables-loader">
                         <Loader />
                     </div>
+
                 ) : isError && tables.length === 0 ? (
+
                     <div className="tables-error">
                         <p>{message || "Unable to load tables."}</p>
 
@@ -328,7 +364,9 @@ function Tables() {
                             Try Again
                         </button>
                     </div>
+
                 ) : filteredTables.length === 0 ? (
+
                     <EmptyState
                         title="No tables found"
                         message={
@@ -348,28 +386,39 @@ function Tables() {
                         }
                         icon={FaChair}
                     />
+
                 ) : (
+
                     <div className="tables-grid">
+
                         {filteredTables.map((table) => (
+
                             <div
                                 className={`table-card ${getStatusClass(table.status)}`}
                                 key={table._id}
                             >
+
                                 <div className="table-card-top">
+
                                     <div className="table-card-number">
                                         <FaChair />
-                                        <span>Table {table.tableNumber}</span>
+                                        <span>
+                                            Table {table.tableNumber}
+                                        </span>
                                     </div>
 
                                     <StatusBadge status={table.status} />
+
                                 </div>
 
                                 <div className="table-card-main">
+
                                     <h3>
                                         {table.name || `Table ${table.tableNumber}`}
                                     </h3>
 
                                     <div className="table-card-info">
+
                                         <span>
                                             <FaUsers />
                                             {table.capacity} Seats
@@ -379,10 +428,13 @@ function Tables() {
                                             <FaUtensils />
                                             {table.section || "Main Hall"}
                                         </span>
+
                                     </div>
+
                                 </div>
 
                                 <div className="table-card-status">
+
                                     <span className="table-status-label">
                                         {getStatusIcon(table.status)}
                                         Current Status
@@ -399,20 +451,30 @@ function Tables() {
                                         disabled={actionLoading}
                                         aria-label={`Change status for table ${table.tableNumber}`}
                                     >
+
                                         {STATUS_OPTIONS.map((status) => (
+
                                             <option
                                                 key={status}
                                                 value={status}
-                                                disabled={!canSetStatus(status)}
+                                                disabled={
+                                                    status === "Reserved" ||
+                                                    !canSetStatus(status)
+                                                }
                                             >
                                                 {status}
                                             </option>
+
                                         ))}
+
                                     </select>
+
                                 </div>
 
                                 {isManager && (
+
                                     <div className="table-card-actions">
+
                                         <button
                                             type="button"
                                             className="table-edit-btn"
@@ -429,7 +491,9 @@ function Tables() {
                                         <button
                                             type="button"
                                             className="table-delete-btn"
-                                            onClick={() => setDeleteTarget(table)}
+                                            onClick={() =>
+                                                setDeleteTarget(table)
+                                            }
                                             disabled={
                                                 table.status !== "Available" ||
                                                 actionLoading
@@ -443,11 +507,17 @@ function Tables() {
                                             <FaTrash />
                                             Delete
                                         </button>
+
                                     </div>
+
                                 )}
+
                             </div>
+
                         ))}
+
                     </div>
+
                 )}
 
                 {isError && tables.length > 0 && (
@@ -455,19 +525,29 @@ function Tables() {
                         {message || "An operation could not be completed."}
                     </p>
                 )}
+
             </div>
 
-            {deleteTarget && (
-                <ConfirmDialog
-                    title="Delete Table"
-                    message={`Are you sure you want to delete Table ${deleteTarget.tableNumber}? This will deactivate the table.`}
-                    confirmText="Delete"
-                    cancelText="Cancel"
-                    onConfirm={handleDelete}
-                    onCancel={() => setDeleteTarget(null)}
-                    isLoading={actionLoading}
-                />
-            )}
+            <ConfirmDialog
+                isOpen={Boolean(deleteTarget)}
+                title="Delete Table"
+                message={
+                    deleteTarget
+                        ? `Are you sure you want to delete Table ${deleteTarget.tableNumber}? This will deactivate the table.`
+                        : ""
+                }
+                confirmText="Delete"
+                cancelText="Cancel"
+                onConfirm={handleDelete}
+                onCancel={() => {
+                    if (!actionLoading) {
+                        setDeleteTarget(null);
+                    }
+                }}
+                isLoading={actionLoading}
+                variant="danger"
+            />
+
         </div>
     );
 }

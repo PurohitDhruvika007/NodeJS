@@ -30,8 +30,8 @@ function AddDish() {
     const dispatch = useDispatch();
     const navigate = useNavigate();
 
-    const { isLoading } = useSelector((state) => state.dish);
-    const { categories = [] } = useSelector((state) => state.category);
+    const { isLoading } = useSelector((state) => state.dishes);
+    const { categories = [] } = useSelector((state) => state.categories);
 
     const [formData, setFormData] = useState(initialFormData);
     const [imagePreview, setImagePreview] = useState("");

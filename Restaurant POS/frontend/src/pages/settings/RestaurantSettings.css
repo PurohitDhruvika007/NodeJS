@@ -1,0 +1,309 @@
+.restaurant-settings-page {
+    width: 100%;
+    min-width: 0;
+    padding: 24px;
+    font-family: "Poppins", sans-serif;
+    color: #29264b;
+}
+
+.restaurant-settings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+}
+
+.restaurant-settings-header h2 {
+    margin: 0 0 6px;
+    font-size: 25px;
+    font-weight: 700;
+    color: #1c0770;
+}
+
+.restaurant-settings-header p,
+.settings-section-heading p {
+    margin: 0;
+    color: #77738b;
+    font-size: 13px;
+}
+
+.restaurant-settings-card {
+    width: 100%;
+    padding: 28px;
+    background: #ffffff;
+    border: 1px solid #eeeaf5;
+    border-radius: 14px;
+    box-shadow: 0 4px 18px rgba(28, 7, 112, 0.05);
+}
+
+.settings-section-heading {
+    margin-bottom: 24px;
+}
+
+.settings-section-heading h3 {
+    margin: 0 0 6px;
+    color: #29264b;
+    font-size: 18px;
+    font-weight: 650;
+}
+
+.settings-logo-section {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 20px;
+    margin-bottom: 28px;
+    background: #faf9fc;
+    border: 1px solid #eeeaf5;
+    border-radius: 12px;
+}
+
+.settings-logo-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 100px;
+    height: 100px;
+    overflow: hidden;
+    color: #77738b;
+    background: #f2eff8;
+    border: 1px dashed #c9c1dc;
+    border-radius: 12px;
+    font-size: 13px;
+}
+
+.settings-logo-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.settings-logo-content h4 {
+    margin: 0 0 6px;
+    color: #29264b;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.settings-logo-content p {
+    margin: 0 0 12px;
+    color: #77738b;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.settings-upload-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 8px 16px;
+    color: #ffffff;
+    background: #1c0770;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    transition: background 0.2s ease;
+}
+
+.settings-upload-button:hover {
+    background: #321b91;
+}
+
+.settings-selected-file {
+    display: block;
+    margin-top: 8px;
+    color: #5c5673;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.settings-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+}
+
+.settings-form-group {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 8px;
+}
+
+.settings-form-group label {
+    color: #393550;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.settings-form-group label span {
+    color: #c0392b;
+}
+
+.settings-form-group input,
+.settings-form-group textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 12px 14px;
+    color: #29264b;
+    background: #ffffff;
+    border: 1px solid #e3dfeb;
+    border-radius: 8px;
+    outline: none;
+    font-family: inherit;
+    font-size: 13px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.settings-form-group input {
+    min-height: 44px;
+}
+
+.settings-form-group textarea {
+    min-height: 110px;
+    resize: vertical;
+}
+
+.settings-form-group input:focus,
+.settings-form-group textarea:focus {
+    border-color: #6c55bd;
+    box-shadow: 0 0 0 3px rgba(108, 85, 189, 0.1);
+}
+
+.settings-form-group input::placeholder,
+.settings-form-group textarea::placeholder {
+    color: #aaa5b8;
+}
+
+.settings-full-width {
+    grid-column: 1 / -1;
+}
+
+.settings-form-footer {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 28px;
+    padding-top: 22px;
+    border-top: 1px solid #eeeaf5;
+}
+
+.settings-save-button {
+    min-width: 145px;
+    min-height: 44px;
+    padding: 10px 20px;
+    color: #ffffff;
+    background: #1c0770;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    transition: background 0.2s ease, opacity 0.2s ease;
+}
+
+.settings-save-button:hover:not(:disabled) {
+    background: #321b91;
+}
+
+.settings-save-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+.settings-alert {
+    padding: 12px 15px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.settings-alert-error {
+    color: #a12c2c;
+    background: #fff0f0;
+    border: 1px solid #f4cccc;
+}
+
+.settings-alert-success {
+    color: #247344;
+    background: #effaf3;
+    border: 1px solid #ccebd6;
+}
+
+.restaurant-settings-loading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 300px;
+    gap: 14px;
+    color: #77738b;
+    font-family: "Poppins", sans-serif;
+    font-size: 13px;
+}
+
+.settings-spinner {
+    width: 34px;
+    height: 34px;
+    border: 3px solid #e8e3f2;
+    border-top-color: #1c0770;
+    border-radius: 50%;
+    animation: settings-spin 0.8s linear infinite;
+}
+
+@keyframes settings-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (max-width: 768px) {
+    .restaurant-settings-page {
+        padding: 18px;
+    }
+
+    .restaurant-settings-card {
+        padding: 20px;
+    }
+
+    .settings-form-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .settings-full-width {
+        grid-column: auto;
+    }
+}
+
+@media (max-width: 480px) {
+    .restaurant-settings-page {
+        padding: 12px;
+    }
+
+    .restaurant-settings-header h2 {
+        font-size: 21px;
+    }
+
+    .restaurant-settings-card {
+        padding: 15px;
+    }
+
+    .settings-logo-section {
+        align-items: flex-start;
+        flex-direction: column;
+        padding: 15px;
+    }
+
+    .settings-form-footer {
+        justify-content: stretch;
+    }
+
+    .settings-save-button {
+        width: 100%;
+    }
+}

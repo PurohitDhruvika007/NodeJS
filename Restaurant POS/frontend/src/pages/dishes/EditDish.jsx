@@ -29,9 +29,9 @@ function EditDish() {
         selectedDish,
         isLoading,
         message
-    } = useSelector((state) => state.dish);
+    } = useSelector((state) => state.dishes);
 
-    const { categories = [] } = useSelector((state) => state.category);
+    const { categories = [] } = useSelector((state) => state.categories);
 
     const [pageError, setPageError] = useState("");
 

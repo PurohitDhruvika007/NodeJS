@@ -38,6 +38,20 @@ const getNextStatuses = (status) => {
     return transitions[status] || [];
 };
 
+const isPaidOrder = (order) => {
+    return (
+        order.paymentStatus === "Paid" ||
+        order.payment?.status === "Success"
+    );
+};
+
+const isVisibleInActiveOrders = (order) => {
+    return !(
+        order.status === "Completed" &&
+        isPaidOrder(order)
+    );
+};
+
 const Orders = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -59,18 +73,27 @@ const Orders = () => {
         dispatch(fetchOrders());
     }, [dispatch]);
 
+    const activeOrders = useMemo(() => {
+        return orders.filter(isVisibleInActiveOrders);
+    }, [orders]);
+
     const loadOrders = () => {
         dispatch(fetchOrders());
     };
 
     const filteredOrders = useMemo(() => {
-        return orders.filter((order) => {
+        return activeOrders.filter((order) => {
             const searchText = search.trim().toLowerCase();
+
+            const orderId = String(order.orderId || "").toLowerCase();
+            const tableNumber = String(
+                order.table?.tableNumber || ""
+            ).toLowerCase();
 
             const matchesSearch =
                 !searchText ||
-                order.orderId?.toLowerCase().includes(searchText) ||
-                order.table?.tableNumber?.toString().includes(searchText);
+                orderId.includes(searchText) ||
+                tableNumber.includes(searchText);
 
             const matchesStatus =
                 statusFilter === "All" ||
@@ -78,20 +101,19 @@ const Orders = () => {
 
             return matchesSearch && matchesStatus;
         });
-    }, [orders, search, statusFilter]);
+    }, [activeOrders, search, statusFilter]);
 
-    const pendingOrders = orders.filter(
+    const pendingOrders = activeOrders.filter(
         (order) => order.status === "Pending"
     ).length;
 
-    const preparingOrders = orders.filter(
+    const preparingOrders = activeOrders.filter(
         (order) => order.status === "Preparing"
     ).length;
 
-    const readyOrders = orders.filter(
+    const readyOrders = activeOrders.filter(
         (order) => order.status === "Ready"
     ).length;
-
 
     const getTotalItems = (items = []) => {
         return items.reduce(
@@ -111,9 +133,9 @@ const Orders = () => {
     const canMakePayment = (order) => {
         return (
             order.status === "Completed" &&
-            order.paymentStatus !== "Paid" &&
-            Number(order.totalAmount || 0) >
-            Number(order.amountPaid || 0)
+            order.paymentStatus === "Unpaid" &&
+            Number(order.amountPaid || 0) === 0 &&
+            Number(order.totalAmount || 0) > 0
         );
     };
 
@@ -226,8 +248,8 @@ const Orders = () => {
                         <FaShoppingBag />
                     </div>
                     <div>
-                        <span>Total Orders</span>
-                        <h3>{orders.length}</h3>
+                        <span>Active Orders</span>
+                        <h3>{activeOrders.length}</h3>
                     </div>
                 </div>
 
@@ -296,8 +318,8 @@ const Orders = () => {
                         <FaShoppingBag />
                         <h3>No Orders Found</h3>
                         <p>
-                            {orders.length === 0
-                                ? "There are no orders available yet."
+                            {activeOrders.length === 0
+                                ? "There are no active orders available."
                                 : "Try changing your search or status filter."}
                         </p>
                     </div>
@@ -362,7 +384,7 @@ const Orders = () => {
                                             (item, index) => (
                                                 <div
                                                     className="order-card-item"
-                                                    key={`${order._id}-${item.dish || index}`}
+                                                    key={`${order._id}-${item.dish?._id || item.dish || index}`}
                                                 >
                                                     <span>{item.name}</span>
                                                     <strong>

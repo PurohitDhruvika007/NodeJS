@@ -1,3 +1,4 @@
+
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import invoiceService from "../../services/invoiceService";
 
@@ -9,13 +10,46 @@ const getErrorMessage = (error) => {
     );
 };
 
+const getInvoicesFromResponse = (response) => {
+    if (Array.isArray(response)) {
+        return response;
+    }
+
+    if (Array.isArray(response?.invoices)) {
+        return response.invoices;
+    }
+
+    if (Array.isArray(response?.data?.invoices)) {
+        return response.data.invoices;
+    }
+
+    if (Array.isArray(response?.data)) {
+        return response.data;
+    }
+
+    return [];
+};
+
+const getInvoiceFromResponse = (response) => {
+    return (
+        response?.invoice ||
+        response?.data?.invoice ||
+        response?.data ||
+        response ||
+        null
+    );
+};
+
 export const fetchInvoices = createAsyncThunk(
     "invoices/fetchInvoices",
     async (filters = {}, thunkAPI) => {
         try {
-            return await invoiceService.getInvoices(filters);
+            const response = await invoiceService.getInvoices(filters);
+            return getInvoicesFromResponse(response);
         } catch (error) {
-            return thunkAPI.rejectWithValue(getErrorMessage(error));
+            return thunkAPI.rejectWithValue(
+                getErrorMessage(error)
+            );
         }
     }
 );
@@ -24,9 +58,12 @@ export const fetchInvoiceById = createAsyncThunk(
     "invoices/fetchInvoiceById",
     async (invoiceId, thunkAPI) => {
         try {
-            return await invoiceService.getInvoiceById(invoiceId);
+            const response = await invoiceService.getInvoiceById(invoiceId);
+            return getInvoiceFromResponse(response);
         } catch (error) {
-            return thunkAPI.rejectWithValue(getErrorMessage(error));
+            return thunkAPI.rejectWithValue(
+                getErrorMessage(error)
+            );
         }
     }
 );
@@ -39,21 +76,25 @@ const initialState = {
     message: ""
 };
 
-const getInvoice = (payload) => {
-    return payload?.invoice || payload?.data?.invoice || payload?.data || payload;
-};
-
 const invoiceSlice = createSlice({
     name: "invoices",
     initialState,
+
     reducers: {
         clearSelectedInvoice: (state) => {
             state.selectedInvoice = null;
             state.isError = false;
             state.message = "";
         },
-        clearInvoiceState: () => initialState
+
+        clearInvoiceState: () => initialState,
+
+        clearInvoiceError: (state) => {
+            state.isError = false;
+            state.message = "";
+        }
     },
+
     extraReducers: (builder) => {
         builder
             .addCase(fetchInvoices.pending, (state) => {
@@ -63,15 +104,13 @@ const invoiceSlice = createSlice({
             })
             .addCase(fetchInvoices.fulfilled, (state, action) => {
                 state.isLoading = false;
-                state.invoices =
-                    action.payload?.invoices ||
-                    action.payload?.data?.invoices ||
-                    [];
+                state.invoices = action.payload;
             })
             .addCase(fetchInvoices.rejected, (state, action) => {
                 state.isLoading = false;
                 state.isError = true;
-                state.message = action.payload || "Failed to load invoices.";
+                state.message =
+                    action.payload || "Failed to load invoices.";
             })
 
             .addCase(fetchInvoiceById.pending, (state) => {
@@ -82,7 +121,7 @@ const invoiceSlice = createSlice({
             })
             .addCase(fetchInvoiceById.fulfilled, (state, action) => {
                 state.isLoading = false;
-                state.selectedInvoice = getInvoice(action.payload);
+                state.selectedInvoice = action.payload;
             })
             .addCase(fetchInvoiceById.rejected, (state, action) => {
                 state.isLoading = false;
@@ -95,7 +134,8 @@ const invoiceSlice = createSlice({
 
 export const {
     clearSelectedInvoice,
-    clearInvoiceState
+    clearInvoiceState,
+    clearInvoiceError
 } = invoiceSlice.actions;
 
 export default invoiceSlice.reducer;
