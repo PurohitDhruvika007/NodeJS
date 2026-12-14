@@ -10,42 +10,84 @@ import RestaurantSettings from "../models/RestaurantSettings.js";
 
 import generateInvoiceId from "../utils/generateInvoiceId.js";
 
-// Check invoice access
+// --------------------------------------------------
+// CHECK INVOICE ACCESS
+// --------------------------------------------------
+
 const checkInvoiceAccess = (invoice, user) => {
-    if (user.role === "Manager") return true;
+    if (!invoice || !user) return false;
 
-    const employeeId =
-        invoice.order?.employee?._id?.toString() ||
-        invoice.order?.employee?.toString();
+    if (user.role === "Manager") {
+        return true;
+    }
 
-    return employeeId === user._id.toString();
+    if (user.role === "Employee") {
+        const orderEmployee =
+            invoice.order?.employee?._id ||
+            invoice.order?.employee;
+
+        return (
+            orderEmployee?.toString() ===
+            user._id.toString()
+        );
+    }
+
+    return false;
 };
 
-// Automatically create invoice after successful full payment
+// --------------------------------------------------
+// FORMAT DATE
+// --------------------------------------------------
+
+const formatDateTime = (date) => {
+    if (!date) return "-";
+
+    return new Date(date).toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true
+    });
+};
+
+// --------------------------------------------------
+// FORMAT CURRENCY
+// --------------------------------------------------
+
+const formatCurrency = (amount) => {
+    return `Rs. ${Number(amount || 0).toFixed(2)}`;
+};
+
+// --------------------------------------------------
+// AUTOMATIC INVOICE CREATION AFTER PAYMENT
+// --------------------------------------------------
+
 export const createInvoiceForOrder = async ({
     orderId,
     paymentId,
     generatedBy
 }) => {
     if (!mongoose.Types.ObjectId.isValid(orderId)) {
-        throw new Error("Invalid order ID");
+        throw new Error("Invalid order ID.");
     }
 
     const order = await Order.findById(orderId)
         .populate("table");
 
     if (!order) {
-        throw new Error("Order not found");
+        throw new Error("Order not found.");
     }
 
-    if (order.status !== "Completed") {
+    if (
+        order.status !== "Completed" ||
+        order.paymentStatus !== "Paid"
+    ) {
         throw new Error(
-            "Invoice can only be generated after order completion."
+            "Invoice can only be generated for completed and paid orders."
         );
-    }
-
-    if (order.paymentStatus !== "Paid") {
-        throw new Error("Full payment is required.");
     }
 
     const existingInvoice = await Invoice.findOne({
@@ -66,183 +108,236 @@ export const createInvoiceForOrder = async ({
         throw new Error("Successful payment not found.");
     }
 
-    const totalAmount = Number(order.totalAmount.toFixed(2));
-    const paidAmount = Number(payment.amount.toFixed(2));
-
-    if (paidAmount !== totalAmount) {
+    if (
+        Number(payment.amount) !==
+        Number(order.totalAmount)
+    ) {
         throw new Error(
-            "Payment amount must match the complete order amount."
+            "Payment amount does not match the order total."
         );
     }
 
-    try {
-        return await Invoice.create({
-            invoiceNumber: generateInvoiceId(),
-            order: order._id,
-            payment: payment._id,
+    const invoiceItems = (order.items || []).map((item) => ({
+        name: item.name,
+        quantity: item.quantity,
+        price: item.price,
+        gstRate: item.gstRate || 0,
+        subtotal: item.subtotal,
+        gstAmount: item.gstAmount || 0
+    }));
 
-            customerName:
-                order.customerName || "Walk-in Customer",
-
-            customerPhone:
-                order.customerPhone || "",
-
-            table: order.table?._id || order.table || null,
-
-            items: order.items.map((item) => ({
-                name: item.name,
-                quantity: item.quantity,
-                price: item.price,
-                gstRate: item.gstRate,
-                subtotal: item.subtotal,
-                gstAmount: item.gstAmount
-            })),
-
-            subtotal: order.subtotal,
-            gstAmount: order.gstAmount,
-            discountAmount: 0,
-            grandTotal: totalAmount,
-
-            paymentMethod: payment.method,
-            paymentStatus: "Paid",
-
-            generatedBy:
-                generatedBy || payment.receivedBy
-        });
-    } catch (error) {
-        if (error.code === 11000) {
-            const invoice = await Invoice.findOne({
-                order: order._id
-            });
-
-            if (invoice) return invoice;
-        }
-
-        throw error;
+    if (!invoiceItems.length) {
+        throw new Error("Order has no items.");
     }
+
+    const invoice = await Invoice.create({
+        invoiceNumber: generateInvoiceId(),
+
+        order: order._id,
+        payment: payment._id,
+
+        customerName:
+            order.customerName || "Walk-in Customer",
+
+        customerPhone:
+            order.customerPhone || "",
+
+        customerEmail:
+            order.customerEmail || "",
+
+        table: order.table?._id || order.table || null,
+
+        items: invoiceItems,
+
+        subtotal: order.subtotal || 0,
+
+        gstAmount: order.gstAmount || 0,
+
+        discountAmount: order.discountAmount || 0,
+
+        grandTotal: order.totalAmount,
+
+        paymentMethod: payment.method,
+
+        paymentStatus: "Paid",
+
+        transactionReference:
+            payment.transactionReference || "",
+
+        generatedBy
+    });
+
+    return invoice;
 };
 
-// Manual invoice endpoint - only returns an invoice
-// when the order is already fully paid and completed
-export const createInvoice = asyncHandler(async (req, res) => {
-    const { orderId } = req.body;
+// --------------------------------------------------
+// CREATE INVOICE MANUALLY
+// --------------------------------------------------
 
-    if (!mongoose.Types.ObjectId.isValid(orderId)) {
-        res.status(400);
-        throw new Error("Invalid order ID.");
+export const createInvoice = asyncHandler(
+    async (req, res) => {
+        const { orderId } = req.body;
+
+        if (!mongoose.Types.ObjectId.isValid(orderId)) {
+            res.status(400);
+            throw new Error("Invalid order ID.");
+        }
+
+        const order = await Order.findById(orderId);
+
+        if (!order) {
+            res.status(404);
+            throw new Error("Order not found.");
+        }
+
+        if (
+            req.user.role === "Employee" &&
+            order.employee?.toString() !==
+            req.user._id.toString()
+        ) {
+            res.status(403);
+            throw new Error(
+                "You are not authorized to create this invoice."
+            );
+        }
+
+        const payment = await Payment.findOne({
+            order: order._id,
+            status: "Success"
+        });
+
+        if (!payment) {
+            res.status(400);
+            throw new Error(
+                "Successful payment not found for this order."
+            );
+        }
+
+        const invoice = await createInvoiceForOrder({
+            orderId: order._id,
+            paymentId: payment._id,
+            generatedBy: req.user._id
+        });
+
+        const populatedInvoice = await Invoice.findById(
+            invoice._id
+        )
+            .populate({
+                path: "order",
+                select: "orderId employee status totalAmount createdAt"
+            })
+            .populate("payment")
+            .populate("table", "tableNumber name")
+            .populate("generatedBy", "name email");
+
+        res.status(201).json({
+            success: true,
+            message: "Invoice generated successfully.",
+            invoice: populatedInvoice
+        });
     }
+);
 
-    const order = await Order.findById(orderId);
+// --------------------------------------------------
+// GET ALL INVOICES
+// --------------------------------------------------
 
-    if (!order) {
-        res.status(404);
-        throw new Error("Order not found.");
+export const getInvoices = asyncHandler(
+    async (req, res) => {
+        let filter = {};
+
+        if (req.user.role === "Employee") {
+            const employeeOrders = await Order.find({
+                employee: req.user._id
+            }).distinct("_id");
+
+            filter.order = {
+                $in: employeeOrders
+            };
+        }
+
+        const invoices = await Invoice.find(filter)
+            .populate({
+                path: "order",
+                select: "orderId status totalAmount employee createdAt"
+            })
+            .populate("table", "tableNumber name")
+            .populate("generatedBy", "name email")
+            .populate("payment")
+            .sort({ createdAt: -1 });
+
+        res.status(200).json({
+            success: true,
+            count: invoices.length,
+            invoices
+        });
     }
+);
 
-    if (
-        req.user.role === "Employee" &&
-        order.employee.toString() !== req.user._id.toString()
-    ) {
-        res.status(403);
-        throw new Error("You cannot access this order.");
-    }
+// --------------------------------------------------
+// GET SINGLE INVOICE
+// --------------------------------------------------
 
-    const payment = await Payment.findOne({
-        order: order._id,
-        status: "Success"
-    });
+export const getInvoiceById = asyncHandler(
+    async (req, res) => {
+        const { id } = req.params;
 
-    if (!payment) {
-        res.status(400);
-        throw new Error("Successful payment not found.");
-    }
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            res.status(400);
+            throw new Error("Invalid invoice ID.");
+        }
 
-    const invoice = await createInvoiceForOrder({
-        orderId: order._id,
-        paymentId: payment._id,
-        generatedBy: payment.receivedBy
-    });
+        const invoice = await Invoice.findById(id)
+            .populate({
+                path: "order",
+                select:
+                    "orderId employee status totalAmount subtotal gstAmount items customerName customerPhone customerEmail createdAt",
+                populate: {
+                    path: "employee",
+                    select: "name email"
+                }
+            })
+            .populate("table", "tableNumber name")
+            .populate("generatedBy", "name email")
+            .populate("payment");
 
-    res.status(200).json({
-        success: true,
-        message: "Invoice is available.",
-        invoice
-    });
-});
+        if (!invoice) {
+            res.status(404);
+            throw new Error("Invoice not found.");
+        }
 
-// Get all invoices
-export const getInvoices = asyncHandler(async (req, res) => {
-    const filter = {};
+        if (!checkInvoiceAccess(invoice, req.user)) {
+            res.status(403);
+            throw new Error(
+                "You are not authorized to view this invoice."
+            );
+        }
 
-    if (req.user.role === "Employee") {
-        const employeeOrders = await Order.find({
-            employee: req.user._id
-        }).select("_id");
+        const restaurantSettings =
+            await RestaurantSettings.findOne().select(
+                "name logo address phone email gstin timezone"
+            );
 
-        filter.order = {
-            $in: employeeOrders.map((order) => order._id)
-        };
-    }
-
-    const invoices = await Invoice.find(filter)
-        .populate({
-            path: "order",
-            select: "orderId status totalAmount employee"
-        })
-        .populate("table", "tableNumber name")
-        .populate("generatedBy", "name email")
-        .populate("payment", "paymentId amount method status")
-        .sort({ createdAt: -1 });
-
-    res.status(200).json({
-        success: true,
-        count: invoices.length,
-        invoices
-    });
-});
-
-// Get invoice by ID
-export const getInvoiceById = asyncHandler(async (req, res) => {
-    const { id } = req.params;
-
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-        res.status(400);
-        throw new Error("Invalid invoice ID.");
-    }
-
-    const invoice = await Invoice.findById(id)
-        .populate({
-            path: "order",
-            select:
-                "orderId employee status totalAmount subtotal gstAmount items customerName customerPhone",
-            populate: {
-                path: "employee",
-                select: "name email"
+        res.status(200).json({
+            success: true,
+            invoice,
+            restaurantSettings: restaurantSettings || {
+                name: "",
+                logo: "",
+                address: "",
+                phone: "",
+                email: "",
+                gstin: "",
+                timezone: "Asia/Kolkata"
             }
-        })
-        .populate("table", "tableNumber name")
-        .populate("generatedBy", "name email")
-        .populate("payment");
-
-    if (!invoice) {
-        res.status(404);
-        throw new Error("Invoice not found.");
+        });
     }
+);
 
-    if (!checkInvoiceAccess(invoice, req.user)) {
-        res.status(403);
-        throw new Error(
-            "You are not authorized to view this invoice."
-        );
-    }
+// --------------------------------------------------
+// DOWNLOAD INVOICE PDF
+// --------------------------------------------------
 
-    res.status(200).json({
-        success: true,
-        invoice
-    });
-});
-
-// Download invoice PDF
 export const downloadInvoicePDF = asyncHandler(
     async (req, res) => {
         const { id } = req.params;
@@ -255,14 +350,16 @@ export const downloadInvoicePDF = asyncHandler(
         const invoice = await Invoice.findById(id)
             .populate({
                 path: "order",
-                select: "orderId employee",
+                select:
+                    "orderId employee createdAt customerName customerPhone customerEmail",
                 populate: {
                     path: "employee",
                     select: "name"
                 }
             })
             .populate("table", "tableNumber name")
-            .populate("generatedBy", "name");
+            .populate("generatedBy", "name email")
+            .populate("payment");
 
         if (!invoice) {
             res.status(404);
@@ -277,6 +374,9 @@ export const downloadInvoicePDF = asyncHandler(
         }
 
         const settings = await RestaurantSettings.findOne();
+
+        const restaurantName =
+            settings?.name || "Restaurant";
 
         const doc = new PDFDocument({
             size: "A4",
@@ -297,9 +397,12 @@ export const downloadInvoicePDF = asyncHandler(
         doc.pipe(res);
 
         const left = 45;
-        const right = doc.page.width - 45;
+        const right = 550;
 
-        // Restaurant logo
+        // RESTAURANT LOGO
+
+        let headerY = 45;
+
         if (settings?.logo) {
             try {
                 const response = await fetch(settings.logo);
@@ -309,291 +412,420 @@ export const downloadInvoicePDF = asyncHandler(
                         await response.arrayBuffer()
                     );
 
-                    doc.image(imageBuffer, left, 40, {
+                    doc.image(imageBuffer, left, headerY, {
                         fit: [75, 65]
                     });
                 }
             } catch (error) {
                 console.error(
-                    "Invoice logo could not be loaded:",
+                    "Invoice logo loading failed:",
                     error.message
                 );
             }
         }
 
-        // Restaurant details
-        doc.fontSize(19)
-            .font("Helvetica-Bold")
-            .text(
-                settings?.name || "Restaurant",
-                left + 90,
-                40
+        // RESTAURANT DETAILS
+
+        doc.font("Helvetica-Bold")
+            .fontSize(20)
+            .text(restaurantName, 135, 48, {
+                width: 410
+            });
+
+        doc.font("Helvetica")
+            .fontSize(9);
+
+        let restaurantY = 75;
+
+        if (settings?.address) {
+            doc.text(settings.address, 135, restaurantY, {
+                width: 410
+            });
+
+            restaurantY += 13;
+        }
+
+        if (settings?.phone) {
+            doc.text(
+                `Phone: ${settings.phone}`,
+                135,
+                restaurantY
             );
 
-        doc.fontSize(9)
-            .font("Helvetica")
-            .text(
-                settings?.address || "",
-                left + 90,
-                66,
-                { width: 280 }
+            restaurantY += 13;
+        }
+
+        if (settings?.email) {
+            doc.text(
+                `Email: ${settings.email}`,
+                135,
+                restaurantY
             );
 
-        doc.text(
-            `Phone: ${settings?.phone || "-"}`,
-            left + 90,
-            92
-        );
-
-        doc.text(
-            `Email: ${settings?.email || "-"}`,
-            left + 90,
-            105
-        );
+            restaurantY += 13;
+        }
 
         if (settings?.gstin) {
             doc.text(
                 `GSTIN: ${settings.gstin}`,
-                left + 90,
-                118
+                135,
+                restaurantY
             );
+
+            restaurantY += 13;
         }
 
-        doc.fontSize(23)
-            .font("Helvetica-Bold")
-            .text("TAX INVOICE", left, 155, {
-                align: "center",
-                width: right - left
-            });
+        const sectionY = Math.max(restaurantY + 15, 145);
 
-        doc.moveTo(left, 190)
-            .lineTo(right, 190)
+        doc.moveTo(left, sectionY)
+            .lineTo(right, sectionY)
             .stroke();
 
-        // Invoice details
-        doc.fontSize(10)
-            .font("Helvetica-Bold")
-            .text("Invoice Number:", left, 205)
-            .text("Order ID:", left, 225)
-            .text("Invoice Date:", left, 245);
+        // INVOICE TITLE
 
-        doc.font("Helvetica")
-            .text(invoice.invoiceNumber, 150, 205)
-            .text(invoice.order?.orderId || "-", 150, 225)
-            .text(
-                new Date(invoice.createdAt).toLocaleString(
-                    "en-IN",
-                    { timeZone: "Asia/Kolkata" }
-                ),
-                150,
-                245
-            );
-
-        // Customer details
         doc.font("Helvetica-Bold")
-            .text("BILL TO", 350, 205);
+            .fontSize(18)
+            .text("INVOICE", left, sectionY + 15);
+
+        // INVOICE DETAILS
+
+        const detailY = sectionY + 45;
 
         doc.font("Helvetica")
-            .text(
-                invoice.customerName || "Walk-in Customer",
-                350,
-                225
-            )
-            .text(
-                `Phone: ${invoice.customerPhone || "-"}`,
-                350,
-                245
-            )
-            .text(
-                `Table: ${invoice.table?.tableNumber || "-"}`,
-                350,
-                265
-            );
+            .fontSize(9);
 
-        doc.moveTo(left, 290)
-            .lineTo(right, 290)
+        doc.text("Invoice Number:", left, detailY);
+        doc.text("Order Number:", left, detailY + 17);
+        doc.text("Order Date:", left, detailY + 34);
+        doc.text("Invoice Date:", left, detailY + 51);
+
+        doc.font("Helvetica-Bold");
+
+        doc.text(
+            invoice.invoiceNumber,
+            145,
+            detailY
+        );
+
+        doc.text(
+            invoice.order?.orderId || "-",
+            145,
+            detailY + 17
+        );
+
+        doc.text(
+            formatDateTime(invoice.order?.createdAt),
+            145,
+            detailY + 34
+        );
+
+        doc.text(
+            formatDateTime(invoice.createdAt),
+            145,
+            detailY + 51
+        );
+
+        // CUSTOMER DETAILS
+
+        doc.font("Helvetica-Bold")
+            .fontSize(11)
+            .text("BILL TO", 345, detailY);
+
+        doc.font("Helvetica")
+            .fontSize(9);
+
+        doc.text(
+            invoice.customerName || "Walk-in Customer",
+            345,
+            detailY + 19,
+            { width: 200 }
+        );
+
+        doc.text(
+            `Phone: ${invoice.customerPhone || "-"}`,
+            345,
+            detailY + 35,
+            { width: 200 }
+        );
+
+        doc.text(
+            `Email: ${invoice.customerEmail || "-"}`,
+            345,
+            detailY + 51,
+            { width: 200 }
+        );
+
+        doc.text(
+            `Table: ${invoice.table?.tableNumber ||
+            invoice.table?.name ||
+            "-"
+            }`,
+            345,
+            detailY + 67,
+            { width: 200 }
+        );
+
+        doc.text(
+            `Served By: ${invoice.order?.employee?.name ||
+            invoice.generatedBy?.name ||
+            "-"
+            }`,
+            345,
+            detailY + 83,
+            { width: 200 }
+        );
+
+        // ITEM TABLE
+
+        const tableY = detailY + 120;
+
+        doc.moveTo(left, tableY)
+            .lineTo(right, tableY)
             .stroke();
 
-        // Items table
-        let y = 310;
-
-        const columns = {
-            item: left,
-            quantity: 290,
-            price: 345,
-            gst: 410,
-            total: 490
-        };
-
         doc.font("Helvetica-Bold")
-            .fontSize(9)
-            .text("Item", columns.item, y)
-            .text("Qty", columns.quantity, y)
-            .text("Price", columns.price, y)
-            .text("GST", columns.gst, y)
-            .text("Amount", columns.total, y);
+            .fontSize(9);
 
-        y += 22;
+        doc.text("Item", left, tableY + 10, {
+            width: 170
+        });
 
-        doc.moveTo(left, y - 7)
-            .lineTo(right, y - 7)
+        doc.text("Qty", 225, tableY + 10, {
+            width: 35,
+            align: "center"
+        });
+
+        doc.text("Price", 270, tableY + 10, {
+            width: 65,
+            align: "right"
+        });
+
+        doc.text("GST", 350, tableY + 10, {
+            width: 55,
+            align: "right"
+        });
+
+        doc.text("Amount", 425, tableY + 10, {
+            width: 125,
+            align: "right"
+        });
+
+        let rowY = tableY + 30;
+
+        doc.moveTo(left, rowY - 5)
+            .lineTo(right, rowY - 5)
             .stroke();
 
         doc.font("Helvetica")
             .fontSize(9);
 
-        for (const item of invoice.items) {
-            if (y > 690) {
+        (invoice.items || []).forEach((item) => {
+            if (rowY > 690) {
                 doc.addPage();
-                y = 55;
+                rowY = 55;
             }
 
-            const lineTotal = Number(
-                (item.subtotal + item.gstAmount).toFixed(2)
-            );
-
-            doc.text(item.name, columns.item, y, {
-                width: 220
+            doc.text(item.name || "-", left, rowY, {
+                width: 170
             });
 
             doc.text(
-                String(item.quantity),
-                columns.quantity,
-                y
-            );
-
-            doc.text(
-                `Rs. ${item.price.toFixed(2)}`,
-                columns.price,
-                y
-            );
-
-            doc.text(
-                `${item.gstRate}%`,
-                columns.gst,
-                y
-            );
-
-            doc.text(
-                `Rs. ${lineTotal.toFixed(2)}`,
-                columns.total,
-                y
-            );
-
-            y += 25;
-        }
-
-        y += 10;
-
-        if (y > 690) {
-            doc.addPage();
-            y = 55;
-        }
-
-        doc.moveTo(330, y)
-            .lineTo(right, y)
-            .stroke();
-
-        y += 18;
-
-        // Billing summary
-        const summaryLabelX = 340;
-        const summaryValueX = 465;
-
-        const addSummaryRow = (label, value) => {
-            doc.font("Helvetica")
-                .fontSize(10)
-                .text(label, summaryLabelX, y);
-
-            doc.text(
-                `Rs. ${Number(value).toFixed(2)}`,
-                summaryValueX,
-                y,
+                String(item.quantity || 0),
+                225,
+                rowY,
                 {
-                    width: 85,
+                    width: 35,
+                    align: "center"
+                }
+            );
+
+            doc.text(
+                formatCurrency(item.price),
+                270,
+                rowY,
+                {
+                    width: 65,
                     align: "right"
                 }
             );
 
-            y += 20;
-        };
+            doc.text(
+                `${Number(item.gstRate || 0)}%`,
+                350,
+                rowY,
+                {
+                    width: 55,
+                    align: "right"
+                }
+            );
 
-        addSummaryRow("Subtotal:", invoice.subtotal);
-        addSummaryRow("GST:", invoice.gstAmount);
-        addSummaryRow("Discount:", invoice.discountAmount);
+            doc.text(
+                formatCurrency(
+                    Number(item.subtotal || 0) +
+                    Number(item.gstAmount || 0)
+                ),
+                425,
+                rowY,
+                {
+                    width: 125,
+                    align: "right"
+                }
+            );
 
-        doc.moveTo(330, y)
-            .lineTo(right, y)
+            rowY += 25;
+        });
+
+        rowY += 5;
+
+        doc.moveTo(left, rowY)
+            .lineTo(right, rowY)
             .stroke();
 
-        y += 12;
+        // TOTALS
 
-        doc.font("Helvetica-Bold")
-            .fontSize(12)
-            .text("Grand Total:", summaryLabelX, y);
+        rowY += 15;
 
+        const totalsX = 350;
+        const totalsValueX = 445;
+
+        doc.font("Helvetica")
+            .fontSize(10);
+
+        doc.text("Subtotal:", totalsX, rowY);
         doc.text(
-            `Rs. ${invoice.grandTotal.toFixed(2)}`,
-            summaryValueX,
-            y,
+            formatCurrency(invoice.subtotal),
+            totalsValueX,
+            rowY,
             {
-                width: 85,
+                width: 105,
                 align: "right"
             }
         );
 
-        y += 35;
+        rowY += 20;
 
-        // Payment details
-        doc.font("Helvetica-Bold")
-            .fontSize(10)
-            .text("Payment Details", left, y);
-
-        y += 20;
-
-        doc.font("Helvetica")
-            .fontSize(9)
-            .text(
-                `Payment Method: ${invoice.paymentMethod}`,
-                left,
-                y
-            );
-
+        doc.text("GST:", totalsX, rowY);
         doc.text(
-            `Payment Status: ${invoice.paymentStatus}`,
-            280,
-            y
+            formatCurrency(invoice.gstAmount),
+            totalsValueX,
+            rowY,
+            {
+                width: 105,
+                align: "right"
+            }
         );
 
-        y += 45;
+        rowY += 20;
 
-        doc.moveTo(left, y)
-            .lineTo(right, y)
+        doc.text("Discount:", totalsX, rowY);
+        doc.text(
+            formatCurrency(invoice.discountAmount),
+            totalsValueX,
+            rowY,
+            {
+                width: 105,
+                align: "right"
+            }
+        );
+
+        rowY += 25;
+
+        doc.moveTo(totalsX, rowY - 5)
+            .lineTo(right, rowY - 5)
             .stroke();
 
-        y += 15;
+        doc.font("Helvetica-Bold")
+            .fontSize(12);
+
+        doc.text("Grand Total:", totalsX, rowY + 5);
+
+        doc.text(
+            formatCurrency(invoice.grandTotal),
+            totalsValueX,
+            rowY + 5,
+            {
+                width: 105,
+                align: "right"
+            }
+        );
+
+        // PAYMENT DETAILS
+
+        rowY += 45;
+
+        if (rowY > 710) {
+            doc.addPage();
+            rowY = 55;
+        }
+
+        doc.font("Helvetica-Bold")
+            .fontSize(11)
+            .text("PAYMENT DETAILS", left, rowY);
+
+        rowY += 20;
+
+        doc.font("Helvetica")
+            .fontSize(9);
+
+        doc.text(
+            `Payment Method: ${invoice.paymentMethod || "-"}`,
+            left,
+            rowY
+        );
+
+        doc.text(
+            `Payment Status: ${invoice.paymentStatus || "-"}`,
+            left,
+            rowY + 17
+        );
+
+        doc.text(
+            `Transaction Reference: ${invoice.transactionReference ||
+            invoice.payment?.transactionReference ||
+            "-"
+            }`,
+            left,
+            rowY + 34,
+            {
+                width: 500
+            }
+        );
+
+        doc.text(
+            `Payment Date: ${formatDateTime(
+                invoice.payment?.createdAt
+            )}`,
+            left,
+            rowY + 51
+        );
+
+        // FOOTER
+
+        doc.moveTo(left, 755)
+            .lineTo(right, 755)
+            .stroke();
 
         doc.font("Helvetica-Bold")
             .fontSize(11)
             .text(
                 "Thank you for visiting!",
                 left,
-                y,
+                770,
                 {
-                    align: "center",
-                    width: right - left
+                    width: 505,
+                    align: "center"
                 }
             );
 
         doc.font("Helvetica")
             .fontSize(8)
             .text(
-                "This is a computer-generated invoice.",
+                restaurantName,
                 left,
-                y + 20,
+                787,
                 {
-                    align: "center",
-                    width: right - left
+                    width: 505,
+                    align: "center"
                 }
             );
 

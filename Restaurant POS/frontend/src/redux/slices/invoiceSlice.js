@@ -11,33 +11,51 @@ const getErrorMessage = (error) => {
 };
 
 const getInvoicesFromResponse = (response) => {
-    if (Array.isArray(response)) {
-        return response;
+    const data = response?.data ?? response;
+
+    if (Array.isArray(data)) {
+        return data;
     }
 
-    if (Array.isArray(response?.invoices)) {
-        return response.invoices;
+    if (Array.isArray(data?.invoices)) {
+        return data.invoices;
     }
 
-    if (Array.isArray(response?.data?.invoices)) {
-        return response.data.invoices;
+    if (Array.isArray(data?.data?.invoices)) {
+        return data.data.invoices;
     }
 
-    if (Array.isArray(response?.data)) {
-        return response.data;
+    if (Array.isArray(data?.data)) {
+        return data.data;
     }
 
     return [];
 };
 
 const getInvoiceFromResponse = (response) => {
-    return (
-        response?.invoice ||
-        response?.data?.invoice ||
-        response?.data ||
-        response ||
-        null
-    );
+    const data = response?.data ?? response;
+
+    const invoice =
+        data?.invoice ||
+        data?.data?.invoice ||
+        data?.data ||
+        data;
+
+    if (!invoice || typeof invoice !== "object") {
+        return null;
+    }
+
+    const restaurantSettings =
+        data?.restaurantSettings ||
+        data?.settings ||
+        invoice?.restaurantSettings ||
+        invoice?.settings ||
+        {};
+
+    return {
+        ...invoice,
+        restaurantSettings
+    };
 };
 
 export const fetchInvoices = createAsyncThunk(
@@ -45,6 +63,7 @@ export const fetchInvoices = createAsyncThunk(
     async (filters = {}, thunkAPI) => {
         try {
             const response = await invoiceService.getInvoices(filters);
+
             return getInvoicesFromResponse(response);
         } catch (error) {
             return thunkAPI.rejectWithValue(
@@ -59,6 +78,7 @@ export const fetchInvoiceById = createAsyncThunk(
     async (invoiceId, thunkAPI) => {
         try {
             const response = await invoiceService.getInvoiceById(invoiceId);
+
             return getInvoiceFromResponse(response);
         } catch (error) {
             return thunkAPI.rejectWithValue(
@@ -102,10 +122,12 @@ const invoiceSlice = createSlice({
                 state.isError = false;
                 state.message = "";
             })
+
             .addCase(fetchInvoices.fulfilled, (state, action) => {
                 state.isLoading = false;
                 state.invoices = action.payload;
             })
+
             .addCase(fetchInvoices.rejected, (state, action) => {
                 state.isLoading = false;
                 state.isError = true;
@@ -119,10 +141,12 @@ const invoiceSlice = createSlice({
                 state.message = "";
                 state.selectedInvoice = null;
             })
+
             .addCase(fetchInvoiceById.fulfilled, (state, action) => {
                 state.isLoading = false;
                 state.selectedInvoice = action.payload;
             })
+
             .addCase(fetchInvoiceById.rejected, (state, action) => {
                 state.isLoading = false;
                 state.isError = true;

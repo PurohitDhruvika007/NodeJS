@@ -83,6 +83,16 @@ function InvoiceDetails() {
     const payment = invoice?.payment || {};
     const items = getInvoiceItems(invoice);
 
+    // Restaurant details from backend Restaurant Settings
+    const restaurantSettings = invoice?.restaurantSettings || {};
+
+    const restaurantName = restaurantSettings.name || "Restaurant";
+    const restaurantLogo = restaurantSettings.logo || "";
+    const restaurantAddress = restaurantSettings.address || "";
+    const restaurantPhone = restaurantSettings.phone || "";
+    const restaurantEmail = restaurantSettings.email || "";
+    const restaurantGstin = restaurantSettings.gstin || "";
+
     const invoiceNumber =
         invoice?.invoiceNumber ||
         invoice?.invoiceNo ||
@@ -260,12 +270,37 @@ function InvoiceDetails() {
                 <div className="invoice-document-top">
                     <div className="invoice-brand">
                         <div className="invoice-brand-icon">
-                            <FaReceipt />
+                            {restaurantLogo ? (
+                                <img
+                                    src={restaurantLogo}
+                                    alt={`${restaurantName} logo`}
+                                    onError={(event) => {
+                                        event.currentTarget.style.display = "none";
+                                    }}
+                                />
+                            ) : (
+                                <FaReceipt />
+                            )}
                         </div>
 
                         <div>
-                            <h2>Signature</h2>
-                            <p>Where Taste Becomes Art</p>
+                            <h2>{restaurantName}</h2>
+
+                            {restaurantAddress && (
+                                <p>{restaurantAddress}</p>
+                            )}
+
+                            {restaurantPhone && (
+                                <p>Phone: {restaurantPhone}</p>
+                            )}
+
+                            {restaurantEmail && (
+                                <p>Email: {restaurantEmail}</p>
+                            )}
+
+                            {restaurantGstin && (
+                                <p>GSTIN: {restaurantGstin}</p>
+                            )}
                         </div>
                     </div>
 
@@ -308,7 +343,9 @@ function InvoiceDetails() {
 
                         <div className="invoice-info-line">
                             <span>Order ID</span>
-                            <strong>{getId(order)}</strong>
+                            <strong>
+                                {order?.orderId || getId(order)}
+                            </strong>
                         </div>
 
                         <div className="invoice-info-line">
@@ -441,8 +478,14 @@ function InvoiceDetails() {
 
                         <p>
                             Payment received in full. Thank you for dining
-                            with Signature.
+                            with {restaurantName}.
                         </p>
+
+                        {payment?.transactionReference && (
+                            <p>
+                                Transaction Reference: {payment.transactionReference}
+                            </p>
+                        )}
 
                         {payment?.transactionId && (
                             <p>
@@ -487,8 +530,10 @@ function InvoiceDetails() {
                 </div>
 
                 <div className="invoice-document-footer">
-                    <p>Thank you for choosing Signature!</p>
-                    <span>Where Taste Becomes Art</span>
+                    <p>Thank you for choosing {restaurantName}!</p>
+                    {restaurantGstin && (
+                        <span>GSTIN: {restaurantGstin}</span>
+                    )}
                 </div>
             </div>
         </div>

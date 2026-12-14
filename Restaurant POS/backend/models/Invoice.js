@@ -20,7 +20,7 @@ const invoiceItemSchema = new mongoose.Schema(
         },
         gstRate: {
             type: Number,
-            required: true,
+            default: 0,
             min: 0
         },
         subtotal: {
@@ -30,7 +30,7 @@ const invoiceItemSchema = new mongoose.Schema(
         },
         gstAmount: {
             type: Number,
-            required: true,
+            default: 0,
             min: 0
         }
     },
@@ -70,6 +70,13 @@ const invoiceSchema = new mongoose.Schema(
             type: String,
             default: "",
             trim: true
+        },
+
+        customerEmail: {
+            type: String,
+            default: "",
+            trim: true,
+            lowercase: true
         },
 
         table: {
@@ -124,13 +131,21 @@ const invoiceSchema = new mongoose.Schema(
             required: true
         },
 
+        transactionReference: {
+            type: String,
+            default: "",
+            trim: true
+        },
+
         generatedBy: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             required: true
         }
     },
-    { timestamps: true }
+    {
+        timestamps: true
+    }
 );
 
 invoiceSchema.index({ createdAt: -1 });

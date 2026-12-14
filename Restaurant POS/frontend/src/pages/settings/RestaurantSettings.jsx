@@ -1,6 +1,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import api from "../../services/api";
+import { applyRestaurantBranding } from "../../utils/restaurantBranding";
 import "./RestaurantSettings.css";
 
 const initialForm = {
@@ -40,6 +41,7 @@ const RestaurantSettings = () => {
                 });
 
                 setLogoPreview(settings.logo || "");
+                applyRestaurantBranding(settings);
             } catch (err) {
                 setError(
                     err.response?.data?.message ||
@@ -167,6 +169,8 @@ const RestaurantSettings = () => {
 
             setLogoPreview(settings.logo || "");
             setLogo(null);
+
+            applyRestaurantBranding(settings);
 
             if (fileInputRef.current) {
                 fileInputRef.current.value = "";
