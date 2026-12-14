@@ -35,6 +35,7 @@ import WaitingList from "../pages/waiting-list/WaitingList";
 import Orders from "../pages/orders/Orders";
 import CreateOrder from "../pages/orders/CreateOrder";
 import OrderDetails from "../pages/orders/OrderDetails";
+import KitchenOrders from "../pages/orders/KitchenOrders";
 
 import RoleBasedRoute from "./RoleBasedRoute";
 import MainLayout from "../components/layout/MainLayout";
@@ -68,80 +69,26 @@ function AppRoutes() {
                     element={<ManagerDashboard />}
                 />
 
-                <Route
-                    path="/manager/employees"
-                    element={<Users />}
-                />
+                <Route path="/manager/employees" element={<Users />} />
+                <Route path="/manager/employees/add" element={<AddUser />} />
+                <Route path="/manager/employees/edit/:id" element={<EditUser />} />
 
-                <Route
-                    path="/manager/employees/add"
-                    element={<AddUser />}
-                />
+                <Route path="/manager/categories" element={<CategoryManagement />} />
 
-                <Route
-                    path="/manager/employees/edit/:id"
-                    element={<EditUser />}
-                />
+                <Route path="/manager/dishes" element={<Dishes />} />
+                <Route path="/manager/dishes/add" element={<AddDish />} />
+                <Route path="/manager/dishes/edit/:id" element={<EditDish />} />
 
-                <Route
-                    path="/manager/categories"
-                    element={<CategoryManagement />}
-                />
+                <Route path="/manager/tables" element={<Tables />} />
+                <Route path="/manager/tables/add" element={<AddTable />} />
+                <Route path="/manager/tables/edit/:id" element={<EditTable />} />
 
-                <Route
-                    path="/manager/dishes"
-                    element={<Dishes />}
-                />
+                <Route path="/manager/invoices" element={<Invoices />} />
+                <Route path="/manager/invoices/:id" element={<InvoiceDetails />} />
 
-                <Route
-                    path="/manager/dishes/add"
-                    element={<AddDish />}
-                />
-
-                <Route
-                    path="/manager/dishes/edit/:id"
-                    element={<EditDish />}
-                />
-
-                <Route
-                    path="/manager/tables"
-                    element={<Tables />}
-                />
-
-                <Route
-                    path="/manager/tables/add"
-                    element={<AddTable />}
-                />
-
-                <Route
-                    path="/manager/tables/edit/:id"
-                    element={<EditTable />}
-                />
-
-                <Route
-                    path="/manager/invoices"
-                    element={<Invoices />}
-                />
-
-                <Route
-                    path="/manager/invoices/:id"
-                    element={<InvoiceDetails />}
-                />
-
-                <Route
-                    path="/manager/settings"
-                    element={<RestaurantSettings />}
-                />
-
-                <Route
-                    path="/manager/notifications"
-                    element={<Notifications />}
-                />
-
-                <Route
-                    path="/manager/profile"
-                    element={<Profile />}
-                />
+                <Route path="/manager/settings" element={<RestaurantSettings />} />
+                <Route path="/manager/notifications" element={<Notifications />} />
+                <Route path="/manager/profile" element={<Profile />} />
             </Route>
 
             {/* Employee Routes */}
@@ -157,42 +104,42 @@ function AppRoutes() {
                     element={<EmployeeDashboard />}
                 />
 
+                <Route path="/employee/tables" element={<Tables />} />
+                <Route path="/employee/waiting-list" element={<WaitingList />} />
+
+                <Route path="/employee/orders" element={<Orders />} />
+                <Route path="/employee/orders/create" element={<CreateOrder />} />
+                <Route path="/employee/orders/:id" element={<OrderDetails />} />
+
+                <Route path="/employee/notifications" element={<Notifications />} />
+                <Route path="/employee/profile" element={<Profile />} />
+            </Route>
+
+            {/* Kitchen Routes */}
+            <Route
+                element={
+                    <RoleBasedRoute allowedRoles={[USER_ROLES.KITCHEN]}>
+                        <MainLayout title="Kitchen Orders" />
+                    </RoleBasedRoute>
+                }
+            >
                 <Route
-                    path="/employee/tables"
-                    element={<Tables />}
+                    path={ROUTES.KITCHEN_ORDERS}
+                    element={<KitchenOrders />}
                 />
 
                 <Route
-                    path="/employee/waiting-list"
-                    element={<WaitingList />}
-                />
-
-                <Route
-                    path="/employee/orders"
-                    element={<Orders />}
-                />
-
-                <Route
-                    path="/employee/orders/create"
-                    element={<CreateOrder />}
-                />
-
-                <Route
-                    path="/employee/orders/:id"
-                    element={<OrderDetails />}
-                />
-
-                <Route
-                    path="/employee/notifications"
+                    path="/kitchen/notifications"
                     element={<Notifications />}
                 />
 
                 <Route
-                    path="/employee/profile"
+                    path="/kitchen/profile"
                     element={<Profile />}
                 />
             </Route>
 
+            {/* Not Found */}
             <Route
                 path="*"
                 element={<NotFound />}

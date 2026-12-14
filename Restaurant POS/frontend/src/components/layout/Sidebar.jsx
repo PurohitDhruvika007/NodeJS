@@ -81,6 +81,14 @@ const employeeMenu = [
     }
 ];
 
+const kitchenMenu = [
+    {
+        title: "Orders",
+        path: ROUTES.KITCHEN_ORDERS,
+        icon: FaUtensils
+    }
+];
+
 function Sidebar({ isOpen = false, onClose }) {
     const location = useLocation();
 
@@ -90,12 +98,15 @@ function Sidebar({ isOpen = false, onClose }) {
 
     const isManager = user?.role === USER_ROLES.MANAGER;
     const isEmployee = user?.role === USER_ROLES.EMPLOYEE;
+    const isKitchen = user?.role === USER_ROLES.KITCHEN;
 
     const menuItems = isManager
         ? managerMenu
         : isEmployee
             ? employeeMenu
-            : [];
+            : isKitchen
+                ? kitchenMenu
+                : [];
 
     const isMenuItemActive = (path) => {
         if (location.pathname === path) {
@@ -159,7 +170,6 @@ function Sidebar({ isOpen = false, onClose }) {
                                         }`}
                                 >
                                     <Icon className="sidebar-link-icon" />
-
                                     <span>{item.title}</span>
                                 </NavLink>
                             );

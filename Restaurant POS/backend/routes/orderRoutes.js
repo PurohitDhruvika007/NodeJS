@@ -21,22 +21,50 @@ import authorizeRoles from "../middleware/roleMiddleware.js";
 
 const router = express.Router();
 
-router.use(protect, authorizeRoles("Employee"));
+router.use(protect);
 
-router.post("/", createOrderValidator, createOrder);
+// Employee creates orders.
+router.post(
+    "/",
+    authorizeRoles("Employee"),
+    createOrderValidator,
+    createOrder
+);
 
-router.get("/", getOrders);
+// Employee and Kitchen can view orders.
+router.get(
+    "/",
+    authorizeRoles("Employee", "Kitchen"),
+    getOrders
+);
 
-router.get("/:id", getOrderById);
+router.get(
+    "/:id",
+    authorizeRoles("Employee", "Kitchen"),
+    getOrderById
+);
 
-router.patch("/:id", updateOrderValidator, updateOrder);
+// Only Employee can edit or cancel orders.
+router.patch(
+    "/:id",
+    authorizeRoles("Employee"),
+    updateOrderValidator,
+    updateOrder
+);
 
 router.patch(
+    "/:id/cancel",
+    authorizeRoles("Employee"),
+    cancelOrder
+);
+
+// Employee and Kitchen can update order status.
+// Kitchen-specific status restrictions will be enforced in the controller.
+router.patch(
     "/:id/status",
+    authorizeRoles("Employee", "Kitchen"),
     updateOrderStatusValidator,
     updateOrderStatus
 );
-
-router.patch("/:id/cancel", cancelOrder);
 
 export default router;

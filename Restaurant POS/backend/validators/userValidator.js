@@ -2,6 +2,8 @@
 import { body } from "express-validator";
 import validate from "../middleware/validateMiddleware.js";
 
+const allowedRoles = ["MANAGER", "EMPLOYEE", "KITCHEN"];
+
 export const createUserValidator = [
     body("name")
         .trim()
@@ -33,8 +35,8 @@ export const createUserValidator = [
     body("role")
         .trim()
         .customSanitizer((value) => value.toUpperCase())
-        .isIn(["MANAGER", "EMPLOYEE"])
-        .withMessage("Role must be Manager or Employee"),
+        .isIn(allowedRoles)
+        .withMessage("Role must be Manager, Employee or Kitchen"),
 
     validate
 ];
@@ -67,8 +69,8 @@ export const updateUserValidator = [
         .optional()
         .trim()
         .customSanitizer((value) => value.toUpperCase())
-        .isIn(["MANAGER", "EMPLOYEE"])
-        .withMessage("Role must be Manager or Employee"),
+        .isIn(allowedRoles)
+        .withMessage("Role must be Manager, Employee or Kitchen"),
 
     validate
 ];

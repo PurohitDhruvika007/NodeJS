@@ -189,6 +189,7 @@ const releaseTableIfNoActiveOrders = async (tableId, mongoSession) => {
     await table.save({ session: mongoSession });
 };
 
+// Create new order
 export const createOrder = asyncHandler(async (req, res) => {
     const {
         tableId,
@@ -219,7 +220,6 @@ export const createOrder = asyncHandler(async (req, res) => {
                 throw error;
             }
 
-            // An occupied table already has an active customer/order.
             if (table.status === "Occupied") {
                 const error = new Error(
                     "This table is already occupied. Add dishes to its existing order instead."
@@ -234,7 +234,6 @@ export const createOrder = asyncHandler(async (req, res) => {
                 throw error;
             }
 
-            // Extra protection against stale table status.
             const existingActiveOrder = await Order.exists({
                 table: table._id,
                 status: { $nin: ["Completed", "Cancelled"] }
@@ -340,6 +339,7 @@ export const createOrder = asyncHandler(async (req, res) => {
     }
 });
 
+// Get orders
 export const getOrders = asyncHandler(async (req, res) => {
     const { status, paymentStatus, tableId, activeOnly } = req.query;
 
@@ -349,8 +349,25 @@ export const getOrders = asyncHandler(async (req, res) => {
         filter.employee = req.user._id;
     }
 
-    if (status) filter.status = status;
-    if (paymentStatus) filter.paymentStatus = paymentStatus;
+    // Kitchen can only see Pending and Preparing orders.
+    if (req.user.role === "Kitchen") {
+        filter.status = { $in: ["Pending", "Preparing"] };
+
+        // Apply a requested status only when it belongs to the kitchen queue.
+        if (status) {
+            if (!["Pending", "Preparing"].includes(status)) {
+                filter.status = { $in: [] };
+            } else {
+                filter.status = status;
+            }
+        }
+    } else if (status) {
+        filter.status = status;
+    }
+
+    if (paymentStatus) {
+        filter.paymentStatus = paymentStatus;
+    }
 
     if (tableId) {
         if (!mongoose.Types.ObjectId.isValid(tableId)) {
@@ -361,7 +378,8 @@ export const getOrders = asyncHandler(async (req, res) => {
         filter.table = tableId;
     }
 
-    if (activeOnly === "true") {
+    // Do not override Kitchen's restricted queue filter.
+    if (activeOnly === "true" && req.user.role !== "Kitchen") {
         filter.status = { $ne: "Cancelled" };
         filter.paymentStatus = "Unpaid";
     }
@@ -379,6 +397,7 @@ export const getOrders = asyncHandler(async (req, res) => {
     });
 });
 
+// Get single order
 export const getOrderById = asyncHandler(async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         res.status(400);
@@ -400,6 +419,7 @@ export const getOrderById = asyncHandler(async (req, res) => {
     });
 });
 
+// Update order items
 export const updateOrder = asyncHandler(async (req, res) => {
     const { items } = req.body;
 
@@ -444,6 +464,7 @@ export const updateOrder = asyncHandler(async (req, res) => {
     }
 });
 
+// Cancel order
 export const cancelOrder = asyncHandler(async (req, res) => {
     const mongoSession = await mongoose.startSession();
     let cancelledOrder;
@@ -488,19 +509,31 @@ export const cancelOrder = asyncHandler(async (req, res) => {
     }
 });
 
+// Update order status
 export const updateOrderStatus = asyncHandler(async (req, res) => {
     const { status } = req.body;
+
+    const isKitchen = req.user.role === "Kitchen";
+
+    // Kitchen cannot mark orders Completed.
+    const allowedStatuses = isKitchen
+        ? ["Preparing", "Ready"]
+        : ["Preparing", "Ready", "Completed"];
+
+    if (!allowedStatuses.includes(status)) {
+        res.status(403);
+        throw new Error(
+            isKitchen
+                ? "Kitchen can only update orders to Preparing or Ready."
+                : "Invalid order status."
+        );
+    }
 
     const allowedTransitions = {
         Pending: ["Preparing"],
         Preparing: ["Ready"],
         Ready: ["Completed"]
     };
-
-    if (!["Preparing", "Ready", "Completed"].includes(status)) {
-        res.status(400);
-        throw new Error("Invalid order status.");
-    }
 
     const mongoSession = await mongoose.startSession();
     let updatedOrder;

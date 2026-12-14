@@ -24,14 +24,19 @@ function Header({ title = "Dashboard", onMenuClick }) {
     );
 
     const isManager = user?.role === USER_ROLES.MANAGER;
+    const isKitchen = user?.role === "Kitchen";
 
     const profilePath = isManager
         ? "/manager/profile"
-        : "/employee/profile";
+        : isKitchen
+            ? "/kitchen/profile"
+            : "/employee/profile";
 
     const notificationsPath = isManager
         ? "/manager/notifications"
-        : "/employee/notifications";
+        : isKitchen
+            ? "/kitchen/notifications"
+            : "/employee/notifications";
 
     const handleLogout = async () => {
         if (isLoggingOut) return;

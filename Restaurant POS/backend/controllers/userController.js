@@ -17,6 +17,18 @@ const validateUserId = (id) => {
     }
 };
 
+const normalizeRole = (role) => {
+    const normalizedRole = String(role || "").trim().toLowerCase();
+
+    const roles = {
+        manager: "Manager",
+        employee: "Employee",
+        kitchen: "Kitchen"
+    };
+
+    return roles[normalizedRole] || null;
+};
+
 const ensureAnotherActiveManager = async (userId) => {
     const anotherManager = await User.findOne({
         role: "Manager",
@@ -37,7 +49,7 @@ const escapeRegex = (value) => {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 };
 
-// Create Manager or Employee
+// Create Manager, Employee or Kitchen
 export const createUser = asyncHandler(async (req, res) => {
     const { name, email, password, phone, role, isActive } = req.body;
 
@@ -46,9 +58,9 @@ export const createUser = asyncHandler(async (req, res) => {
         throw new Error("Name, email, password and role are required");
     }
 
-    const normalizedRole = String(role).toLowerCase();
+    const normalizedRole = normalizeRole(role);
 
-    if (!["manager", "employee"].includes(normalizedRole)) {
+    if (!normalizedRole) {
         res.status(400);
         throw new Error("Invalid user role");
     }
@@ -59,7 +71,6 @@ export const createUser = asyncHandler(async (req, res) => {
     }
 
     const normalizedEmail = email.toLowerCase().trim();
-
     const normalizedPhone = phone?.trim() || "";
 
     if (normalizedPhone && !/^\d{10}$/.test(normalizedPhone)) {
@@ -81,7 +92,7 @@ export const createUser = asyncHandler(async (req, res) => {
         email: normalizedEmail,
         password,
         ...(normalizedPhone ? { phone: normalizedPhone } : {}),
-        role: normalizedRole === "manager" ? "Manager" : "Employee",
+        role: normalizedRole,
         isActive: typeof isActive === "boolean" ? isActive : true,
         createdBy: req.user._id
     });
@@ -105,25 +116,24 @@ export const getAllUsers = asyncHandler(async (req, res) => {
     const { role, search } = req.query;
 
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+
     const limit = Math.min(
         100,
         Math.max(1, parseInt(req.query.limit, 10) || 20)
     );
 
     const skip = (page - 1) * limit;
-
     const filter = {};
 
     if (role) {
-        const normalizedRole = String(role).toLowerCase();
+        const normalizedRole = normalizeRole(role);
 
-        if (!["manager", "employee"].includes(normalizedRole)) {
+        if (!normalizedRole) {
             res.status(400);
             throw new Error("Invalid user role filter");
         }
 
-        filter.role =
-            normalizedRole === "manager" ? "Manager" : "Employee";
+        filter.role = normalizedRole;
     }
 
     if (search) {
@@ -173,7 +183,7 @@ export const getUserById = asyncHandler(async (req, res) => {
     });
 });
 
-
+// Update user
 export const updateUser = asyncHandler(async (req, res) => {
     validateUserId(req.params.id);
 
@@ -223,20 +233,17 @@ export const updateUser = asyncHandler(async (req, res) => {
     }
 
     if (role !== undefined) {
-        const normalizedRole = String(role).toLowerCase();
+        const newRole = normalizeRole(role);
 
-        if (!["manager", "employee"].includes(normalizedRole)) {
+        if (!newRole) {
             res.status(400);
             throw new Error("Invalid user role");
         }
 
-        const newRole =
-            normalizedRole === "manager" ? "Manager" : "Employee";
-
         if (
             user.role === "Manager" &&
             user.isActive &&
-            newRole === "Employee"
+            newRole !== "Manager"
         ) {
             await ensureAnotherActiveManager(user._id);
         }
@@ -278,7 +285,6 @@ export const updateUser = asyncHandler(async (req, res) => {
         user: updatedUser
     });
 });
-
 
 // Activate or deactivate user
 export const updateUserStatus = asyncHandler(async (req, res) => {
