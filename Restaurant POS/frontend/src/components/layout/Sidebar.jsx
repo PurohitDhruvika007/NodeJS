@@ -9,7 +9,8 @@ import {
     FaUtensils,
     FaChair,
     FaFileInvoice,
-    FaCog
+    FaCog,
+    FaClipboardList
 } from "react-icons/fa";
 
 import {
@@ -45,6 +46,11 @@ const managerMenu = [
         title: "Tables",
         path: "/manager/tables",
         icon: FaChair
+    },
+    {
+        title: "Kitchen Management",
+        path: ROUTES.MANAGER_KITCHEN,
+        icon: FaClipboardList
     },
     {
         title: "Invoices",
@@ -109,11 +115,10 @@ function Sidebar({ isOpen = false, onClose }) {
                 : [];
 
     const isMenuItemActive = (path) => {
-        if (location.pathname === path) {
-            return true;
-        }
-
-        return location.pathname.startsWith(`${path}/`);
+        return (
+            location.pathname === path ||
+            location.pathname.startsWith(`${path}/`)
+        );
     };
 
     return (

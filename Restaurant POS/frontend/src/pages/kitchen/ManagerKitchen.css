@@ -1,0 +1,318 @@
+.manager-kitchen-page {
+    width: 100%;
+    padding: 24px;
+    color: #292b45;
+    font-family: "Poppins", sans-serif;
+}
+
+.manager-kitchen-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 25px;
+}
+
+.manager-kitchen-header h2 {
+    margin: 0 0 6px;
+    font-size: 24px;
+    font-weight: 600;
+}
+
+.manager-kitchen-header p,
+.manager-kitchen-section-header p {
+    margin: 0;
+    color: #85869a;
+    font-size: 13px;
+}
+
+.manager-kitchen-refresh {
+    padding: 10px 20px;
+    border: 1px solid #dedfec;
+    border-radius: 8px;
+    background: #fff;
+    color: #343653;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.manager-kitchen-refresh:hover {
+    background: #f1f0f8;
+    border-color: #7773ad;
+}
+
+.manager-kitchen-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 30px;
+}
+
+.manager-kitchen-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 22px;
+    border: 1px solid #e9e9f0;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.manager-kitchen-stat span {
+    color: #77798e;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.manager-kitchen-stat strong {
+    font-size: 30px;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.manager-kitchen-stat.active strong {
+    color: #d18a28;
+}
+
+.manager-kitchen-stat.completed strong {
+    color: #30966c;
+}
+
+.manager-kitchen-stat.cancelled strong {
+    color: #d65c62;
+}
+
+.manager-kitchen-section {
+    width: 100%;
+}
+
+.manager-kitchen-section-header {
+    margin-bottom: 18px;
+}
+
+.manager-kitchen-section-header h3 {
+    margin: 0 0 5px;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.manager-kitchen-orders {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.manager-kitchen-order-card {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid #e8e8ef;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 3px 12px rgba(30, 30, 60, 0.035);
+}
+
+.manager-kitchen-order-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 17px;
+    border-bottom: 1px solid #ededf2;
+}
+
+.manager-kitchen-token-label {
+    display: block;
+    margin-bottom: 5px;
+    color: #85869a;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.manager-kitchen-order-top h3 {
+    margin: 0;
+    color: #343653;
+    font-size: 23px;
+    font-weight: 600;
+}
+
+.manager-kitchen-order-status,
+.manager-kitchen-item-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 11px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.manager-kitchen-order-status.pending,
+.manager-kitchen-item-status.pending {
+    background: #fff3dc;
+    color: #ad741e;
+}
+
+.manager-kitchen-order-status.preparing,
+.manager-kitchen-item-status.preparing {
+    background: #e9efff;
+    color: #526db4;
+}
+
+.manager-kitchen-order-status.ready,
+.manager-kitchen-item-status.ready {
+    background: #e3f5ec;
+    color: #26865b;
+}
+
+.manager-kitchen-order-info {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 17px;
+    padding: 18px 0;
+    border-bottom: 1px solid #ededf2;
+}
+
+.manager-kitchen-order-info div {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.manager-kitchen-order-info span {
+    color: #898a9c;
+    font-size: 11px;
+}
+
+.manager-kitchen-order-info strong {
+    overflow-wrap: anywhere;
+    color: #37394f;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.manager-kitchen-dishes {
+    padding-top: 17px;
+}
+
+.manager-kitchen-dishes h4 {
+    margin: 0 0 12px;
+    color: #37394f;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.manager-kitchen-dish-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid #f0f0f4;
+}
+
+.manager-kitchen-dish-row:last-child {
+    border-bottom: none;
+    padding-bottom: 0;
+}
+
+.manager-kitchen-dish-name {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.manager-kitchen-dish-name strong {
+    overflow-wrap: anywhere;
+    color: #393b52;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.manager-kitchen-dish-name span {
+    color: #898a9c;
+    font-size: 11px;
+}
+
+.manager-kitchen-empty,
+.manager-kitchen-error {
+    padding: 35px 20px;
+    border: 1px solid #e9e9f0;
+    border-radius: 12px;
+    background: #fff;
+    text-align: center;
+}
+
+.manager-kitchen-empty h3 {
+    margin: 0 0 7px;
+    color: #383a52;
+    font-size: 16px;
+}
+
+.manager-kitchen-empty p {
+    margin: 0;
+    color: #85869a;
+    font-size: 13px;
+}
+
+.manager-kitchen-error {
+    margin-bottom: 18px;
+    color: #c34c54;
+    font-size: 13px;
+}
+
+@media (max-width: 992px) {
+    .manager-kitchen-orders {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 650px) {
+    .manager-kitchen-page {
+        padding: 15px;
+    }
+
+    .manager-kitchen-header {
+        align-items: flex-start;
+    }
+
+    .manager-kitchen-header h2 {
+        font-size: 20px;
+    }
+
+    .manager-kitchen-stats {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .manager-kitchen-stat {
+        padding: 17px;
+    }
+
+    .manager-kitchen-stat strong {
+        font-size: 25px;
+    }
+
+    .manager-kitchen-order-card {
+        padding: 15px;
+    }
+
+    .manager-kitchen-order-info {
+        gap: 14px 10px;
+    }
+}
+
+@media (max-width: 380px) {
+    .manager-kitchen-header {
+        flex-direction: column;
+    }
+
+    .manager-kitchen-order-info {
+        grid-template-columns: 1fr;
+    }
+}

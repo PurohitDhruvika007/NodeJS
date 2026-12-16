@@ -2,9 +2,8 @@
 import asyncHandler from "express-async-handler";
 import User from "../models/User.js";
 import generateToken from "../utils/generateToken.js";
-import bcrypt from "bcryptjs";
 
-// @desc Login Manager or Employee
+// @desc Login Manager, Employee or Kitchen
 // @route POST /api/auth/login
 export const loginUser = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
@@ -15,7 +14,7 @@ export const loginUser = asyncHandler(async (req, res) => {
     }
 
     const user = await User.findOne({
-        email: email.toLowerCase().trim()
+        email: email.trim().toLowerCase()
     }).select("+password");
 
     if (!user || !(await user.comparePassword(password))) {
@@ -26,6 +25,13 @@ export const loginUser = asyncHandler(async (req, res) => {
     if (!user.isActive) {
         res.status(403);
         throw new Error("Your account has been deactivated");
+    }
+
+    const allowedRoles = ["Manager", "Employee", "Kitchen"];
+
+    if (!allowedRoles.includes(user.role)) {
+        res.status(403);
+        throw new Error("Your account role is not authorized");
     }
 
     generateToken(res, user._id);
@@ -90,6 +96,11 @@ export const changePassword = asyncHandler(async (req, res) => {
     }
 
     const user = await User.findById(req.user._id).select("+password");
+
+    if (!user) {
+        res.status(404);
+        throw new Error("User not found");
+    }
 
     const isMatch = await user.comparePassword(currentPassword);
 

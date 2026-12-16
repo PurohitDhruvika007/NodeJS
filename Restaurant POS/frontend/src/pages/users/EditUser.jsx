@@ -12,75 +12,41 @@ import {
 import Loader from "../../components/common/Loader";
 import "./EditUser.css";
 
-function EditUser() {
-    const { id } = useParams();
+function EditUserForm({ selectedUser, id }) {
     const dispatch = useDispatch();
     const navigate = useNavigate();
 
-    const {
-        selectedUser,
-        isLoading,
-        isError,
-        isSuccess,
-        message
-    } = useSelector((state) => state.users);
+    const { isUpdating, isError, message, isSuccess } = useSelector(
+        (state) => state.users
+    );
 
-    const [editState, setEditState] = useState({
-        userId: null,
-        values: {}
-    });
+    const [formData, setFormData] = useState(() => ({
+        name:
+            selectedUser.name ||
+            selectedUser.fullName ||
+            `${selectedUser.firstName || ""} ${selectedUser.lastName || ""}`.trim(),
+        email: selectedUser.email || "",
+        phone: selectedUser.phone || selectedUser.phoneNumber || "",
+        role: String(selectedUser.role || "employee").toLowerCase(),
+        isActive:
+            selectedUser.isActive ??
+            (selectedUser.status === "Active")
+    }));
 
     const [errors, setErrors] = useState({});
 
-    const initialFormData = selectedUser
-        ? {
-            name:
-                selectedUser.name ||
-                selectedUser.fullName ||
-                `${selectedUser.firstName || ""} ${selectedUser.lastName || ""}`.trim(),
-            email: selectedUser.email || "",
-            phone: selectedUser.phone || selectedUser.phoneNumber || "",
-            role: selectedUser.role || "employee",
-            isActive:
-                selectedUser.isActive ??
-                selectedUser.status === "Active"
-        }
-        : {
-            name: "",
-            email: "",
-            phone: "",
-            role: "employee",
-            isActive: true
-        };
-
-    const formData = {
-        ...initialFormData,
-        ...(editState.userId === id ? editState.values : {})
-    };
-
-    useEffect(() => {
-        dispatch(fetchUserById(id));
-
-        return () => {
-            dispatch(resetUserStatus());
-        };
-    }, [dispatch, id]);
-
     useEffect(() => {
         if (isSuccess) {
-            navigate("/manager/employees");
+            navigate("/manager/employees", { replace: true });
         }
     }, [isSuccess, navigate]);
 
     const handleChange = (event) => {
         const { name, value, checked, type } = event.target;
 
-        setEditState((previous) => ({
-            userId: id,
-            values: {
-                ...(previous.userId === id ? previous.values : {}),
-                [name]: type === "checkbox" ? checked : value
-            }
+        setFormData((previous) => ({
+            ...previous,
+            [name]: type === "checkbox" ? checked : value
         }));
 
         setErrors((previous) => ({
@@ -93,75 +59,65 @@ function EditUser() {
         const newErrors = {};
 
         if (!formData.name.trim()) {
-            newErrors.name = "Employee name is required";
+            newErrors.name = "Name is required.";
         }
 
         if (!formData.email.trim()) {
-            newErrors.email = "Email address is required";
+            newErrors.email = "Email address is required.";
         } else if (
-            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())
         ) {
-            newErrors.email = "Enter a valid email address";
+            newErrors.email = "Enter a valid email address.";
         }
 
-        if (!formData.phone.trim()) {
-            newErrors.phone = "Phone number is required";
-        } else if (!/^[0-9]{10}$/.test(formData.phone.trim())) {
-            newErrors.phone = "Enter a valid 10-digit phone number";
+        if (!/^[0-9]{10}$/.test(formData.phone.trim())) {
+            newErrors.phone = "Enter a valid 10-digit phone number.";
+        }
+
+        if (!["manager", "employee", "kitchen"].includes(formData.role)) {
+            newErrors.role = "Select a valid user role.";
         }
 
         setErrors(newErrors);
+
         return Object.keys(newErrors).length === 0;
     };
 
-    const handleSubmit = (event) => {
+    const handleSubmit = async (event) => {
         event.preventDefault();
 
         if (!validateForm()) return;
 
-        dispatch(
-            updateUser({
-                id,
-                userData: {
-                    name: formData.name.trim(),
-                    email: formData.email.trim(),
-                    phone: formData.phone.trim(),
-                    role: formData.role,
-                    isActive: formData.isActive
-                }
-            })
-        );
+        try {
+            await dispatch(
+                updateUser({
+                    id,
+                    userData: {
+                        name: formData.name.trim(),
+                        email: formData.email.trim().toLowerCase(),
+                        phone: formData.phone.trim(),
+                        role: formData.role,
+                        isActive: formData.isActive
+                    }
+                })
+            ).unwrap();
+        } catch {
+            // Error is displayed from Redux state.
+        }
     };
-
-    if (isLoading && !selectedUser) {
-        return <Loader />;
-    }
-
-    if (!selectedUser && isError) {
-        return (
-            <div className="edit-user-page">
-                <div className="edit-user-error">
-                    <h3>Employee not found</h3>
-                    <p>{message || "Unable to load employee details."}</p>
-                    <Link to="/manager/employees" className="edit-user-back">
-                        Back to Employees
-                    </Link>
-                </div>
-            </div>
-        );
-    }
-
-    if (!selectedUser) return null;
 
     return (
         <div className="edit-user-page">
             <div className="edit-user-header">
                 <div>
-                    <h2>Edit Employee</h2>
-                    <p>Update employee information and account status.</p>
+                    <h2>Edit User</h2>
+                    <p>Update user information and account status.</p>
                 </div>
 
-                <Link to="/manager/employees" className="edit-user-back">
+                <Link
+                    to="/manager/employees"
+                    className="edit-user-back"
+                >
                     Back to Employees
                 </Link>
             </div>
@@ -169,21 +125,25 @@ function EditUser() {
             <div className="edit-user-card">
                 <form onSubmit={handleSubmit}>
                     <div className="edit-user-section-title">
-                        <h3>Employee Information</h3>
+                        <h3>User Information</h3>
                         <p>Update the details below.</p>
                     </div>
 
                     <div className="edit-user-form-grid">
                         <div className="edit-user-field">
                             <label htmlFor="name">Full Name</label>
+
                             <input
                                 id="name"
                                 type="text"
                                 name="name"
-                                placeholder="Enter employee name"
+                                placeholder="Enter full name"
                                 value={formData.name}
                                 onChange={handleChange}
+                                maxLength={100}
+                                required
                             />
+
                             {errors.name && (
                                 <span className="edit-user-field-error">
                                     {errors.name}
@@ -193,6 +153,7 @@ function EditUser() {
 
                         <div className="edit-user-field">
                             <label htmlFor="email">Email Address</label>
+
                             <input
                                 id="email"
                                 type="email"
@@ -200,7 +161,9 @@ function EditUser() {
                                 placeholder="Enter email address"
                                 value={formData.email}
                                 onChange={handleChange}
+                                required
                             />
+
                             {errors.email && (
                                 <span className="edit-user-field-error">
                                     {errors.email}
@@ -210,6 +173,7 @@ function EditUser() {
 
                         <div className="edit-user-field">
                             <label htmlFor="phone">Phone Number</label>
+
                             <input
                                 id="phone"
                                 type="tel"
@@ -218,7 +182,11 @@ function EditUser() {
                                 value={formData.phone}
                                 onChange={handleChange}
                                 maxLength={10}
+                                minLength={10}
+                                inputMode="numeric"
+                                required
                             />
+
                             {errors.phone && (
                                 <span className="edit-user-field-error">
                                     {errors.phone}
@@ -227,16 +195,25 @@ function EditUser() {
                         </div>
 
                         <div className="edit-user-field">
-                            <label htmlFor="role">Role</label>
+                            <label htmlFor="role">User Role</label>
+
                             <select
                                 id="role"
                                 name="role"
                                 value={formData.role}
                                 onChange={handleChange}
+                                required
                             >
                                 <option value="employee">Employee</option>
                                 <option value="manager">Manager</option>
+                                <option value="kitchen">Kitchen</option>
                             </select>
+
+                            {errors.role && (
+                                <span className="edit-user-field-error">
+                                    {errors.role}
+                                </span>
+                            )}
                         </div>
                     </div>
 
@@ -245,8 +222,8 @@ function EditUser() {
                             <h4>Account Status</h4>
                             <p>
                                 {formData.isActive
-                                    ? "Employee account is active."
-                                    : "Employee account is inactive."}
+                                    ? "User account is active."
+                                    : "User account is inactive."}
                             </p>
                         </div>
 
@@ -257,13 +234,14 @@ function EditUser() {
                                 checked={formData.isActive}
                                 onChange={handleChange}
                             />
-                            <span className="edit-user-slider"></span>
+
+                            <span className="edit-user-slider" />
                         </label>
                     </div>
 
                     {isError && (
                         <div className="edit-user-error-message">
-                            {message || "Unable to update employee."}
+                            {message || "Unable to update user."}
                         </div>
                     )}
 
@@ -278,14 +256,64 @@ function EditUser() {
                         <button
                             type="submit"
                             className="edit-user-submit"
-                            disabled={isLoading}
+                            disabled={isUpdating}
                         >
-                            {isLoading ? "Updating..." : "Update Employee"}
+                            {isUpdating ? "Updating..." : "Update User"}
                         </button>
                     </div>
                 </form>
             </div>
         </div>
+    );
+}
+
+function EditUser() {
+    const { id } = useParams();
+    const dispatch = useDispatch();
+
+    const {
+        selectedUser,
+        isLoading,
+        isError,
+        message
+    } = useSelector((state) => state.users);
+
+    useEffect(() => {
+        dispatch(fetchUserById(id));
+
+        return () => {
+            dispatch(resetUserStatus());
+        };
+    }, [dispatch, id]);
+
+    if (isLoading || !selectedUser || selectedUser._id !== id) {
+        if (isError) {
+            return (
+                <div className="edit-user-page">
+                    <div className="edit-user-error">
+                        <h3>User not found</h3>
+                        <p>{message || "Unable to load user details."}</p>
+
+                        <Link
+                            to="/manager/employees"
+                            className="edit-user-back"
+                        >
+                            Back to Employees
+                        </Link>
+                    </div>
+                </div>
+            );
+        }
+
+        return <Loader />;
+    }
+
+    return (
+        <EditUserForm
+            key={id}
+            id={id}
+            selectedUser={selectedUser}
+        />
     );
 }
 

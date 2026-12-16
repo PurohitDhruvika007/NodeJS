@@ -10,19 +10,28 @@ import "./MainLayout.css";
 const pageTitles = {
     "/manager/dashboard": "Manager Dashboard",
     "/employee/dashboard": "Employee Dashboard",
+
     "/manager/employees": "Employees",
     "/manager/categories": "Categories",
     "/manager/dishes": "Dishes",
     "/manager/tables": "Tables",
     "/employee/tables": "Tables",
+
     "/manager/invoices": "Invoices",
     "/manager/settings": "Settings",
+    "/manager/kitchen": "Kitchen Management",
+
+    "/employee/waiting-list": "Waiting List",
+    "/employee/orders": "Orders",
+    "/kitchen/orders": "Kitchen Orders",
+
     "/manager/notifications": "Notifications",
     "/employee/notifications": "Notifications",
+    "/kitchen/notifications": "Notifications",
+
     "/manager/profile": "My Profile",
     "/employee/profile": "My Profile",
-    "/employee/waiting-list": "Waiting List",
-    "/employee/orders": "Orders"
+    "/kitchen/profile": "My Profile"
 };
 
 function getPageTitle(pathname, defaultTitle) {

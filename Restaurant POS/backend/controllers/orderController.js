@@ -8,17 +8,25 @@ import Payment from "../models/Payment.js";
 import Dish from "../models/Dish.js";
 import Table from "../models/Table.js";
 import WaitingList from "../models/WaitingList.js";
+import User from "../models/User.js";
+import Notification from "../models/Notification.js";
 
-import { notifyManagers } from "../services/notificationService.js";
+import {
+    notifyManagers,
+    notifyEmployees
+} from "../services/notificationService.js";
 
-const generateOrderId = () =>
-    `ORD-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+const generateOrderId = () => {
+    return `ORD-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+};
 
-const getPopulatedOrder = async (id) =>
-    Order.findById(id)
+const getPopulatedOrder = async (id) => {
+    return Order.findById(id)
         .populate("employee", "name email")
         .populate("table")
-        .populate("items.dish");
+        .populate("items.dish")
+        .populate("kitchenItems.dish");
+};
 
 const checkOrderAccess = (order, user) => {
     const employeeId = order.employee?._id || order.employee;
@@ -136,17 +144,123 @@ const calculateOrderItems = async (items, mongoSession) => {
     };
 };
 
-const notifyOrder = async (title, message, relatedId) => {
+const sendNotification = async ({
+    recipients,
+    title,
+    message,
+    type = "New Order",
+    relatedId
+}) => {
     try {
-        await notifyManagers({
+        if (!title || !message || !type) return;
+
+        const users = await User.find({
+            role: { $in: recipients },
+            isActive: true
+        }).select("_id");
+
+        if (!users.length) return;
+
+        await Notification.insertMany(
+            users.map((user) => ({
+                recipient: user._id,
+                title,
+                message,
+                type,
+                relatedId: relatedId || null
+            }))
+        );
+    } catch (error) {
+        console.error("Order notification error:", error.message);
+    }
+};
+
+const notifyOrder = async (title, message, relatedId) => {
+    await Promise.all([
+        notifyManagers({ title, message, type: "New Order", relatedId })
+            .catch((error) => console.error("Manager notification error:", error.message)),
+        sendNotification({
+            recipients: ["Kitchen"],
             title,
             message,
             type: "New Order",
             relatedId
-        });
-    } catch (error) {
-        console.error("Order notification error:", error.message);
+        })
+    ]);
+};
+
+const reconcileKitchenItems = (order, newItems) => {
+    if (!Array.isArray(order.kitchenItems)) {
+        order.kitchenItems = [];
     }
+
+    const oldKitchenItems = order.kitchenItems;
+
+    const dishIds = new Set([
+        ...oldKitchenItems.map((item) => String(item.dish || "")),
+        ...newItems.map((item) => String(item.dish || ""))
+    ]);
+
+    for (const dishId of dishIds) {
+        const targetItem = newItems.find(
+            (item) => String(item.dish) === dishId
+        );
+
+        const targetQuantity = targetItem?.quantity || 0;
+
+        const existingItems = oldKitchenItems.filter(
+            (item) => String(item.dish || "") === dishId
+        );
+
+        const currentQuantity = existingItems.reduce(
+            (total, item) => total + Number(item.quantity || 0),
+            0
+        );
+
+        if (targetQuantity > currentQuantity) {
+            const addedQuantity = targetQuantity - currentQuantity;
+
+            order.kitchenItems.push({
+                dish: targetItem.dish,
+                name: targetItem.name,
+                quantity: addedQuantity,
+                status: "Pending",
+                createdAt: new Date()
+            });
+
+            continue;
+        }
+
+        if (targetQuantity < currentQuantity) {
+            let quantityToRemove = currentQuantity - targetQuantity;
+
+            const removalPriority = ["Pending", "Preparing", "Ready"];
+
+            for (const status of removalPriority) {
+                for (const kitchenItem of existingItems) {
+                    if (
+                        quantityToRemove <= 0 ||
+                        kitchenItem.status !== status
+                    ) {
+                        continue;
+                    }
+
+                    const availableQuantity = Number(kitchenItem.quantity || 0);
+                    const removeQuantity = Math.min(
+                        availableQuantity,
+                        quantityToRemove
+                    );
+
+                    kitchenItem.quantity -= removeQuantity;
+                    quantityToRemove -= removeQuantity;
+                }
+            }
+        }
+    }
+
+    order.kitchenItems = order.kitchenItems.filter(
+        (item) => Number(item.quantity) > 0
+    );
 };
 
 const releaseTableIfNoActiveOrders = async (tableId, mongoSession) => {
@@ -189,7 +303,6 @@ const releaseTableIfNoActiveOrders = async (tableId, mongoSession) => {
     await table.save({ session: mongoSession });
 };
 
-// Create new order
 export const createOrder = asyncHandler(async (req, res) => {
     const {
         tableId,
@@ -211,45 +324,13 @@ export const createOrder = asyncHandler(async (req, res) => {
         await mongoSession.withTransaction(async () => {
             const table = await Table.findOne({
                 _id: tableId,
-                isActive: true
+                isActive: true,
+                status: { $in: ["Available", "Reserved", "Occupied"] }
             }).session(mongoSession);
 
             if (!table) {
                 const error = new Error("Selected table is not available.");
                 error.statusCode = 400;
-                throw error;
-            }
-
-            if (table.status === "Occupied") {
-                const error = new Error(
-                    "This table is already occupied. Add dishes to its existing order instead."
-                );
-                error.statusCode = 409;
-                throw error;
-            }
-
-            if (!["Available", "Reserved"].includes(table.status)) {
-                const error = new Error("Selected table is not available.");
-                error.statusCode = 400;
-                throw error;
-            }
-
-            const existingActiveOrder = await Order.exists({
-                table: table._id,
-                status: { $nin: ["Completed", "Cancelled"] }
-            }).session(mongoSession);
-
-            const completedUnpaidOrder = await Order.exists({
-                table: table._id,
-                status: "Completed",
-                paymentStatus: "Unpaid"
-            }).session(mongoSession);
-
-            if (existingActiveOrder || completedUnpaidOrder) {
-                const error = new Error(
-                    "This table already has an active or unpaid order."
-                );
-                error.statusCode = 409;
                 throw error;
             }
 
@@ -283,14 +364,6 @@ export const createOrder = asyncHandler(async (req, res) => {
                     throw error;
                 }
 
-                if (count > waitingEntry.customerCount) {
-                    const error = new Error(
-                        "Customer count exceeds the reserved customer's party size."
-                    );
-                    error.statusCode = 400;
-                    throw error;
-                }
-
                 waitingEntry.status = "Seated";
                 waitingEntry.seatedAt = new Date();
 
@@ -298,6 +371,14 @@ export const createOrder = asyncHandler(async (req, res) => {
             }
 
             const calculated = await calculateOrderItems(items, mongoSession);
+
+            const kitchenItems = calculated.items.map((item) => ({
+                dish: item.dish,
+                name: item.name,
+                quantity: item.quantity,
+                status: "Pending",
+                createdAt: new Date()
+            }));
 
             const [order] = await Order.create(
                 [{
@@ -308,6 +389,7 @@ export const createOrder = asyncHandler(async (req, res) => {
                     customerPhone: customerPhone?.trim() || "",
                     customerCount: count,
                     ...calculated,
+                    kitchenItems,
                     amountPaid: 0,
                     paymentStatus: "Unpaid",
                     status: "Pending"
@@ -339,7 +421,6 @@ export const createOrder = asyncHandler(async (req, res) => {
     }
 });
 
-// Get orders
 export const getOrders = asyncHandler(async (req, res) => {
     const { status, paymentStatus, tableId, activeOnly } = req.query;
 
@@ -349,25 +430,8 @@ export const getOrders = asyncHandler(async (req, res) => {
         filter.employee = req.user._id;
     }
 
-    // Kitchen can only see Pending and Preparing orders.
-    if (req.user.role === "Kitchen") {
-        filter.status = { $in: ["Pending", "Preparing"] };
-
-        // Apply a requested status only when it belongs to the kitchen queue.
-        if (status) {
-            if (!["Pending", "Preparing"].includes(status)) {
-                filter.status = { $in: [] };
-            } else {
-                filter.status = status;
-            }
-        }
-    } else if (status) {
-        filter.status = status;
-    }
-
-    if (paymentStatus) {
-        filter.paymentStatus = paymentStatus;
-    }
+    if (status) filter.status = status;
+    if (paymentStatus) filter.paymentStatus = paymentStatus;
 
     if (tableId) {
         if (!mongoose.Types.ObjectId.isValid(tableId)) {
@@ -378,8 +442,7 @@ export const getOrders = asyncHandler(async (req, res) => {
         filter.table = tableId;
     }
 
-    // Do not override Kitchen's restricted queue filter.
-    if (activeOnly === "true" && req.user.role !== "Kitchen") {
+    if (activeOnly === "true") {
         filter.status = { $ne: "Cancelled" };
         filter.paymentStatus = "Unpaid";
     }
@@ -388,6 +451,7 @@ export const getOrders = asyncHandler(async (req, res) => {
         .populate("employee", "name email")
         .populate("table")
         .populate("items.dish")
+        .populate("kitchenItems.dish")
         .sort({ createdAt: -1 });
 
     res.status(200).json({
@@ -397,7 +461,6 @@ export const getOrders = asyncHandler(async (req, res) => {
     });
 });
 
-// Get single order
 export const getOrderById = asyncHandler(async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         res.status(400);
@@ -419,12 +482,12 @@ export const getOrderById = asyncHandler(async (req, res) => {
     });
 });
 
-// Update order items
 export const updateOrder = asyncHandler(async (req, res) => {
     const { items } = req.body;
 
     const mongoSession = await mongoose.startSession();
     let updatedOrder;
+    let hasNewKitchenItems = false;
 
     try {
         await mongoSession.withTransaction(async () => {
@@ -442,6 +505,20 @@ export const updateOrder = asyncHandler(async (req, res) => {
 
             const calculated = await calculateOrderItems(items, mongoSession);
 
+            const previousKitchenQuantity = (order.kitchenItems || []).reduce(
+                (total, item) => total + Number(item.quantity || 0),
+                0
+            );
+
+            reconcileKitchenItems(order, calculated.items);
+
+            const currentKitchenQuantity = (order.kitchenItems || []).reduce(
+                (total, item) => total + Number(item.quantity || 0),
+                0
+            );
+
+            hasNewKitchenItems = currentKitchenQuantity > previousKitchenQuantity;
+
             order.items = calculated.items;
             order.subtotal = calculated.subtotal;
             order.gstAmount = calculated.gstAmount;
@@ -451,6 +528,16 @@ export const updateOrder = asyncHandler(async (req, res) => {
 
             updatedOrder = order;
         });
+
+        if (hasNewKitchenItems) {
+            await sendNotification({
+                recipients: ["Kitchen"],
+                title: "Order Updated",
+                message: `New items have been added to order ${updatedOrder.orderId}.`,
+                type: "New Order",
+                relatedId: updatedOrder._id
+            });
+        }
 
         const populatedOrder = await getPopulatedOrder(updatedOrder._id);
 
@@ -464,7 +551,6 @@ export const updateOrder = asyncHandler(async (req, res) => {
     }
 });
 
-// Cancel order
 export const cancelOrder = asyncHandler(async (req, res) => {
     const mongoSession = await mongoose.startSession();
     let cancelledOrder;
@@ -509,31 +595,19 @@ export const cancelOrder = asyncHandler(async (req, res) => {
     }
 });
 
-// Update order status
 export const updateOrderStatus = asyncHandler(async (req, res) => {
     const { status } = req.body;
-
-    const isKitchen = req.user.role === "Kitchen";
-
-    // Kitchen cannot mark orders Completed.
-    const allowedStatuses = isKitchen
-        ? ["Preparing", "Ready"]
-        : ["Preparing", "Ready", "Completed"];
-
-    if (!allowedStatuses.includes(status)) {
-        res.status(403);
-        throw new Error(
-            isKitchen
-                ? "Kitchen can only update orders to Preparing or Ready."
-                : "Invalid order status."
-        );
-    }
 
     const allowedTransitions = {
         Pending: ["Preparing"],
         Preparing: ["Ready"],
         Ready: ["Completed"]
     };
+
+    if (!["Preparing", "Ready", "Completed"].includes(status)) {
+        res.status(400);
+        throw new Error("Invalid order status.");
+    }
 
     const mongoSession = await mongoose.startSession();
     let updatedOrder;
@@ -560,7 +634,6 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
             }
 
             order.status = status;
-
             await order.save({ session: mongoSession });
 
             updatedOrder = order;
@@ -582,4 +655,82 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
     } finally {
         await mongoSession.endSession();
     }
+});
+
+export const updateKitchenItemStatus = asyncHandler(async (req, res) => {
+    const { itemId } = req.params;
+    const { status } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        res.status(400);
+        throw new Error("Invalid order ID.");
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(itemId)) {
+        res.status(400);
+        throw new Error("Invalid kitchen item ID.");
+    }
+
+    const allowedTransitions = {
+        Pending: ["Preparing"],
+        Preparing: ["Ready"]
+    };
+
+    if (!["Preparing", "Ready"].includes(status)) {
+        res.status(400);
+        throw new Error("Invalid kitchen item status.");
+    }
+
+    const order = await Order.findById(req.params.id);
+
+    if (!order) {
+        res.status(404);
+        throw new Error("Order not found.");
+    }
+
+    if (order.status === "Cancelled") {
+        res.status(400);
+        throw new Error("Cancelled orders cannot be updated.");
+    }
+
+    const kitchenItem = order.kitchenItems.id(itemId);
+
+    if (!kitchenItem) {
+        res.status(404);
+        throw new Error("Kitchen item not found.");
+    }
+
+    if (!allowedTransitions[kitchenItem.status]?.includes(status)) {
+        res.status(400);
+        throw new Error(
+            `Cannot change kitchen item status from ${kitchenItem.status} to ${status}.`
+        );
+    }
+
+    kitchenItem.status = status;
+
+    if (status === "Ready") {
+        kitchenItem.readyAt = new Date();
+    }
+
+    await order.save();
+
+    if (status === "Ready") {
+        await notifyEmployees({
+            title: "Order Item Ready",
+            message: `${kitchenItem.name} is ready for order ${order.orderId}.`,
+            type: "Order Status",
+            relatedId: order._id
+        }).catch((error) => {
+            console.error("Employee notification error:", error.message);
+        });
+    }
+
+    const populatedOrder = await getPopulatedOrder(order._id);
+
+    res.status(200).json({
+        success: true,
+        message: `Kitchen item marked as ${status}.`,
+        order: populatedOrder
+    });
 });

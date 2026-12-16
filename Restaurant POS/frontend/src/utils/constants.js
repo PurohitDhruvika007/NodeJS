@@ -9,11 +9,11 @@ export const ROUTES = {
     LOGIN: "/login",
 
     MANAGER_DASHBOARD: "/manager/dashboard",
+    MANAGER_KITCHEN: "/manager/kitchen",
+
     EMPLOYEE_DASHBOARD: "/employee/dashboard",
 
-    KITCHEN_ORDERS: "/kitchen/orders",
-    KITCHEN_NOTIFICATIONS: "/kitchen/notifications",
-    KITCHEN_PROFILE: "/kitchen/profile"
+    KITCHEN_ORDERS: "/kitchen/orders"
 };
 
 export const API_CONFIG = {

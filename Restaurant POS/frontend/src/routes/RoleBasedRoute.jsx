@@ -36,19 +36,18 @@ function RoleBasedRoute({ allowedRoles = [], children }) {
     }
 
     if (!allowedRoles.includes(user.role)) {
-        let redirectPath = ROUTES.LOGIN;
-
-        if (user.role === USER_ROLES.MANAGER) {
-            redirectPath = ROUTES.MANAGER_DASHBOARD;
-        } else if (user.role === USER_ROLES.EMPLOYEE) {
-            redirectPath = ROUTES.EMPLOYEE_DASHBOARD;
-        } else if (user.role === USER_ROLES.KITCHEN) {
-            redirectPath = ROUTES.KITCHEN_ORDERS;
-        }
+        const dashboardPath =
+            user.role === USER_ROLES.MANAGER
+                ? ROUTES.MANAGER_DASHBOARD
+                : user.role === USER_ROLES.EMPLOYEE
+                    ? ROUTES.EMPLOYEE_DASHBOARD
+                    : user.role === USER_ROLES.KITCHEN
+                        ? "/kitchen/orders"
+                        : ROUTES.LOGIN;
 
         return (
             <Navigate
-                to={redirectPath}
+                to={dashboardPath}
                 replace
             />
         );

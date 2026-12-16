@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const orderItemSchema = new mongoose.Schema(
@@ -46,6 +45,41 @@ const orderItemSchema = new mongoose.Schema(
         }
     },
     { _id: false }
+);
+
+const kitchenItemSchema = new mongoose.Schema(
+    {
+        dish: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Dish",
+            default: null
+        },
+        name: {
+            type: String,
+            required: true,
+            trim: true
+        },
+        quantity: {
+            type: Number,
+            required: true,
+            min: 1,
+            max: 100
+        },
+        status: {
+            type: String,
+            enum: ["Pending", "Preparing", "Ready"],
+            default: "Pending"
+        },
+        createdAt: {
+            type: Date,
+            default: Date.now
+        },
+        readyAt: {
+            type: Date,
+            default: null
+        }
+    },
+    { timestamps: true }
 );
 
 const orderSchema = new mongoose.Schema(
@@ -96,6 +130,11 @@ const orderSchema = new mongoose.Schema(
             }
         },
 
+        kitchenItems: {
+            type: [kitchenItemSchema],
+            default: []
+        },
+
         subtotal: {
             type: Number,
             required: true,
@@ -144,6 +183,7 @@ const orderSchema = new mongoose.Schema(
 orderSchema.index({ employee: 1, createdAt: -1 });
 orderSchema.index({ table: 1, status: 1 });
 orderSchema.index({ paymentStatus: 1, status: 1 });
+orderSchema.index({ "kitchenItems.status": 1, createdAt: -1 });
 
 const Order = mongoose.model("Order", orderSchema);
 

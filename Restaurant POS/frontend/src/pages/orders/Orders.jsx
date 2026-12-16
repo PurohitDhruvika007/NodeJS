@@ -38,18 +38,8 @@ const getNextStatuses = (status) => {
     return transitions[status] || [];
 };
 
-const isPaidOrder = (order) => {
-    return (
-        order.paymentStatus === "Paid" ||
-        order.payment?.status === "Success"
-    );
-};
-
 const isVisibleInActiveOrders = (order) => {
-    return !(
-        order.status === "Completed" &&
-        isPaidOrder(order)
-    );
+    return ["Pending", "Preparing", "Ready"].includes(order.status);
 };
 
 const Orders = () => {
@@ -162,8 +152,9 @@ const Orders = () => {
 
         try {
             await dispatch(cancelOrder(order._id)).unwrap();
-        } catch {
-            // Redux state displays the error.
+            await dispatch(fetchOrders()).unwrap();
+        } catch (error) {
+            console.error("Order cancellation failed:", error);
         } finally {
             setProcessingOrderId("");
         }
@@ -187,8 +178,10 @@ const Orders = () => {
                     status
                 })
             ).unwrap();
-        } catch {
-            // Redux state displays the error.
+
+            await dispatch(fetchOrders()).unwrap();
+        } catch (error) {
+            console.error("Order status update failed:", error);
         } finally {
             setProcessingOrderId("");
         }
@@ -304,19 +297,17 @@ const Orders = () => {
                             setStatusFilter(event.target.value)
                         }
                     >
-                        <option value="All">All Status</option>
+                        <option value="All">All Active Orders</option>
                         <option value="Pending">Pending</option>
                         <option value="Preparing">Preparing</option>
                         <option value="Ready">Ready</option>
-                        <option value="Completed">Completed</option>
-                        <option value="Cancelled">Cancelled</option>
                     </select>
                 </div>
 
                 {filteredOrders.length === 0 ? (
                     <div className="orders-empty">
                         <FaShoppingBag />
-                        <h3>No Orders Found</h3>
+                        <h3>No Active Orders Found</h3>
                         <p>
                             {activeOrders.length === 0
                                 ? "There are no active orders available."

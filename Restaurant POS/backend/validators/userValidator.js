@@ -2,7 +2,7 @@
 import { body } from "express-validator";
 import validate from "../middleware/validateMiddleware.js";
 
-const allowedRoles = ["MANAGER", "EMPLOYEE", "KITCHEN"];
+const validRoles = ["Manager", "Employee", "Kitchen"];
 
 export const createUserValidator = [
     body("name")
@@ -27,15 +27,16 @@ export const createUserValidator = [
         .withMessage("Password must be at least 8 characters"),
 
     body("phone")
-        .optional({ checkFalsy: true })
         .trim()
+        .notEmpty()
+        .withMessage("Phone number is required")
         .matches(/^[0-9]{10}$/)
         .withMessage("Phone number must contain exactly 10 digits"),
 
     body("role")
-        .trim()
-        .customSanitizer((value) => value.toUpperCase())
-        .isIn(allowedRoles)
+        .notEmpty()
+        .withMessage("Role is required")
+        .isIn(validRoles)
         .withMessage("Role must be Manager, Employee or Kitchen"),
 
     validate
@@ -60,17 +61,20 @@ export const updateUserValidator = [
         .normalizeEmail(),
 
     body("phone")
-        .optional({ checkFalsy: true })
+        .optional()
         .trim()
         .matches(/^[0-9]{10}$/)
         .withMessage("Phone number must contain exactly 10 digits"),
 
     body("role")
         .optional()
-        .trim()
-        .customSanitizer((value) => value.toUpperCase())
-        .isIn(allowedRoles)
+        .isIn(validRoles)
         .withMessage("Role must be Manager, Employee or Kitchen"),
+
+    body("isActive")
+        .optional()
+        .isBoolean()
+        .withMessage("Account status must be true or false"),
 
     validate
 ];

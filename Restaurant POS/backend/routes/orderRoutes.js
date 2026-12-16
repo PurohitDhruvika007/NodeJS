@@ -7,7 +7,8 @@ import {
     getOrderById,
     updateOrder,
     cancelOrder,
-    updateOrderStatus
+    updateOrderStatus,
+    updateKitchenItemStatus
 } from "../controllers/orderController.js";
 
 import {
@@ -23,7 +24,28 @@ const router = express.Router();
 
 router.use(protect);
 
-// Employee creates orders.
+// Employee and Kitchen can view orders.
+// Manager access is retained for existing management workflows.
+router.get(
+    "/",
+    authorizeRoles("Manager", "Employee", "Kitchen"),
+    getOrders
+);
+
+router.get(
+    "/:id",
+    authorizeRoles("Manager", "Employee", "Kitchen"),
+    getOrderById
+);
+
+// Kitchen can update only individual kitchen item status.
+router.patch(
+    "/:id/kitchen-items/:itemId/status",
+    authorizeRoles("Kitchen"),
+    updateKitchenItemStatus
+);
+
+// Employee order operations.
 router.post(
     "/",
     authorizeRoles("Employee"),
@@ -31,20 +53,6 @@ router.post(
     createOrder
 );
 
-// Employee and Kitchen can view orders.
-router.get(
-    "/",
-    authorizeRoles("Employee", "Kitchen"),
-    getOrders
-);
-
-router.get(
-    "/:id",
-    authorizeRoles("Employee", "Kitchen"),
-    getOrderById
-);
-
-// Only Employee can edit or cancel orders.
 router.patch(
     "/:id",
     authorizeRoles("Employee"),
@@ -53,18 +61,16 @@ router.patch(
 );
 
 router.patch(
+    "/:id/status",
+    authorizeRoles("Employee"),
+    updateOrderStatusValidator,
+    updateOrderStatus
+);
+
+router.patch(
     "/:id/cancel",
     authorizeRoles("Employee"),
     cancelOrder
-);
-
-// Employee and Kitchen can update order status.
-// Kitchen-specific status restrictions will be enforced in the controller.
-router.patch(
-    "/:id/status",
-    authorizeRoles("Employee", "Kitchen"),
-    updateOrderStatusValidator,
-    updateOrderStatus
 );
 
 export default router;

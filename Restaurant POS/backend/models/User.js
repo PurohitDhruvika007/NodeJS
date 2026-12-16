@@ -30,7 +30,11 @@ const userSchema = new mongoose.Schema(
         phone: {
             type: String,
             trim: true,
-            required: [true, "Phone number is required"]
+            required: [true, "Phone number is required"],
+            validate: {
+                validator: (value) => /^[0-9]{10}$/.test(value),
+                message: "Phone number must contain exactly 10 digits"
+            }
         },
 
         role: {

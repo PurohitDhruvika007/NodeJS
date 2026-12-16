@@ -24,7 +24,7 @@ function Header({ title = "Dashboard", onMenuClick }) {
     );
 
     const isManager = user?.role === USER_ROLES.MANAGER;
-    const isKitchen = user?.role === "Kitchen";
+    const isKitchen = user?.role === USER_ROLES.KITCHEN;
 
     const profilePath = isManager
         ? "/manager/profile"

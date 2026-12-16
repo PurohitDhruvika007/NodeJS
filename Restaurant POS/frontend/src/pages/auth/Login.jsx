@@ -36,16 +36,24 @@ function Login() {
     }, [dispatch]);
 
     useEffect(() => {
-        if (!isAuthenticated || !user?.role) {
-            return;
-        }
+        if (!isAuthenticated || !user?.role) return;
 
-        if (user.role === USER_ROLES.MANAGER) {
-            navigate(ROUTES.MANAGER_DASHBOARD, { replace: true });
-        } else if (user.role === USER_ROLES.EMPLOYEE) {
-            navigate(ROUTES.EMPLOYEE_DASHBOARD, { replace: true });
-        } else {
-            navigate(ROUTES.LOGIN, { replace: true });
+        switch (user.role) {
+            case USER_ROLES.MANAGER:
+                navigate(ROUTES.MANAGER_DASHBOARD, { replace: true });
+                break;
+
+            case USER_ROLES.EMPLOYEE:
+                navigate(ROUTES.EMPLOYEE_DASHBOARD, { replace: true });
+                break;
+
+            case USER_ROLES.KITCHEN:
+                navigate("/kitchen/orders", { replace: true });
+                break;
+
+            default:
+                navigate(ROUTES.LOGIN, { replace: true });
+                break;
         }
     }, [isAuthenticated, user, navigate]);
 
@@ -87,13 +95,10 @@ function Login() {
 
         try {
             await dispatch(
-                loginUser({
-                    email,
-                    password
-                })
+                loginUser({ email, password })
             ).unwrap();
-        } catch {
-            // Redux manages and displays the login error.
+        } catch (error) {
+            console.error("Login failed:", error);
         }
     };
 
@@ -113,9 +118,7 @@ function Login() {
 
                     <form onSubmit={handleSubmit}>
                         <div className="login-form-group">
-                            <label htmlFor="email">
-                                Email Address
-                            </label>
+                            <label htmlFor="email">Email Address</label>
 
                             <input
                                 type="email"
@@ -131,9 +134,7 @@ function Login() {
                         </div>
 
                         <div className="login-form-group">
-                            <label htmlFor="password">
-                                Password
-                            </label>
+                            <label htmlFor="password">Password</label>
 
                             <input
                                 type="password"
@@ -149,10 +150,7 @@ function Login() {
                         </div>
 
                         {(validationError || isError) && (
-                            <div
-                                className="login-error"
-                                role="alert"
-                            >
+                            <div className="login-error" role="alert">
                                 {validationError || message || "Unable to sign in. Please try again."}
                             </div>
                         )}
