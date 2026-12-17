@@ -17,6 +17,9 @@ import waitingListRoutes from "./routes/waitingListRoutes.js";
 import invoiceRoutes from "./routes/invoiceRoutes.js";
 import restaurantSettingsRoutes from "./routes/restaurantSettingsRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
+import advertisementRoutes from "./routes/advertisementRoutes.js";
+import publicMenuRoutes from "./routes/publicMenuRoutes.js";
+import publicOrderRoutes from "./routes/publicOrderRoutes.js";
 
 import {
     notFound,
@@ -56,19 +59,55 @@ app.use(async (req, res, next) => {
     }
 });
 
+// Authentication
 app.use("/api/auth", authRoutes);
+
+// Dashboard
 app.use("/api/dashboard", dashboardRoutes);
+
+// Categories
 app.use("/api/categories", categoryRoutes);
+
+// Users
 app.use("/api/users", userRoutes);
+
+// Dishes
 app.use("/api/dishes", dishRoutes);
+
+// Tables
 app.use("/api/tables", tableRoutes);
+
+// Orders
 app.use("/api/orders", orderRoutes);
+
+// Payments
 app.use("/api/payments", paymentRoutes);
+
+// Waiting List
 app.use("/api/waiting-list", waitingListRoutes);
+
+// Invoices
 app.use("/api/invoices", invoiceRoutes);
+
+// Restaurant Settings
 app.use("/api/restaurant-settings", restaurantSettingsRoutes);
+
+// Notifications
 app.use("/api/notifications", notificationRoutes);
 
+// Advertisements
+app.use("/api/advertisements", advertisementRoutes);
+
+// Public Menu
+app.use("/api/public/menu", publicMenuRoutes);
+
+// Public Tables
+app.use("/api/public", publicMenuRoutes);
+
+// Public Orders
+app.use("/api/public/orders", publicOrderRoutes);
+
+// API Health Check
 app.get("/", (req, res) => {
     res.status(200).json({
         success: true,
@@ -76,6 +115,7 @@ app.get("/", (req, res) => {
     });
 });
 
+// Error Handling
 app.use(notFound);
 app.use(errorHandler);
 

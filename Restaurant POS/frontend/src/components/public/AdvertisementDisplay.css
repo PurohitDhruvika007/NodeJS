@@ -1,0 +1,124 @@
+.public-advertisement {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-height: 450px;
+    overflow: hidden;
+    border-radius: 18px;
+    background: #252525;
+    color: #fff;
+}
+
+.public-ad-media {
+    position: absolute;
+    inset: 0;
+}
+
+.public-ad-media img,
+.public-ad-media video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.public-ad-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    padding: 35px;
+    background: linear-gradient(0deg,
+            rgba(0, 0, 0, 0.82),
+            rgba(0, 0, 0, 0.05) 75%);
+}
+
+.public-ad-content {
+    max-width: 100%;
+}
+
+.public-ad-label {
+    display: inline-block;
+    margin-bottom: 12px;
+    padding: 7px 13px;
+    border-radius: 5px;
+    background: #f2eee7;
+    color: #292929;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+}
+
+.public-ad-content h2 {
+    margin: 0 0 12px;
+    font-size: clamp(25px, 3vw, 42px);
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.public-ad-content p {
+    margin: 0;
+    max-width: 450px;
+    font-size: 15px;
+    line-height: 1.6;
+    color: #f1f1f1;
+}
+
+.public-ad-dots {
+    position: absolute;
+    right: 25px;
+    bottom: 25px;
+    display: flex;
+    gap: 8px;
+}
+
+.public-ad-dots button {
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.5);
+    cursor: pointer;
+}
+
+.public-ad-dots button.active {
+    width: 25px;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.public-ad-loading,
+.public-ad-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 25px;
+    text-align: center;
+}
+
+.public-ad-empty {
+    background: #eae5dc;
+    color: #292929;
+}
+
+.public-ad-empty h2 {
+    font-size: 28px;
+}
+
+.public-ad-empty p {
+    color: #666;
+}
+
+@media (max-width: 768px) {
+    .public-advertisement {
+        min-height: 300px;
+    }
+
+    .public-ad-overlay {
+        padding: 22px;
+    }
+
+    .public-ad-content h2 {
+        font-size: 27px;
+    }
+}

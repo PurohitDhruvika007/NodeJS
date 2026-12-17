@@ -17,6 +17,9 @@ import Loader from "../../components/common/Loader";
 
 import "./Orders.css";
 
+const ACTIVE_ORDER_STATUSES = ["Pending", "Preparing", "Ready"];
+const ACTIVE_ITEM_STATUSES = ["Pending", "Preparing"];
+
 function KitchenOrders() {
     const dispatch = useDispatch();
 
@@ -39,16 +42,19 @@ function KitchenOrders() {
 
         const refreshInterval = setInterval(() => {
             loadOrders();
-        }, 10000);
+        }, 5000);
 
         return () => clearInterval(refreshInterval);
     }, [loadOrders]);
 
     const sortedOrders = useMemo(() => {
         return [...orders]
-            .filter((order) => order.status !== "Cancelled")
+            .filter((order) =>
+                ACTIVE_ORDER_STATUSES.includes(order.status)
+            )
             .sort(
-                (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
+                (a, b) =>
+                    new Date(a.createdAt) - new Date(b.createdAt)
             );
     }, [orders]);
 
@@ -66,7 +72,9 @@ function KitchenOrders() {
             .map((order) => ({
                 ...order,
                 activeKitchenItems: (order.kitchenItems || []).filter(
-                    (item) => ["Pending", "Preparing"].includes(item.status)
+                    (item) =>
+                        ACTIVE_ITEM_STATUSES.includes(item.status) &&
+                        Number(item.quantity) > 0
                 )
             }))
             .filter((order) => order.activeKitchenItems.length > 0);
@@ -118,7 +126,7 @@ function KitchenOrders() {
                 })
             ).unwrap();
 
-            await loadOrders();
+            await loadOrders().unwrap();
         } catch (error) {
             console.error("Kitchen item update failed:", error);
         } finally {
@@ -194,7 +202,7 @@ function KitchenOrders() {
             <div className="orders-content">
                 <div className="orders-toolbar">
                     <h3>Active Orders</h3>
-                    <span>Auto refreshes every 10 seconds</span>
+                    <span>Auto refreshes every 5 seconds</span>
                 </div>
 
                 {kitchenOrders.length === 0 ? (
@@ -220,12 +228,12 @@ function KitchenOrders() {
                                         </h3>
                                     </div>
 
-                                    <span className="kitchen-status preparing">
-                                        {order.activeKitchenItems.some(
-                                            (item) => item.status === "Preparing"
-                                        )
-                                            ? "Preparing"
-                                            : "Pending"}
+                                    <span
+                                        className={`kitchen-status ${String(
+                                            order.status || "Pending"
+                                        ).toLowerCase()}`}
+                                    >
+                                        {order.status || "Pending"}
                                     </span>
                                 </div>
 
@@ -249,7 +257,8 @@ function KitchenOrders() {
                                     <div>
                                         <span>Customer</span>
                                         <strong>
-                                            {order.customerName || "Walk-in Customer"}
+                                            {order.customerName ||
+                                                "Walk-in Customer"}
                                         </strong>
                                     </div>
 
@@ -257,7 +266,9 @@ function KitchenOrders() {
                                         <span>Order Time</span>
                                         <strong>
                                             {order.createdAt
-                                                ? new Date(order.createdAt).toLocaleTimeString(
+                                                ? new Date(
+                                                    order.createdAt
+                                                ).toLocaleTimeString(
                                                     "en-IN",
                                                     {
                                                         hour: "2-digit",
@@ -288,7 +299,9 @@ function KitchenOrders() {
                                                         × {item.quantity}
                                                     </strong>
                                                     <span
-                                                        className={`kitchen-status ${item.status.toLowerCase()}`}
+                                                        className={`kitchen-status ${String(
+                                                            item.status
+                                                        ).toLowerCase()}`}
                                                     >
                                                         {item.status}
                                                     </span>

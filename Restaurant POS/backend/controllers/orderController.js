@@ -177,8 +177,15 @@ const sendNotification = async ({
 
 const notifyOrder = async (title, message, relatedId) => {
     await Promise.all([
-        notifyManagers({ title, message, type: "New Order", relatedId })
-            .catch((error) => console.error("Manager notification error:", error.message)),
+        notifyManagers({
+            title,
+            message,
+            type: "New Order",
+            relatedId
+        }).catch((error) =>
+            console.error("Manager notification error:", error.message)
+        ),
+
         sendNotification({
             recipients: ["Kitchen"],
             title,
@@ -245,7 +252,10 @@ const reconcileKitchenItems = (order, newItems) => {
                         continue;
                     }
 
-                    const availableQuantity = Number(kitchenItem.quantity || 0);
+                    const availableQuantity = Number(
+                        kitchenItem.quantity || 0
+                    );
+
                     const removeQuantity = Math.min(
                         availableQuantity,
                         quantityToRemove
@@ -261,6 +271,40 @@ const reconcileKitchenItems = (order, newItems) => {
     order.kitchenItems = order.kitchenItems.filter(
         (item) => Number(item.quantity) > 0
     );
+};
+
+const syncOrderStatusFromKitchenItems = (order) => {
+    if (["Completed", "Cancelled"].includes(order.status)) {
+        return order.status;
+    }
+
+    const activeItems = (order.kitchenItems || []).filter(
+        (item) => Number(item.quantity || 0) > 0
+    );
+
+    if (activeItems.length === 0) {
+        return order.status;
+    }
+
+    const statuses = activeItems.map((item) => item.status);
+
+    let nextStatus;
+
+    if (statuses.includes("Pending")) {
+        nextStatus = "Pending";
+    } else if (statuses.includes("Preparing")) {
+        nextStatus = "Preparing";
+    } else if (statuses.every((status) => status === "Ready")) {
+        nextStatus = "Ready";
+    } else {
+        nextStatus = "Pending";
+    }
+
+    order.set("status", nextStatus);
+    order.markModified("status");
+    order.markModified("kitchenItems");
+
+    return nextStatus;
 };
 
 const releaseTableIfNoActiveOrders = async (tableId, mongoSession) => {
@@ -365,12 +409,14 @@ export const createOrder = asyncHandler(async (req, res) => {
                 }
 
                 waitingEntry.status = "Seated";
-                waitingEntry.seatedAt = new Date();
 
                 await waitingEntry.save({ session: mongoSession });
             }
 
-            const calculated = await calculateOrderItems(items, mongoSession);
+            const calculated = await calculateOrderItems(
+                items,
+                mongoSession
+            );
 
             const kitchenItems = calculated.items.map((item) => ({
                 dish: item.dish,
@@ -398,6 +444,7 @@ export const createOrder = asyncHandler(async (req, res) => {
             );
 
             table.status = "Occupied";
+
             await table.save({ session: mongoSession });
 
             createdOrder = order;
@@ -430,8 +477,13 @@ export const getOrders = asyncHandler(async (req, res) => {
         filter.employee = req.user._id;
     }
 
-    if (status) filter.status = status;
-    if (paymentStatus) filter.paymentStatus = paymentStatus;
+    if (status) {
+        filter.status = status;
+    }
+
+    if (paymentStatus) {
+        filter.paymentStatus = paymentStatus;
+    }
 
     if (tableId) {
         if (!mongoose.Types.ObjectId.isValid(tableId)) {
@@ -442,6 +494,8 @@ export const getOrders = asyncHandler(async (req, res) => {
         filter.table = tableId;
     }
 
+    // Completed + Unpaid orders must remain visible for payment collection.
+    // Hide only Cancelled orders and orders that have already been paid.
     if (activeOnly === "true") {
         filter.status = { $ne: "Cancelled" };
         filter.paymentStatus = "Unpaid";
@@ -486,6 +540,7 @@ export const updateOrder = asyncHandler(async (req, res) => {
     const { items } = req.body;
 
     const mongoSession = await mongoose.startSession();
+
     let updatedOrder;
     let hasNewKitchenItems = false;
 
@@ -503,26 +558,36 @@ export const updateOrder = asyncHandler(async (req, res) => {
             checkOrderAccess(order, req.user);
             await checkOrderEditable(order, mongoSession);
 
-            const calculated = await calculateOrderItems(items, mongoSession);
+            const calculated = await calculateOrderItems(
+                items,
+                mongoSession
+            );
 
-            const previousKitchenQuantity = (order.kitchenItems || []).reduce(
+            const previousKitchenQuantity = (
+                order.kitchenItems || []
+            ).reduce(
                 (total, item) => total + Number(item.quantity || 0),
                 0
             );
 
             reconcileKitchenItems(order, calculated.items);
 
-            const currentKitchenQuantity = (order.kitchenItems || []).reduce(
+            const currentKitchenQuantity = (
+                order.kitchenItems || []
+            ).reduce(
                 (total, item) => total + Number(item.quantity || 0),
                 0
             );
 
-            hasNewKitchenItems = currentKitchenQuantity > previousKitchenQuantity;
+            hasNewKitchenItems =
+                currentKitchenQuantity > previousKitchenQuantity;
 
             order.items = calculated.items;
             order.subtotal = calculated.subtotal;
             order.gstAmount = calculated.gstAmount;
             order.totalAmount = calculated.totalAmount;
+
+            syncOrderStatusFromKitchenItems(order);
 
             await order.save({ session: mongoSession });
 
@@ -553,6 +618,7 @@ export const updateOrder = asyncHandler(async (req, res) => {
 
 export const cancelOrder = asyncHandler(async (req, res) => {
     const mongoSession = await mongoose.startSession();
+
     let cancelledOrder;
 
     try {
@@ -570,9 +636,13 @@ export const cancelOrder = asyncHandler(async (req, res) => {
             await checkOrderEditable(order, mongoSession);
 
             order.status = "Cancelled";
+
             await order.save({ session: mongoSession });
 
-            await releaseTableIfNoActiveOrders(order.table, mongoSession);
+            await releaseTableIfNoActiveOrders(
+                order.table,
+                mongoSession
+            );
 
             cancelledOrder = order;
         });
@@ -610,6 +680,7 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
     }
 
     const mongoSession = await mongoose.startSession();
+
     let updatedOrder;
 
     try {
@@ -634,6 +705,7 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
             }
 
             order.status = status;
+
             await order.save({ session: mongoSession });
 
             updatedOrder = order;
@@ -681,56 +753,97 @@ export const updateKitchenItemStatus = asyncHandler(async (req, res) => {
         throw new Error("Invalid kitchen item status.");
     }
 
-    const order = await Order.findById(req.params.id);
+    const mongoSession = await mongoose.startSession();
 
-    if (!order) {
-        res.status(404);
-        throw new Error("Order not found.");
-    }
+    let updatedOrder;
+    let updatedItemName;
 
-    if (order.status === "Cancelled") {
-        res.status(400);
-        throw new Error("Cancelled orders cannot be updated.");
-    }
+    try {
+        await mongoSession.withTransaction(async () => {
+            const order = await Order.findById(req.params.id)
+                .session(mongoSession);
 
-    const kitchenItem = order.kitchenItems.id(itemId);
+            if (!order) {
+                const error = new Error("Order not found.");
+                error.statusCode = 404;
+                throw error;
+            }
 
-    if (!kitchenItem) {
-        res.status(404);
-        throw new Error("Kitchen item not found.");
-    }
+            if (["Cancelled", "Completed"].includes(order.status)) {
+                const error = new Error(
+                    "Cancelled or completed orders cannot be updated."
+                );
+                error.statusCode = 400;
+                throw error;
+            }
 
-    if (!allowedTransitions[kitchenItem.status]?.includes(status)) {
-        res.status(400);
-        throw new Error(
-            `Cannot change kitchen item status from ${kitchenItem.status} to ${status}.`
-        );
-    }
+            const kitchenItem = order.kitchenItems.id(itemId);
 
-    kitchenItem.status = status;
+            if (!kitchenItem) {
+                const error = new Error("Kitchen item not found.");
+                error.statusCode = 404;
+                throw error;
+            }
 
-    if (status === "Ready") {
-        kitchenItem.readyAt = new Date();
-    }
+            if (!allowedTransitions[kitchenItem.status]?.includes(status)) {
+                const error = new Error(
+                    `Cannot change kitchen item status from ${kitchenItem.status} to ${status}.`
+                );
+                error.statusCode = 400;
+                throw error;
+            }
 
-    await order.save();
+            kitchenItem.status = status;
 
-    if (status === "Ready") {
-        await notifyEmployees({
-            title: "Order Item Ready",
-            message: `${kitchenItem.name} is ready for order ${order.orderId}.`,
-            type: "Order Status",
-            relatedId: order._id
-        }).catch((error) => {
-            console.error("Employee notification error:", error.message);
+            if (status === "Ready") {
+                kitchenItem.readyAt = new Date();
+            }
+
+            updatedItemName = kitchenItem.name;
+
+            const syncedStatus = syncOrderStatusFromKitchenItems(order);
+
+            order.markModified("kitchenItems");
+            order.markModified("status");
+
+            await order.save({ session: mongoSession });
+
+            if (
+                syncedStatus &&
+                !["Completed", "Cancelled"].includes(order.status)
+            ) {
+                await Order.updateOne(
+                    { _id: order._id },
+                    { $set: { status: syncedStatus } },
+                    { session: mongoSession }
+                );
+            }
+
+            updatedOrder = order;
         });
+
+        if (status === "Ready") {
+            await notifyEmployees({
+                title: "Order Item Ready",
+                message: `${updatedItemName} is ready for order ${updatedOrder.orderId}.`,
+                type: "Order Status",
+                relatedId: updatedOrder._id
+            }).catch((error) => {
+                console.error(
+                    "Employee notification error:",
+                    error.message
+                );
+            });
+        }
+
+        const populatedOrder = await getPopulatedOrder(updatedOrder._id);
+
+        res.status(200).json({
+            success: true,
+            message: `Kitchen item marked as ${status}. Order status is now ${populatedOrder.status}.`,
+            order: populatedOrder
+        });
+    } finally {
+        await mongoSession.endSession();
     }
-
-    const populatedOrder = await getPopulatedOrder(order._id);
-
-    res.status(200).json({
-        success: true,
-        message: `Kitchen item marked as ${status}.`,
-        order: populatedOrder
-    });
 });

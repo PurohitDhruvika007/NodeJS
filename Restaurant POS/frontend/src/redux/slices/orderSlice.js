@@ -114,17 +114,25 @@ const initialState = {
     isCancelling: false,
     isError: false,
     isSuccess: false,
-    message: ""
+    message: "",
+    latestFetchOrdersRequestId: null
 };
 
 const updateOrderInState = (state, updatedOrder) => {
     if (!updatedOrder?._id) return;
 
-    state.orders = state.orders.map((order) =>
-        order._id === updatedOrder._id ? updatedOrder : order
+    const existingIndex = state.orders.findIndex(
+        (order) => String(order._id) === String(updatedOrder._id)
     );
 
-    if (state.selectedOrder?._id === updatedOrder._id) {
+    if (existingIndex !== -1) {
+        state.orders[existingIndex] = updatedOrder;
+    }
+
+    if (
+        state.selectedOrder &&
+        String(state.selectedOrder._id) === String(updatedOrder._id)
+    ) {
         state.selectedOrder = updatedOrder;
     }
 };
@@ -145,18 +153,48 @@ const orderSlice = createSlice({
     },
     extraReducers: (builder) => {
         builder
-            .addCase(fetchOrders.pending, (state) => {
+            .addCase(fetchOrders.pending, (state, action) => {
                 state.isLoading = true;
                 state.isError = false;
+                state.latestFetchOrdersRequestId = action.meta.requestId;
             })
             .addCase(fetchOrders.fulfilled, (state, action) => {
+                if (
+                    state.latestFetchOrdersRequestId !== action.meta.requestId
+                ) {
+                    return;
+                }
+
                 state.isLoading = false;
-                state.orders = Array.isArray(action.payload)
+                state.latestFetchOrdersRequestId = null;
+
+                const fetchedOrders = Array.isArray(action.payload)
                     ? action.payload
                     : [];
+
+                state.orders = fetchedOrders;
+
+                if (state.selectedOrder?._id) {
+                    const refreshedSelectedOrder = fetchedOrders.find(
+                        (order) =>
+                            String(order._id) ===
+                            String(state.selectedOrder._id)
+                    );
+
+                    if (refreshedSelectedOrder) {
+                        state.selectedOrder = refreshedSelectedOrder;
+                    }
+                }
             })
             .addCase(fetchOrders.rejected, (state, action) => {
+                if (
+                    state.latestFetchOrdersRequestId !== action.meta.requestId
+                ) {
+                    return;
+                }
+
                 state.isLoading = false;
+                state.latestFetchOrdersRequestId = null;
                 state.isError = true;
                 state.message = action.payload;
             })
@@ -168,6 +206,7 @@ const orderSlice = createSlice({
             .addCase(fetchOrderById.fulfilled, (state, action) => {
                 state.isLoading = false;
                 state.selectedOrder = action.payload;
+                updateOrderInState(state, action.payload);
             })
             .addCase(fetchOrderById.rejected, (state, action) => {
                 state.isLoading = false;
@@ -183,7 +222,14 @@ const orderSlice = createSlice({
                 state.isCreating = false;
                 state.isSuccess = true;
                 state.selectedOrder = action.payload;
-                state.orders.unshift(action.payload);
+
+                state.orders = [
+                    action.payload,
+                    ...state.orders.filter(
+                        (order) =>
+                            String(order._id) !== String(action.payload?._id)
+                    )
+                ];
             })
             .addCase(createOrder.rejected, (state, action) => {
                 state.isCreating = false;
@@ -230,6 +276,7 @@ const orderSlice = createSlice({
             .addCase(updateKitchenItemStatus.fulfilled, (state, action) => {
                 state.isUpdating = false;
                 state.isSuccess = true;
+                state.selectedOrder = action.payload;
                 updateOrderInState(state, action.payload);
             })
             .addCase(updateKitchenItemStatus.rejected, (state, action) => {

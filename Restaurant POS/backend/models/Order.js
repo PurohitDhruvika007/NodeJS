@@ -1,51 +1,49 @@
+
 import mongoose from "mongoose";
 
-const orderItemSchema = new mongoose.Schema(
-    {
-        dish: {
-            type: mongoose.Schema.Types.ObjectId,
-            ref: "Dish",
-            default: null
-        },
-        name: {
-            type: String,
-            required: true,
-            trim: true
-        },
-        quantity: {
-            type: Number,
-            required: true,
-            min: 1,
-            max: 100
-        },
-        price: {
-            type: Number,
-            required: true,
-            min: 0
-        },
-        gstRate: {
-            type: Number,
-            required: true,
-            min: 0
-        },
-        costPrice: {
-            type: Number,
-            default: 0,
-            min: 0
-        },
-        subtotal: {
-            type: Number,
-            required: true,
-            min: 0
-        },
-        gstAmount: {
-            type: Number,
-            required: true,
-            min: 0
-        }
+const orderItemSchema = new mongoose.Schema({
+    dish: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Dish",
+        default: null
     },
-    { _id: false }
-);
+    name: {
+        type: String,
+        required: true,
+        trim: true
+    },
+    quantity: {
+        type: Number,
+        required: true,
+        min: 1,
+        max: 100
+    },
+    price: {
+        type: Number,
+        required: true,
+        min: 0
+    },
+    gstRate: {
+        type: Number,
+        required: true,
+        min: 0
+    },
+    costPrice: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
+    subtotal: {
+        type: Number,
+        required: true,
+        min: 0
+    },
+    gstAmount: {
+        type: Number,
+        required: true,
+        min: 0
+    }
+});
 
 const kitchenItemSchema = new mongoose.Schema(
     {
@@ -62,8 +60,7 @@ const kitchenItemSchema = new mongoose.Schema(
         quantity: {
             type: Number,
             required: true,
-            min: 1,
-            max: 100
+            min: 1
         },
         status: {
             type: String,
@@ -94,13 +91,29 @@ const orderSchema = new mongoose.Schema(
         employee: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
-            required: true
+            default: null
         },
 
         table: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Table",
-            required: true
+            default: null
+        },
+
+        orderType: {
+            type: String,
+            enum: ["Dine-in", "Takeaway"],
+            default: "Dine-in"
+        },
+
+        isPublicOrder: {
+            type: Boolean,
+            default: false
+        },
+
+        acceptedAt: {
+            type: Date,
+            default: null
         },
 
         customerName: {
@@ -183,7 +196,17 @@ const orderSchema = new mongoose.Schema(
 orderSchema.index({ employee: 1, createdAt: -1 });
 orderSchema.index({ table: 1, status: 1 });
 orderSchema.index({ paymentStatus: 1, status: 1 });
-orderSchema.index({ "kitchenItems.status": 1, createdAt: -1 });
+orderSchema.index({
+    "kitchenItems.status": 1,
+    createdAt: -1
+});
+
+orderSchema.index({
+    isPublicOrder: 1,
+    employee: 1,
+    status: 1,
+    createdAt: -1
+});
 
 const Order = mongoose.model("Order", orderSchema);
 

@@ -25,12 +25,14 @@ const getItems = (order) => {
         : [];
 
     if (kitchenItems.length > 0) {
-        return kitchenItems.map((item) => ({
-            id: item._id,
-            name: item.name || item.dish?.name || "Dish",
-            quantity: item.quantity || 1,
-            status: item.status || "Pending"
-        }));
+        return kitchenItems
+            .filter((item) => Number(item.quantity) > 0)
+            .map((item) => ({
+                id: item._id,
+                name: item.name || item.dish?.name || "Dish",
+                quantity: item.quantity || 1,
+                status: item.status || "Pending"
+            }));
     }
 
     return (order.items || []).map((item, index) => ({
@@ -58,9 +60,13 @@ const ManagerKitchen = () => {
     useEffect(() => {
         loadOrders();
 
-        const interval = setInterval(loadOrders, 10000);
+        const interval = setInterval(() => {
+            loadOrders();
+        }, 5000);
 
-        return () => clearInterval(interval);
+        return () => {
+            clearInterval(interval);
+        };
     }, [loadOrders]);
 
     const statistics = useMemo(() => {
@@ -90,6 +96,19 @@ const ManagerKitchen = () => {
             );
     }, [orders]);
 
+    const displayOrderNumbers = useMemo(() => {
+        const sortedOrders = [...orders].sort(
+            (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
+        );
+
+        return new Map(
+            sortedOrders.map((order, index) => [
+                order._id,
+                `ORD-${String(index + 1).padStart(3, "0")}`
+            ])
+        );
+    }, [orders]);
+
     if (isLoading && orders.length === 0) {
         return <Loader />;
     }
@@ -106,6 +125,7 @@ const ManagerKitchen = () => {
                     type="button"
                     className="manager-kitchen-refresh"
                     onClick={loadOrders}
+                    disabled={isLoading}
                 >
                     Refresh
                 </button>
@@ -153,7 +173,7 @@ const ManagerKitchen = () => {
                 )}
 
                 <div className="manager-kitchen-orders">
-                    {activeOrders.map((order, index) => {
+                    {activeOrders.map((order) => {
                         const items = getItems(order);
 
                         return (
@@ -168,7 +188,7 @@ const ManagerKitchen = () => {
                                         </span>
 
                                         <h3>
-                                            #{order.orderId || index + 1}
+                                            #{displayOrderNumbers.get(order._id)}
                                         </h3>
                                     </div>
 

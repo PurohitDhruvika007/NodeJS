@@ -14,16 +14,11 @@ const pageTitles = {
     "/manager/employees": "Employees",
     "/manager/categories": "Categories",
     "/manager/dishes": "Dishes",
+    "/manager/advertisements": "Advertisements",
     "/manager/tables": "Tables",
     "/employee/tables": "Tables",
-
     "/manager/invoices": "Invoices",
     "/manager/settings": "Settings",
-    "/manager/kitchen": "Kitchen Management",
-
-    "/employee/waiting-list": "Waiting List",
-    "/employee/orders": "Orders",
-    "/kitchen/orders": "Kitchen Orders",
 
     "/manager/notifications": "Notifications",
     "/employee/notifications": "Notifications",
@@ -31,7 +26,12 @@ const pageTitles = {
 
     "/manager/profile": "My Profile",
     "/employee/profile": "My Profile",
-    "/kitchen/profile": "My Profile"
+    "/kitchen/profile": "My Profile",
+
+    "/employee/waiting-list": "Waiting List",
+    "/employee/orders": "Orders",
+
+    "/kitchen/orders": "Kitchen Orders"
 };
 
 function getPageTitle(pathname, defaultTitle) {
@@ -66,6 +66,7 @@ function getPageTitle(pathname, defaultTitle) {
 
 function MainLayout({ title = "Dashboard" }) {
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
     const location = useLocation();
 
     const currentTitle = getPageTitle(

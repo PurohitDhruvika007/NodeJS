@@ -10,7 +10,10 @@ import {
     FaChair,
     FaFileInvoice,
     FaCog,
-    FaClipboardList
+    FaBullhorn,
+    FaUserCircle,
+    FaBell,
+    FaGlobe
 } from "react-icons/fa";
 
 import {
@@ -43,14 +46,19 @@ const managerMenu = [
         icon: FaUtensils
     },
     {
+        title: "Advertisements",
+        path: "/manager/advertisements",
+        icon: FaBullhorn
+    },
+    {
+        title: "Kitchen",
+        path: "/manager/kitchen",
+        icon: FaUtensils
+    },
+    {
         title: "Tables",
         path: "/manager/tables",
         icon: FaChair
-    },
-    {
-        title: "Kitchen Management",
-        path: ROUTES.MANAGER_KITCHEN,
-        icon: FaClipboardList
     },
     {
         title: "Invoices",
@@ -84,6 +92,11 @@ const employeeMenu = [
         title: "Orders",
         path: "/employee/orders",
         icon: FaUtensils
+    },
+    {
+        title: "Public Orders",
+        path: "/employee/public-orders",
+        icon: FaGlobe
     }
 ];
 
@@ -92,6 +105,16 @@ const kitchenMenu = [
         title: "Orders",
         path: ROUTES.KITCHEN_ORDERS,
         icon: FaUtensils
+    },
+    {
+        title: "My Profile",
+        path: ROUTES.KITCHEN_PROFILE,
+        icon: FaUserCircle
+    },
+    {
+        title: "Notifications",
+        path: ROUTES.KITCHEN_NOTIFICATIONS,
+        icon: FaBell
     }
 ];
 
@@ -115,10 +138,11 @@ function Sidebar({ isOpen = false, onClose }) {
                 : [];
 
     const isMenuItemActive = (path) => {
-        return (
-            location.pathname === path ||
-            location.pathname.startsWith(`${path}/`)
-        );
+        if (location.pathname === path) {
+            return true;
+        }
+
+        return location.pathname.startsWith(`${path}/`);
     };
 
     return (
@@ -133,8 +157,7 @@ function Sidebar({ isOpen = false, onClose }) {
             )}
 
             <aside
-                className={`app-sidebar ${isOpen ? "sidebar-open" : ""
-                    }`}
+                className={`app-sidebar ${isOpen ? "sidebar-open" : ""}`}
             >
                 <div className="sidebar-brand">
                     <div className="sidebar-brand-icon">
@@ -171,8 +194,7 @@ function Sidebar({ isOpen = false, onClose }) {
                                     aria-current={
                                         isActive ? "page" : undefined
                                     }
-                                    className={`sidebar-link ${isActive ? "active" : ""
-                                        }`}
+                                    className={`sidebar-link ${isActive ? "active" : ""}`}
                                 >
                                     <Icon className="sidebar-link-icon" />
                                     <span>{item.title}</span>

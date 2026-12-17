@@ -4,6 +4,7 @@ import { useSelector } from "react-redux";
 
 import Login from "../pages/auth/Login";
 import NotFound from "../pages/errors/NotFound";
+import PublicOrdering from "../pages/public/PublicOrdering";
 
 import ManagerDashboard from "../pages/dashboard/ManagerDashboard";
 import EmployeeDashboard from "../pages/dashboard/EmployeeDashboard";
@@ -13,6 +14,8 @@ import CategoryManagement from "../pages/categories/CategoryManagement";
 import Dishes from "../pages/dishes/Dishes";
 import AddDish from "../pages/dishes/AddDish";
 import EditDish from "../pages/dishes/EditDish";
+
+import Advertisements from "../pages/advertisements/Advertisements";
 
 import Tables from "../pages/tables/Tables";
 import AddTable from "../pages/tables/AddTable";
@@ -36,7 +39,7 @@ import Orders from "../pages/orders/Orders";
 import CreateOrder from "../pages/orders/CreateOrder";
 import OrderDetails from "../pages/orders/OrderDetails";
 import KitchenOrders from "../pages/orders/KitchenOrders";
-import ManagerKitchen from "../pages/kitchen/ManagerKitchen";
+import PublicOrderQueue from "../pages/orders/PublicOrderQueue";
 
 import RoleBasedRoute from "./RoleBasedRoute";
 import MainLayout from "../components/layout/MainLayout";
@@ -61,7 +64,7 @@ function HomeRedirect() {
     }
 
     if (user.role === USER_ROLES.KITCHEN) {
-        return <Navigate to="/kitchen/orders" replace />;
+        return <Navigate to={ROUTES.KITCHEN_ORDERS} replace />;
     }
 
     return <Navigate to={ROUTES.LOGIN} replace />;
@@ -70,6 +73,11 @@ function HomeRedirect() {
 function AppRoutes() {
     return (
         <Routes>
+            <Route
+                path="/order"
+                element={<PublicOrdering />}
+            />
+
             <Route
                 path={ROUTES.LOGIN}
                 element={<Login />}
@@ -124,6 +132,16 @@ function AppRoutes() {
                 />
 
                 <Route
+                    path="/manager/advertisements"
+                    element={<Advertisements />}
+                />
+
+                <Route
+                    path="/manager/kitchen"
+                    element={<KitchenOrders />}
+                />
+
+                <Route
                     path="/manager/tables"
                     element={<Tables />}
                 />
@@ -146,11 +164,6 @@ function AppRoutes() {
                 <Route
                     path="/manager/invoices/:id"
                     element={<InvoiceDetails />}
-                />
-
-                <Route
-                    path="/manager/kitchen"
-                    element={<ManagerKitchen />}
                 />
 
                 <Route
@@ -208,6 +221,11 @@ function AppRoutes() {
                 />
 
                 <Route
+                    path="/employee/public-orders"
+                    element={<PublicOrderQueue />}
+                />
+
+                <Route
                     path="/employee/notifications"
                     element={<Notifications />}
                 />
@@ -227,18 +245,18 @@ function AppRoutes() {
                 }
             >
                 <Route
-                    path="/kitchen/orders"
+                    path={ROUTES.KITCHEN_ORDERS}
                     element={<KitchenOrders />}
                 />
 
                 <Route
-                    path="/kitchen/notifications"
-                    element={<Notifications />}
+                    path={ROUTES.KITCHEN_PROFILE}
+                    element={<Profile />}
                 />
 
                 <Route
-                    path="/kitchen/profile"
-                    element={<Profile />}
+                    path={ROUTES.KITCHEN_NOTIFICATIONS}
+                    element={<Notifications />}
                 />
             </Route>
 

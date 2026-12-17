@@ -38,8 +38,18 @@ const getNextStatuses = (status) => {
     return transitions[status] || [];
 };
 
+const isPaidOrder = (order) => {
+    return (
+        order.paymentStatus === "Paid" ||
+        order.payment?.status === "Success"
+    );
+};
+
 const isVisibleInActiveOrders = (order) => {
-    return ["Pending", "Preparing", "Ready"].includes(order.status);
+    return (
+        order.status !== "Cancelled" &&
+        !isPaidOrder(order)
+    );
 };
 
 const Orders = () => {
@@ -67,6 +77,19 @@ const Orders = () => {
         return orders.filter(isVisibleInActiveOrders);
     }, [orders]);
 
+    const displayOrderNumbers = useMemo(() => {
+        const sortedOrders = [...orders].sort(
+            (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
+        );
+
+        return new Map(
+            sortedOrders.map((order, index) => [
+                order._id,
+                `ORD-${String(index + 1).padStart(3, "0")}`
+            ])
+        );
+    }, [orders]);
+
     const loadOrders = () => {
         dispatch(fetchOrders());
     };
@@ -76,6 +99,10 @@ const Orders = () => {
             const searchText = search.trim().toLowerCase();
 
             const orderId = String(order.orderId || "").toLowerCase();
+            const displayOrderId = String(
+                displayOrderNumbers.get(order._id) || ""
+            ).toLowerCase();
+
             const tableNumber = String(
                 order.table?.tableNumber || ""
             ).toLowerCase();
@@ -83,6 +110,7 @@ const Orders = () => {
             const matchesSearch =
                 !searchText ||
                 orderId.includes(searchText) ||
+                displayOrderId.includes(searchText) ||
                 tableNumber.includes(searchText);
 
             const matchesStatus =
@@ -91,7 +119,7 @@ const Orders = () => {
 
             return matchesSearch && matchesStatus;
         });
-    }, [activeOrders, search, statusFilter]);
+    }, [activeOrders, search, statusFilter, displayOrderNumbers]);
 
     const pendingOrders = activeOrders.filter(
         (order) => order.status === "Pending"
@@ -152,9 +180,8 @@ const Orders = () => {
 
         try {
             await dispatch(cancelOrder(order._id)).unwrap();
-            await dispatch(fetchOrders()).unwrap();
-        } catch (error) {
-            console.error("Order cancellation failed:", error);
+        } catch {
+            // Redux state displays the error.
         } finally {
             setProcessingOrderId("");
         }
@@ -178,10 +205,8 @@ const Orders = () => {
                     status
                 })
             ).unwrap();
-
-            await dispatch(fetchOrders()).unwrap();
-        } catch (error) {
-            console.error("Order status update failed:", error);
+        } catch {
+            // Redux state displays the error.
         } finally {
             setProcessingOrderId("");
         }
@@ -297,17 +322,19 @@ const Orders = () => {
                             setStatusFilter(event.target.value)
                         }
                     >
-                        <option value="All">All Active Orders</option>
+                        <option value="All">All Status</option>
                         <option value="Pending">Pending</option>
                         <option value="Preparing">Preparing</option>
                         <option value="Ready">Ready</option>
+                        <option value="Completed">Completed</option>
+                        <option value="Cancelled">Cancelled</option>
                     </select>
                 </div>
 
                 {filteredOrders.length === 0 ? (
                     <div className="orders-empty">
                         <FaShoppingBag />
-                        <h3>No Active Orders Found</h3>
+                        <h3>No Orders Found</h3>
                         <p>
                             {activeOrders.length === 0
                                 ? "There are no active orders available."
@@ -337,7 +364,9 @@ const Orders = () => {
                                             <span className="order-card-label">
                                                 Order ID
                                             </span>
-                                            <h3>{order.orderId}</h3>
+                                            <h3>
+                                                {displayOrderNumbers.get(order._id)}
+                                            </h3>
                                         </div>
 
                                         <StatusBadge status={order.status} />

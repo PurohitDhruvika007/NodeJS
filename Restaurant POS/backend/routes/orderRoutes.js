@@ -12,6 +12,11 @@ import {
 } from "../controllers/orderController.js";
 
 import {
+    getPublicOrderQueue,
+    acceptPublicOrder
+} from "../controllers/publicOrderController.js";
+
+import {
     createOrderValidator,
     updateOrderValidator,
     updateOrderStatusValidator
@@ -24,28 +29,35 @@ const router = express.Router();
 
 router.use(protect);
 
-// Employee and Kitchen can view orders.
-// Manager access is retained for existing management workflows.
+// Employee public order queue.
+router.get(
+    "/public-queue",
+    authorizeRoles("Employee"),
+    getPublicOrderQueue
+);
+
+// Employee accepts a public order.
+router.patch(
+    "/public/:id/accept",
+    authorizeRoles("Employee"),
+    acceptPublicOrder
+);
+
+// Existing order listing.
 router.get(
     "/",
     authorizeRoles("Manager", "Employee", "Kitchen"),
     getOrders
 );
 
-router.get(
-    "/:id",
-    authorizeRoles("Manager", "Employee", "Kitchen"),
-    getOrderById
-);
-
-// Kitchen can update only individual kitchen item status.
+// Existing kitchen item status update.
 router.patch(
     "/:id/kitchen-items/:itemId/status",
     authorizeRoles("Kitchen"),
     updateKitchenItemStatus
 );
 
-// Employee order operations.
+// Existing order creation.
 router.post(
     "/",
     authorizeRoles("Employee"),
@@ -53,6 +65,7 @@ router.post(
     createOrder
 );
 
+// Existing order update.
 router.patch(
     "/:id",
     authorizeRoles("Employee"),
@@ -60,6 +73,7 @@ router.patch(
     updateOrder
 );
 
+// Existing order status update.
 router.patch(
     "/:id/status",
     authorizeRoles("Employee"),
@@ -67,10 +81,18 @@ router.patch(
     updateOrderStatus
 );
 
+// Existing order cancellation.
 router.patch(
     "/:id/cancel",
     authorizeRoles("Employee"),
     cancelOrder
+);
+
+// Existing single order details.
+router.get(
+    "/:id",
+    authorizeRoles("Manager", "Employee", "Kitchen"),
+    getOrderById
 );
 
 export default router;
