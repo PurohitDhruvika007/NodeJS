@@ -14,7 +14,8 @@ import {
     FaUserCircle,
     FaBell,
     FaGlobe,
-    FaClipboardList
+    FaClipboardList,
+    FaTruck
 } from "react-icons/fa";
 
 import {
@@ -65,6 +66,11 @@ const managerMenu = [
         title: "Orders",
         path: "/manager/orders",
         icon: FaClipboardList
+    },
+    {
+        title: "Online Orders",
+        path: "/manager/online-orders",
+        icon: FaTruck
     },
     {
         title: "Invoices",

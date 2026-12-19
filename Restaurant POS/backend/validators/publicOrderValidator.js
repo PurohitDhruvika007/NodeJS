@@ -8,8 +8,14 @@ export const createPublicOrderValidator = [
         .trim()
         .notEmpty()
         .withMessage("Order type is required.")
-        .isIn(["Dine-in", "Takeaway"])
-        .withMessage("Order type must be Dine-in or Takeaway."),
+        .isIn(["Dine-in", "Takeaway", "Online"])
+        .withMessage("Order type must be Dine-in, Takeaway or Online."),
+
+    body("orderSource")
+        .optional()
+        .trim()
+        .isIn(["Direct", "Zomato", "Swiggy"])
+        .withMessage("Invalid order source."),
 
     body("customerName")
         .trim()
@@ -37,6 +43,26 @@ export const createPublicOrderValidator = [
         .withMessage("Please select a table for dine-in.")
         .custom((value) => mongoose.Types.ObjectId.isValid(value))
         .withMessage("Invalid table selection."),
+
+    body("deliveryAddress")
+        .if(body("orderType").equals("Online"))
+        .trim()
+        .notEmpty()
+        .withMessage("Delivery address is required.")
+        .isLength({ min: 5, max: 500 })
+        .withMessage("Delivery address must be between 5 and 500 characters."),
+
+    body("deliveryInstructions")
+        .optional()
+        .trim()
+        .isLength({ max: 500 })
+        .withMessage("Delivery instructions cannot exceed 500 characters."),
+
+    body("paymentMethod")
+        .optional()
+        .trim()
+        .isIn(["", "Cash", "Online", "UPI", "Card"])
+        .withMessage("Invalid payment method."),
 
     body("items")
         .isArray({ min: 1 })

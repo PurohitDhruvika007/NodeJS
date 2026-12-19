@@ -24,10 +24,16 @@ const PublicOrdering = () => {
     const [selectedCategory, setSelectedCategory] = useState("all");
 
     const [orderType, setOrderType] = useState("Dine-in");
+    const [orderSource, setOrderSource] = useState("Direct");
+
     const [customerName, setCustomerName] = useState("");
     const [customerPhone, setCustomerPhone] = useState("");
     const [selectedTable, setSelectedTable] = useState("");
     const [customerCount, setCustomerCount] = useState(1);
+
+    const [deliveryAddress, setDeliveryAddress] = useState("");
+    const [deliveryInstructions, setDeliveryInstructions] = useState("");
+    const [paymentMethod, setPaymentMethod] = useState("Cash");
 
     const [isLoading, setIsLoading] = useState(true);
     const [tablesLoading, setTablesLoading] = useState(true);
@@ -38,7 +44,6 @@ const PublicOrdering = () => {
     const [showCheckout, setShowCheckout] = useState(false);
     const [successMessage, setSuccessMessage] = useState("");
 
-    // Load public menu.
     useEffect(() => {
         const controller = new AbortController();
 
@@ -72,7 +77,6 @@ const PublicOrdering = () => {
         return () => controller.abort();
     }, []);
 
-    // Load restaurant logo from public settings.
     useEffect(() => {
         const controller = new AbortController();
 
@@ -85,9 +89,7 @@ const PublicOrdering = () => {
 
                 const data = await response.json();
 
-                if (!response.ok || !data.success) {
-                    return;
-                }
+                if (!response.ok || !data.success) return;
 
                 const settings = data.settings || data.restaurantSettings || {};
 
@@ -106,7 +108,6 @@ const PublicOrdering = () => {
         return () => controller.abort();
     }, []);
 
-    // Success popup automatically disappears after 5 seconds.
     useEffect(() => {
         if (!successMessage) return;
 
@@ -274,12 +275,20 @@ const PublicOrdering = () => {
             setCheckoutError(
                 `This table has only ${selectedTableDetails.capacity} seats. Please select another table.`
             );
-
-            window.alert(
-                `This table has only ${selectedTableDetails.capacity} seats. Please select a table with sufficient capacity.`
-            );
         } else {
             setCheckoutError("");
+        }
+    };
+
+    const handleOrderTypeChange = async (type) => {
+        setOrderType(type);
+        setCheckoutError("");
+        setSelectedTable("");
+
+        if (type === "Dine-in") {
+            await loadTables();
+        } else {
+            setTablesLoading(false);
         }
     };
 
@@ -321,6 +330,20 @@ const PublicOrdering = () => {
             }
         }
 
+        if (orderType === "Online") {
+            if (!deliveryAddress.trim()) {
+                return "Please enter your delivery address.";
+            }
+
+            if (deliveryAddress.trim().length < 5) {
+                return "Please enter a complete delivery address.";
+            }
+
+            if (!["Direct", "Zomato", "Swiggy"].includes(orderSource)) {
+                return "Please select a valid order source.";
+            }
+        }
+
         return "";
     };
 
@@ -333,6 +356,12 @@ const PublicOrdering = () => {
         setCustomerPhone("");
         setSelectedTable("");
         setCustomerCount(1);
+
+        setDeliveryAddress("");
+        setDeliveryInstructions("");
+        setPaymentMethod("Cash");
+
+        setOrderSource("Direct");
         setOrderType("Dine-in");
 
         setShowCheckout(false);
@@ -365,16 +394,37 @@ const PublicOrdering = () => {
         try {
             const payload = {
                 orderType,
+                orderSource: orderType === "Online" ? orderSource : "Direct",
                 customerName: customerName.trim(),
                 customerPhone: customerPhone.trim(),
+
                 customerCount:
                     orderType === "Dine-in"
                         ? Number(customerCount)
-                        : 0,
+                        : orderType === "Online"
+                            ? 1
+                            : 0,
+
                 tableId:
                     orderType === "Dine-in"
                         ? selectedTable
                         : null,
+
+                deliveryAddress:
+                    orderType === "Online"
+                        ? deliveryAddress.trim()
+                        : "",
+
+                deliveryInstructions:
+                    orderType === "Online"
+                        ? deliveryInstructions.trim()
+                        : "",
+
+                paymentMethod:
+                    orderType === "Online"
+                        ? paymentMethod
+                        : "",
+
                 items: cart.map((item) => ({
                     dishId: item.dish._id,
                     quantity: item.quantity
@@ -797,11 +847,7 @@ const PublicOrdering = () => {
                                 className={
                                     orderType === "Dine-in" ? "active" : ""
                                 }
-                                onClick={() => {
-                                    setOrderType("Dine-in");
-                                    setCheckoutError("");
-                                    loadTables();
-                                }}
+                                onClick={() => handleOrderTypeChange("Dine-in")}
                             >
                                 Dine-in
                             </button>
@@ -811,13 +857,19 @@ const PublicOrdering = () => {
                                 className={
                                     orderType === "Takeaway" ? "active" : ""
                                 }
-                                onClick={() => {
-                                    setOrderType("Takeaway");
-                                    setSelectedTable("");
-                                    setCheckoutError("");
-                                }}
+                                onClick={() => handleOrderTypeChange("Takeaway")}
                             >
                                 Takeaway
+                            </button>
+
+                            <button
+                                type="button"
+                                className={
+                                    orderType === "Online" ? "active" : ""
+                                }
+                                onClick={() => handleOrderTypeChange("Online")}
+                            >
+                                Online Delivery
                             </button>
                         </div>
 
@@ -888,11 +940,9 @@ const PublicOrdering = () => {
                                                     Number(customerCount) >
                                                     Number(table.capacity)
                                                 ) {
-                                                    const message =
-                                                        `This table has only ${table.capacity} seats.`;
-
-                                                    setCheckoutError(message);
-                                                    window.alert(message);
+                                                    setCheckoutError(
+                                                        `This table has only ${table.capacity} seats.`
+                                                    );
                                                     return;
                                                 }
 
@@ -930,6 +980,86 @@ const PublicOrdering = () => {
                                 </>
                             )}
 
+                            {orderType === "Online" && (
+                                <>
+                                    <label>
+                                        Delivery Address
+                                        <textarea
+                                            value={deliveryAddress}
+                                            onChange={(event) =>
+                                                setDeliveryAddress(event.target.value)
+                                            }
+                                            placeholder="House number, street, area, city and pincode"
+                                            rows="3"
+                                            maxLength={500}
+                                            required
+                                        />
+                                    </label>
+
+                                    <label>
+                                        Delivery Instructions (Optional)
+                                        <textarea
+                                            value={deliveryInstructions}
+                                            onChange={(event) =>
+                                                setDeliveryInstructions(
+                                                    event.target.value
+                                                )
+                                            }
+                                            placeholder="Landmark or special delivery instructions"
+                                            rows="2"
+                                            maxLength={500}
+                                        />
+                                    </label>
+
+                                    <label>
+                                        Order Source
+                                        <select
+                                            value={orderSource}
+                                            onChange={(event) =>
+                                                setOrderSource(event.target.value)
+                                            }
+                                        >
+                                            <option value="Direct">
+                                                Direct Website
+                                            </option>
+                                            <option value="Zomato">
+                                                Zomato-style (Demo)
+                                            </option>
+                                            <option value="Swiggy">
+                                                Swiggy-style (Demo)
+                                            </option>
+                                        </select>
+                                    </label>
+
+                                    <label>
+                                        Preferred Payment Method
+                                        <select
+                                            value={paymentMethod}
+                                            onChange={(event) =>
+                                                setPaymentMethod(event.target.value)
+                                            }
+                                        >
+                                            <option value="Cash">
+                                                Cash on Delivery
+                                            </option>
+                                            <option value="UPI">
+                                                UPI
+                                            </option>
+                                            <option value="Card">
+                                                Card
+                                            </option>
+                                        </select>
+                                    </label>
+
+                                    <p className="public-tax-note">
+                                        Payment is recorded by the restaurant
+                                        when the order is completed. UPI/Card
+                                        gateway payment is not processed on
+                                        this page.
+                                    </p>
+                                </>
+                            )}
+
                             {checkoutError && (
                                 <p className="public-checkout-error">
                                     {checkoutError}
@@ -944,7 +1074,10 @@ const PublicOrdering = () => {
                             <button
                                 type="submit"
                                 className="public-checkout-button"
-                                disabled={isSubmitting || tablesLoading}
+                                disabled={
+                                    isSubmitting ||
+                                    (orderType === "Dine-in" && tablesLoading)
+                                }
                             >
                                 {isSubmitting
                                     ? "Placing Order..."

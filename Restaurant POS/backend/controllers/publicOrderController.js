@@ -27,35 +27,55 @@ const notifyKitchen = async (order) => {
         isActive: true
     }).select("_id");
 
-    if (!kitchenUsers.length) {
-        return;
-    }
+    if (!kitchenUsers.length) return;
 
     await Notification.insertMany(
         kitchenUsers.map((user) => ({
             recipient: user._id,
-            title: "New Public Order",
-            message: `Public order ${order.orderId} has been accepted and is ready for preparation.`,
+            title: "New Online Order",
+            message: `Order ${order.orderId} has been accepted and is ready for preparation.`,
             type: "New Order",
             relatedId: order._id
         }))
     );
 };
 
+const createKitchenItems = (order) => {
+    order.kitchenItems = order.items.map((item) => ({
+        dish: item.dish,
+        name: item.name,
+        quantity: item.quantity,
+        status: "Pending",
+        createdAt: new Date(),
+        readyAt: null
+    }));
+};
+
 export const createPublicOrder = asyncHandler(async (req, res) => {
     const {
         orderType,
+        orderSource = "Direct",
         customerName,
         customerPhone,
         customerCount,
         tableId,
+        deliveryAddress,
+        deliveryInstructions,
+        paymentMethod = "",
         items
     } = req.body;
 
-    if (!["Dine-in", "Takeaway"].includes(orderType)) {
+    if (!["Dine-in", "Takeaway", "Online"].includes(orderType)) {
         return res.status(400).json({
             success: false,
             message: "Invalid order type."
+        });
+    }
+
+    if (!["Direct", "Zomato", "Swiggy"].includes(orderSource)) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid order source."
         });
     }
 
@@ -84,7 +104,26 @@ export const createPublicOrder = asyncHandler(async (req, res) => {
         });
     }
 
-    // Support both frontend dishId and backend dish fields.
+    if (
+        orderType === "Online" &&
+        (!deliveryAddress || deliveryAddress.trim().length < 5)
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Enter a valid delivery address."
+        });
+    }
+
+    if (
+        orderType === "Online" &&
+        !["", "Cash", "Online", "UPI", "Card"].includes(paymentMethod)
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid payment method."
+        });
+    }
+
     const normalizedItems = items.map((item) => ({
         dish: item.dish || item.dishId,
         quantity: item.quantity
@@ -178,7 +217,6 @@ export const createPublicOrder = asyncHandler(async (req, res) => {
         }
 
         const itemSubtotal = roundAmount(dish.price * quantity);
-
         const itemGst = roundAmount(
             (itemSubtotal * dish.gstRate) / 100
         );
@@ -228,18 +266,39 @@ export const createPublicOrder = asyncHandler(async (req, res) => {
             }
         }
 
+        const isOnlineOrder = orderType === "Online";
+
         const order = await Order.create({
             orderId: generateOrderId(),
             employee: null,
             table: reservedTable?._id || null,
             orderType,
+            orderSource: isOnlineOrder ? orderSource : "POS",
             isPublicOrder: true,
+
+            onlineOrderStatus: isOnlineOrder ? "New" : "Not Applicable",
+
+            deliveryAddress: isOnlineOrder
+                ? deliveryAddress.trim()
+                : "",
+
+            deliveryInstructions: isOnlineOrder
+                ? String(deliveryInstructions || "").trim()
+                : "",
+
+            paymentMethod: isOnlineOrder ? paymentMethod : "",
+
             acceptedAt: null,
+            rejectedAt: null,
+            pickedUpAt: null,
+            deliveredAt: null,
+
             customerName: customerName.trim(),
             customerPhone: String(customerPhone),
             customerCount: orderType === "Dine-in"
                 ? Number(customerCount)
                 : 1,
+
             items: orderItems,
             kitchenItems: [],
             subtotal,
@@ -250,30 +309,47 @@ export const createPublicOrder = asyncHandler(async (req, res) => {
             paymentStatus: "Unpaid"
         });
 
-        await Promise.allSettled([
-            notifyEmployees({
-                title: "New Public Order",
-                message: `A new ${orderType} order ${order.orderId} is waiting for an employee.`,
+        if (isOnlineOrder) {
+            await notifyManagers({
+                title: "New Online Order",
+                message: `New ${orderSource} online order ${order.orderId} has been placed.`,
                 type: "New Order",
                 relatedId: order._id
-            }),
-            notifyManagers({
-                title: "New Public Order",
-                message: `A new ${orderType} order ${order.orderId} has been placed.`,
-                type: "New Order",
-                relatedId: order._id
-            })
-        ]);
+            });
+        } else {
+            await Promise.allSettled([
+                notifyEmployees({
+                    title: "New Public Order",
+                    message: `A new ${orderType} order ${order.orderId} is waiting for an employee.`,
+                    type: "New Order",
+                    relatedId: order._id
+                }),
+                notifyManagers({
+                    title: "New Public Order",
+                    message: `A new ${orderType} order ${order.orderId} has been placed.`,
+                    type: "New Order",
+                    relatedId: order._id
+                })
+            ]);
+        }
 
         return res.status(201).json({
             success: true,
-            message: "Your order has been placed successfully. Please wait for an employee to accept it.",
+            message: isOnlineOrder
+                ? "Your online order has been placed successfully. Waiting for manager confirmation."
+                : "Your order has been placed successfully. Please wait for an employee to accept it.",
             order: {
                 _id: order._id,
                 orderId: order.orderId,
                 orderType: order.orderType,
+                orderSource: order.orderSource,
+                onlineOrderStatus: order.onlineOrderStatus,
                 customerName: order.customerName,
+                customerPhone: order.customerPhone,
                 customerCount: order.customerCount,
+                deliveryAddress: order.deliveryAddress,
+                deliveryInstructions: order.deliveryInstructions,
+                paymentMethod: order.paymentMethod,
                 table: order.table,
                 items: order.items,
                 subtotal: order.subtotal,
@@ -303,6 +379,7 @@ export const createPublicOrder = asyncHandler(async (req, res) => {
 export const getPublicOrderQueue = asyncHandler(async (req, res) => {
     const orders = await Order.find({
         isPublicOrder: true,
+        orderType: { $in: ["Dine-in", "Takeaway"] },
         employee: null,
         status: "Pending",
         paymentStatus: "Unpaid"
@@ -324,6 +401,7 @@ export const acceptPublicOrder = asyncHandler(async (req, res) => {
         {
             _id: req.params.id,
             isPublicOrder: true,
+            orderType: { $in: ["Dine-in", "Takeaway"] },
             employee: null,
             status: "Pending",
             paymentStatus: "Unpaid"
@@ -382,15 +460,7 @@ export const acceptPublicOrder = asyncHandler(async (req, res) => {
             }
         }
 
-        order.kitchenItems = order.items.map((item) => ({
-            dish: item.dish,
-            name: item.name,
-            quantity: item.quantity,
-            status: "Pending",
-            createdAt: new Date(),
-            readyAt: null
-        }));
-
+        createKitchenItems(order);
         await order.save();
     } catch (error) {
         await Order.updateOne(
@@ -430,5 +500,137 @@ export const acceptPublicOrder = asyncHandler(async (req, res) => {
         success: true,
         message: "Public order accepted successfully.",
         order: populatedOrder
+    });
+});
+
+export const getManagerOnlineOrders = asyncHandler(async (req, res) => {
+    const orders = await Order.find({
+        orderType: "Online",
+        isPublicOrder: true
+    })
+        .populate("items.dish", "name image")
+        .populate("kitchenItems.dish", "name image")
+        .sort({ createdAt: -1 })
+        .lean();
+
+    return res.status(200).json({
+        success: true,
+        count: orders.length,
+        orders
+    });
+});
+
+export const acceptManagerOnlineOrder = asyncHandler(async (req, res) => {
+    const order = await Order.findOneAndUpdate(
+        {
+            _id: req.params.id,
+            orderType: "Online",
+            isPublicOrder: true,
+            onlineOrderStatus: "New",
+            status: "Pending"
+        },
+        {
+            $set: {
+                onlineOrderStatus: "Accepted",
+                acceptedAt: new Date(),
+                employee: req.user._id
+            }
+        },
+        {
+            new: true,
+            runValidators: true
+        }
+    );
+
+    if (!order) {
+        return res.status(409).json({
+            success: false,
+            message: "This online order has already been processed or is unavailable."
+        });
+    }
+
+    try {
+        createKitchenItems(order);
+        await order.save();
+    } catch (error) {
+        await Order.updateOne(
+            {
+                _id: order._id,
+                onlineOrderStatus: "Accepted"
+            },
+            {
+                $set: {
+                    onlineOrderStatus: "New",
+                    acceptedAt: null,
+                    employee: null
+                }
+            }
+        ).catch(() => { });
+
+        throw error;
+    }
+
+    await Promise.allSettled([
+        notifyKitchen(order),
+        notifyEmployees({
+            title: "Online Order Accepted",
+            message: `Online order ${order.orderId} has been accepted by the manager.`,
+            type: "New Order",
+            relatedId: order._id
+        })
+    ]);
+
+    const populatedOrder = await Order.findById(order._id)
+        .populate("employee", "name email")
+        .populate("items.dish", "name image")
+        .populate("kitchenItems.dish", "name image");
+
+    return res.status(200).json({
+        success: true,
+        message: "Online order accepted and sent to Kitchen.",
+        order: populatedOrder
+    });
+});
+
+export const rejectManagerOnlineOrder = asyncHandler(async (req, res) => {
+    const order = await Order.findOneAndUpdate(
+        {
+            _id: req.params.id,
+            orderType: "Online",
+            isPublicOrder: true,
+            onlineOrderStatus: "New",
+            status: "Pending"
+        },
+        {
+            $set: {
+                onlineOrderStatus: "Rejected",
+                rejectedAt: new Date(),
+                status: "Cancelled"
+            }
+        },
+        {
+            new: true,
+            runValidators: true
+        }
+    );
+
+    if (!order) {
+        return res.status(409).json({
+            success: false,
+            message: "This online order has already been processed or is unavailable."
+        });
+    }
+
+    await notifyEmployees({
+        title: "Online Order Rejected",
+        message: `Online order ${order.orderId} was rejected by the manager.`,
+        type: "Order Status",
+        relatedId: order._id
+    }).catch(() => { });
+
+    return res.status(200).json({
+        success: true,
+        message: "Online order rejected successfully.",
+        order
     });
 });

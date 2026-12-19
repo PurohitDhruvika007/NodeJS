@@ -13,7 +13,10 @@ import {
 
 import {
     getPublicOrderQueue,
-    acceptPublicOrder
+    acceptPublicOrder,
+    getManagerOnlineOrders,
+    acceptManagerOnlineOrder,
+    rejectManagerOnlineOrder
 } from "../controllers/publicOrderController.js";
 
 import {
@@ -36,11 +39,32 @@ router.get(
     getPublicOrderQueue
 );
 
-// Employee accepts a public order.
+// Employee accepts a public Dine-in / Takeaway order.
 router.patch(
     "/public/:id/accept",
     authorizeRoles("Employee"),
     acceptPublicOrder
+);
+
+// Manager online orders.
+router.get(
+    "/online",
+    authorizeRoles("Manager"),
+    getManagerOnlineOrders
+);
+
+// Manager accepts an online order and forwards it to Kitchen.
+router.patch(
+    "/online/:id/accept",
+    authorizeRoles("Manager"),
+    acceptManagerOnlineOrder
+);
+
+// Manager rejects an online order.
+router.patch(
+    "/online/:id/reject",
+    authorizeRoles("Manager"),
+    rejectManagerOnlineOrder
 );
 
 // Order listing.

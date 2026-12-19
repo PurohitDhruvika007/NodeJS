@@ -665,3 +665,67 @@
     font-size: 43px;
     color: #77705f;
 }
+
+/* Online Ordering Fields */
+
+.public-checkout-modal textarea {
+    width: 100%;
+    min-height: 85px;
+    padding: 11px 14px;
+    border: 1px solid #e5e3eb;
+    border-radius: 9px;
+    outline: none;
+    resize: vertical;
+    background: #fff;
+    color: #292b3d;
+    font: inherit;
+    font-size: 13px;
+}
+
+.public-checkout-modal textarea:focus {
+    border-color: #777092;
+    box-shadow: 0 0 0 3px rgba(81, 75, 112, 0.09);
+}
+
+.public-checkout-modal select {
+    cursor: pointer;
+}
+
+.public-order-type {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.public-order-type button {
+    min-width: 0;
+    line-height: 1.5;
+}
+
+.public-delivery-fields,
+.public-online-fields {
+    display: grid;
+    gap: 15px;
+    width: 100%;
+}
+
+.public-delivery-fields label,
+.public-online-fields label {
+    display: grid;
+    gap: 7px;
+}
+
+.public-payment-note {
+    margin: -5px 0 0;
+    color: #777987;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+@media (max-width: 480px) {
+    .public-order-type {
+        grid-template-columns: 1fr;
+    }
+
+    .public-checkout-modal {
+        padding: 24px 18px;
+    }
+}

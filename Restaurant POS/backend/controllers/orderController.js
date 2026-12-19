@@ -506,6 +506,19 @@ export const getOrders = asyncHandler(async (req, res) => {
 
     const filter = {};
 
+    // Kitchen can see regular orders and accepted online orders only.
+    if (req.user.role === "Kitchen") {
+        filter.$or = [
+            { orderType: { $ne: "Online" } },
+            {
+                orderType: "Online",
+                onlineOrderStatus: {
+                    $in: ["Accepted", "Preparing", "Ready"]
+                }
+            }
+        ];
+    }
+
     if (req.user.role === "Employee") {
         filter.employee = req.user._id;
     }
@@ -519,7 +532,7 @@ export const getOrders = asyncHandler(async (req, res) => {
     }
 
     if (orderType) {
-        if (!["Dine-in", "Takeaway"].includes(orderType)) {
+        if (!["Dine-in", "Takeaway", "Online"].includes(orderType)) {
             res.status(400);
             throw new Error("Invalid order type.");
         }
@@ -845,8 +858,18 @@ export const updateKitchenItemStatus = asyncHandler(async (req, res) => {
 
             const syncedStatus = syncOrderStatusFromKitchenItems(order);
 
+            // Keep the online order status synchronized with Kitchen.
+            if (order.orderType === "Online") {
+                if (syncedStatus === "Preparing") {
+                    order.onlineOrderStatus = "Preparing";
+                } else if (syncedStatus === "Ready") {
+                    order.onlineOrderStatus = "Ready";
+                }
+            }
+
             order.markModified("kitchenItems");
             order.markModified("status");
+            order.markModified("onlineOrderStatus");
 
             await order.save({ session: mongoSession });
 

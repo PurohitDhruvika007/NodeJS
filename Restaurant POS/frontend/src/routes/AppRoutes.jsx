@@ -41,6 +41,7 @@ import CreateOrder from "../pages/orders/CreateOrder";
 import OrderDetails from "../pages/orders/OrderDetails";
 import KitchenOrders from "../pages/orders/KitchenOrders";
 import PublicOrderQueue from "../pages/orders/PublicOrderQueue";
+import OnlineOrders from "../pages/orders/OnlineOrders";
 
 import RoleBasedRoute from "./RoleBasedRoute";
 import MainLayout from "../components/layout/MainLayout";
@@ -179,6 +180,13 @@ function AppRoutes() {
                     element={<OrderDetails />}
                 />
 
+                {/* Manager Online Orders */}
+                <Route
+                    path="/manager/online-orders"
+                    element={<OnlineOrders />}
+                />
+
+                {/* Manager Invoices */}
                 <Route
                     path="/manager/invoices"
                     element={<Invoices />}
@@ -189,6 +197,7 @@ function AppRoutes() {
                     element={<InvoiceDetails />}
                 />
 
+                {/* Manager Settings */}
                 <Route
                     path="/manager/settings"
                     element={<RestaurantSettings />}
@@ -283,11 +292,13 @@ function AppRoutes() {
                 />
             </Route>
 
+            {/* Home Redirect */}
             <Route
                 path="/"
                 element={<HomeRedirect />}
             />
 
+            {/* Not Found */}
             <Route
                 path="*"
                 element={<NotFound />}

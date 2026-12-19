@@ -104,9 +104,15 @@ const orderSchema = new mongoose.Schema(
 
         orderType: {
             type: String,
-            enum: ["Dine-in", "Takeaway"],
+            enum: ["Dine-in", "Takeaway", "Online"],
             default: "Dine-in",
             required: true
+        },
+
+        orderSource: {
+            type: String,
+            enum: ["POS", "Direct", "Zomato", "Swiggy"],
+            default: "POS"
         },
 
         isPublicOrder: {
@@ -114,7 +120,49 @@ const orderSchema = new mongoose.Schema(
             default: false
         },
 
+        deliveryAddress: {
+            type: String,
+            trim: true,
+            default: ""
+        },
+
+        deliveryInstructions: {
+            type: String,
+            trim: true,
+            default: ""
+        },
+
+        onlineOrderStatus: {
+            type: String,
+            enum: [
+                "Not Applicable",
+                "New",
+                "Accepted",
+                "Rejected",
+                "Preparing",
+                "Ready",
+                "Picked Up",
+                "Delivered"
+            ],
+            default: "Not Applicable"
+        },
+
         acceptedAt: {
+            type: Date,
+            default: null
+        },
+
+        rejectedAt: {
+            type: Date,
+            default: null
+        },
+
+        pickedUpAt: {
+            type: Date,
+            default: null
+        },
+
+        deliveredAt: {
             type: Date,
             default: null
         },
@@ -175,6 +223,18 @@ const orderSchema = new mongoose.Schema(
             min: 0
         },
 
+        paymentMethod: {
+            type: String,
+            enum: ["Cash", "Online", "UPI", "Card", ""],
+            default: ""
+        },
+
+        paymentStatus: {
+            type: String,
+            enum: ["Unpaid", "Paid"],
+            default: "Unpaid"
+        },
+
         status: {
             type: String,
             enum: [
@@ -185,12 +245,6 @@ const orderSchema = new mongoose.Schema(
                 "Cancelled"
             ],
             default: "Pending"
-        },
-
-        paymentStatus: {
-            type: String,
-            enum: ["Unpaid", "Paid"],
-            default: "Unpaid"
         }
     },
     {
@@ -203,10 +257,23 @@ orderSchema.index({ table: 1, status: 1 });
 orderSchema.index({ orderType: 1, status: 1, createdAt: -1 });
 orderSchema.index({ paymentStatus: 1, status: 1 });
 orderSchema.index({ "kitchenItems.status": 1, createdAt: -1 });
+
 orderSchema.index({
     isPublicOrder: 1,
     employee: 1,
     status: 1,
+    createdAt: -1
+});
+
+orderSchema.index({
+    orderSource: 1,
+    onlineOrderStatus: 1,
+    createdAt: -1
+});
+
+orderSchema.index({
+    orderType: 1,
+    orderSource: 1,
     createdAt: -1
 });
 

@@ -19,6 +19,7 @@ const pageTitles = {
     "/employee/tables": "Tables",
     "/manager/invoices": "Invoices",
     "/manager/settings": "Settings",
+    "/manager/online-orders": "Online Orders",
 
     "/manager/notifications": "Notifications",
     "/employee/notifications": "Notifications",
@@ -56,6 +57,12 @@ function getPageTitle(pathname, defaultTitle) {
     }
 
     if (pathname.startsWith("/employee/orders/")) {
+        return pathname.endsWith("/create")
+            ? "Create Order"
+            : "Order Details";
+    }
+
+    if (pathname.startsWith("/manager/orders/")) {
         return pathname.endsWith("/create")
             ? "Create Order"
             : "Order Details";

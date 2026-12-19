@@ -15,6 +15,18 @@ const generatePaymentId = () =>
     `PAY-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
 
 const checkEmployeeOrderAccess = (order, user) => {
+    // Online order payment is handled by Manager only.
+    if (
+        order.orderType === "Online" &&
+        user?.role !== "Manager"
+    ) {
+        const error = new Error(
+            "Only a Manager can collect payment for online orders."
+        );
+        error.statusCode = 403;
+        throw error;
+    }
+
     if (
         user?.role === "Employee" &&
         String(order.employee) !== String(user._id)
@@ -224,10 +236,12 @@ export const createPayment = asyncHandler(async (req, res) => {
 
     let createdPayment = null;
     let updatedOrder = null;
+
     let tableResult = {
         released: false,
         assignedWaitingCustomer: null
     };
+
     let paymentCreatedNow = false;
 
     try {
@@ -246,6 +260,7 @@ export const createPayment = asyncHandler(async (req, res) => {
                 }
 
                 createdPayment = duplicate;
+
                 updatedOrder = await Order.findById(
                     duplicate.order
                 ).session(mongoSession);
