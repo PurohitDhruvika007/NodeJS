@@ -20,6 +20,7 @@ import notificationRoutes from "./routes/notificationRoutes.js";
 import advertisementRoutes from "./routes/advertisementRoutes.js";
 import publicMenuRoutes from "./routes/publicMenuRoutes.js";
 import publicOrderRoutes from "./routes/publicOrderRoutes.js";
+import publicDisplayRoutes from "./routes/publicDisplayRoutes.js";
 
 import {
     notFound,
@@ -106,6 +107,9 @@ app.use("/api/public", publicMenuRoutes);
 
 // Public Orders
 app.use("/api/public/orders", publicOrderRoutes);
+
+// Public Customer Display
+app.use("/api/public", publicDisplayRoutes);
 
 // API Health Check
 app.get("/", (req, res) => {

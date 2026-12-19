@@ -22,9 +22,24 @@ const orderItemsValidator = [
 ];
 
 export const createOrderValidator = [
+    body("orderType")
+        .optional()
+        .isIn(["Dine-in", "Takeaway"])
+        .withMessage("Order type must be Dine-in or Takeaway."),
+
     body("tableId")
+        .if((value, { req }) => {
+            return !req.body.orderType ||
+                req.body.orderType === "Dine-in";
+        })
         .notEmpty()
-        .withMessage("Table ID is required.")
+        .withMessage("Table ID is required for dine-in orders.")
+        .isMongoId()
+        .withMessage("Invalid table ID."),
+
+    body("tableId")
+        .if(body("orderType").equals("Takeaway"))
+        .optional({ values: "falsy" })
         .isMongoId()
         .withMessage("Invalid table ID."),
 
@@ -36,7 +51,9 @@ export const createOrderValidator = [
 
     body("customerPhone")
         .optional()
-        .trim(),
+        .trim()
+        .matches(/^\d{10}$/)
+        .withMessage("Customer phone must contain exactly 10 digits."),
 
     body("customerCount")
         .optional()

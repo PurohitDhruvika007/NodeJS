@@ -1,0 +1,402 @@
+RESTAURANT POS MANAGEMENT SYSTEM Complete Project Explanation MERN Stack
+| Project Overview | Features | Workflows
+
+1.  PROJECT INTRODUCTION
+
+My project is a Restaurant POS (Point of Sale) Management System
+developed using the MERN stack. It is designed to manage the daily
+operations of a restaurant from one centralized application.
+
+The system helps restaurant staff manage employees, menu categories,
+dishes, tables, waiting customers, orders, kitchen preparation,
+payments, invoices, notifications, and restaurant settings. It reduces
+manual work, keeps order information organized, and helps the
+front-of-house staff and kitchen coordinate with each other.
+
+The application has role-based access, which means each user can access
+only the modules required for their responsibility.
+
+2.  TECHNOLOGY STACK
+
+Frontend: - React.js for building the user interface. - Vite for
+frontend development and build tooling. - React Router for page
+navigation and protected routes. - Redux Toolkit for centralized
+application state management. - Bootstrap and custom CSS for responsive
+layouts and styling.
+
+Backend: - Node.js as the JavaScript runtime. - Express.js for REST API
+development. - MongoDB as the database. - Mongoose for database models,
+validation, and queries. - JWT/cookie-based authentication, with
+Bearer-token support where configured.
+
+Additional libraries and services: - Cloudinary for restaurant
+image/logo storage. - Multer for handling file uploads. - PDFKit for
+generating invoice PDFs. - ExcelJS for spreadsheet/export functionality
+where used. - express-validator for request validation.
+
+3.  USER ROLES AND PERMISSIONS
+
+A. MANAGER
+
+The Manager is responsible for administration and restaurant operations.
+
+Manager modules include: - Dashboard: View important restaurant activity
+and operational summaries. - Employees: Create and manage Manager and
+Employee accounts. - Categories: Add, edit, activate/deactivate, and
+manage menu categories. - Dishes: Add and manage dishes, prices,
+descriptions, images, and category associations. - Tables: Create and
+manage restaurant tables, their capacity, section, and availability. -
+Invoices: View generated invoices and their details. - Settings: Manage
+restaurant information used throughout the application and on
+invoices. - Notifications: Receive relevant system and order
+notifications. - My Profile: View and manage personal account details. -
+Orders: Manager order-management functionality is being added so the
+Manager can also create and manage orders like an Employee. It is
+intended to support both Dine-In and Take Away/Pickup orders.
+
+B. EMPLOYEE
+
+The Employee handles day-to-day customer service and order operations.
+
+Employee modules include: - Dashboard. - Tables. - Waiting List. -
+Orders. - Notifications. - My Profile.
+
+Employees can manage table-related operations, handle waiting customers,
+create orders, update order details and statuses, and complete the
+payment process according to the order workflow.
+
+C. KITCHEN
+
+The Kitchen role is designed for kitchen staff. It does not need access
+to the administrative dashboard or management modules.
+
+Kitchen navigation is limited to: - Orders. - My Profile. -
+Notifications. - Logout.
+
+Kitchen staff receive order information from the order system and update
+preparation status: Pending -> Preparing -> Ready.
+
+When an order becomes Ready, the front-of-house staff are notified so
+they can serve the customer or hand over a pickup order. Ready
+items/orders are handled according to the kitchen workflow so
+already-ready items are not unnecessarily shown as new work when
+additional items are added later.
+
+4.  MAIN MODULES
+
+A. AUTHENTICATION AND ROLE-BASED ACCESS
+
+The application provides login and protected navigation. The logged-in
+user’s role determines which pages and operations are available.
+Protected routes prevent users from opening pages that are not permitted
+for their role.
+
+B. DASHBOARD
+
+The dashboard provides a summarized view of restaurant operations.
+Operational information and relevant metrics are intended to be
+available from the dashboard rather than requiring a separate Reports
+module.
+
+C. EMPLOYEE MANAGEMENT
+
+The Manager can create and manage staff accounts. The system supports
+Manager and Employee roles, with account status/active-state management.
+
+D. CATEGORY AND DISH MANAGEMENT
+
+The Manager can organize the restaurant menu using categories and
+dishes. Dishes contain the information needed by the ordering interface,
+such as name, price, category, and image where applicable.
+
+E. TABLE MANAGEMENT
+
+The system supports restaurant tables with information such as table
+number/name, seating capacity, section, and active status.
+
+Table availability uses operational statuses such as: - Available -
+Reserved - Occupied - Cleaning
+
+Table status is connected to dine-in order and waiting-list operations.
+
+F. WAITING LIST
+
+The waiting-list module helps staff manage customers waiting for a
+table. When a suitable table becomes available, it can be
+assigned/reserved for the next eligible waiting customer. The table and
+waiting-list status are updated as part of the seating workflow.
+
+G. ORDER MANAGEMENT
+
+Orders are a central part of the system.
+
+The Employee order workflow supports: - Selecting a table. - Adding menu
+items to an order. - Updating item quantities. - Removing items. -
+Adding more items to an existing order. - Updating order status. -
+Reviewing the bill before payment.
+
+The Manager Orders module is being added to provide the Manager with
+equivalent order-taking and order-management capabilities.
+
+The intended order types are:
+
+1.  Dine-In: The customer eats at the restaurant. A restaurant table is
+    associated with the order. Table availability, occupancy, and
+    waiting-list assignment are relevant to this order type.
+
+2.  Take Away / Pickup: The customer places an order at the restaurant
+    and collects it from the restaurant. A table is not required. The
+    order is sent to the kitchen like other orders, but it should not
+    reserve, occupy, or release a dining table and should not take part
+    in table-based waiting-list assignment.
+
+Both order types should be visible to the kitchen so kitchen staff can
+prepare them.
+
+H. KITCHEN ORDER WORKFLOW
+
+New orders and relevant newly added items are made available to the
+Kitchen role.
+
+Kitchen staff update preparation status: - Pending: The order/items are
+waiting to be prepared. - Preparing: The kitchen is preparing them. -
+Ready: Preparation is complete.
+
+For Dine-In, the Employee can serve the order at the assigned table. For
+Take Away/Pickup, staff can hand the ready order to the customer for
+collection.
+
+The workflow is intended to keep the kitchen and front-of-house staff
+synchronized.
+
+I. PAYMENT MANAGEMENT
+
+The payment workflow is designed around full payment rather than partial
+payments.
+
+The intended process is: 1. The order is completed. 2. Staff open the
+bill/payment view. 3. The customer pays the full payable amount. 4. The
+payment is recorded. 5. The order is marked as Paid. 6. An invoice is
+generated automatically.
+
+For Dine-In, completing payment also triggers the table-release
+workflow. If a waiting customer can use the table, the waiting-list
+process can reserve it; otherwise, the table becomes Available.
+
+Take Away/Pickup orders do not have a table to release.
+
+J. INVOICE MANAGEMENT
+
+Invoices are generated from completed payment information. The invoice
+can include: - Restaurant name and contact information. - Restaurant
+address and GSTIN, when configured. - Restaurant logo, when
+configured. - Customer details, when provided. - Table/order
+information, where applicable. - Ordered items and quantities. -
+Subtotal, taxes, discount, and grand total. - Payment details.
+
+The system supports viewing invoice details and generating a PDF
+invoice.
+
+K. RESTAURANT SETTINGS
+
+The Manager can configure restaurant details used by the application and
+invoice generation, such as: - Restaurant name. - Address. - Phone
+number. - Email. - GSTIN. - Logo. - Opening and closing time. -
+Operating days. - Time zone.
+
+L. NOTIFICATIONS
+
+The application includes a notification module for relevant system
+events, including order-related updates. Notifications help keep the
+concerned staff informed when action is required.
+
+M. PUBLIC ORDERING AND CUSTOMER DISPLAY
+
+The project also includes public-facing/customer-facing screens. The
+public ordering page provides a customer-facing way to view/order from
+the available menu, according to the configured public ordering flow.
+
+A customer display screen is also part of the frontend. It is intended
+to show customer-facing content such as advertisements or display
+information independently of the staff management screens.
+
+5.  IMPORTANT BUSINESS WORKFLOWS
+
+WORKFLOW 1: DINE-IN ORDER
+
+1.  Employee or Manager selects an available/eligible table.
+2.  Staff adds dishes and quantities.
+3.  The order is saved and becomes available to the Kitchen.
+4.  Kitchen updates the order through Pending, Preparing, and Ready.
+5.  Front-of-house staff serve the customer at the table.
+6.  Once the order is Completed, staff collect the full payment.
+7.  The system records payment and generates the invoice.
+8.  The table is released. If a waiting customer is eligible, the table
+    can be reserved for that customer; otherwise it becomes Available.
+
+WORKFLOW 2: TAKE AWAY / PICKUP ORDER
+
+1.  Manager creates a Take Away/Pickup order without selecting a table.
+2.  Staff add the customer’s selected dishes and quantities.
+3.  The order is sent to the Kitchen.
+4.  Kitchen updates the preparation status.
+5.  When Ready, the order is handed over to the customer for pickup.
+6.  Staff complete the order and collect full payment according to the
+    configured payment flow.
+7.  The system records payment and generates the invoice.
+8.  No dining table or waiting-list assignment is involved.
+
+Note: Manager Take Away/Pickup order support is part of the current
+implementation work and should be described as completed only after
+development and testing are finished.
+
+WORKFLOW 3: WAITING LIST AND TABLE RELEASE
+
+1.  Staff add a customer to the waiting list.
+2.  When a suitable table becomes available, the system can assign it to
+    an eligible waiting customer.
+3.  The table becomes Reserved and the waiting-list entry becomes
+    Called.
+4.  When the customer is seated and the dine-in order is created, the
+    waiting-list entry is updated accordingly.
+5.  When the table’s active orders are fully completed and paid, the
+    table-release process checks whether another waiting customer can be
+    assigned.
+
+WORKFLOW 4: KITCHEN COMMUNICATION
+
+1.  Staff create an order or add items to an existing order.
+
+2.  The kitchen receives the new work.
+
+3.  Kitchen staff update preparation statuses.
+
+4.  Ready status is communicated to the front-of-house team.
+
+5.  Staff serve dine-in orders or hand over pickup orders.
+
+6.  BACKEND STRUCTURE
+
+The backend is organized into separate responsibilities, including: -
+Models: MongoDB/Mongoose schemas for application data. - Routes: API
+endpoint definitions. - Controllers: Business logic for each module. -
+Middleware: Authentication, authorization, and error handling. -
+Validators: Request data validation. - Configuration: Database and
+external service configuration. - Utilities/helpers: Shared functions
+such as order calculations and invoice-related operations.
+
+The backend exposes REST APIs consumed by the React frontend. MongoDB
+stores application data. Mongoose is used to validate and interact with
+database records.
+
+7.  FRONTEND STRUCTURE
+
+The frontend is organized into pages and reusable components. React
+Router manages navigation, Redux Toolkit manages shared state, and API
+calls connect the frontend to the backend.
+
+The interface changes according to the logged-in user’s role. This keeps
+the Manager, Employee, and Kitchen workflows separate while using the
+same application.
+
+8.  SECURITY AND VALIDATION
+
+The application uses authentication and role-based authorization for
+protected operations. Backend validation is used to check incoming data.
+Important examples include validating IDs, required fields, customer
+counts against table capacity, and phone-number input.
+
+The backend remains responsible for enforcing business rules; hiding a
+menu item in the frontend alone is not considered sufficient access
+control.
+
+9.  PROJECT BENEFITS
+
+-   Centralizes restaurant operations in one application.
+-   Reduces manual order and billing work.
+-   Improves coordination between service staff and kitchen staff.
+-   Tracks table availability and waiting customers.
+-   Supports dine-in and pickup order workflows.
+-   Generates invoices after payment.
+-   Provides different access levels for different staff roles.
+-   Keeps restaurant information configurable through settings.
+-   Makes order and operational information easier to track.
+
+10. HOW TO EXPLAIN THIS PROJECT IN AN INTERVIEW
+
+Short introduction:
+
+“I have developed a Restaurant POS Management System using the MERN
+stack. The main purpose of this project is to digitize restaurant
+operations such as menu management, employee management, table
+management, waiting lists, order processing, kitchen updates, payments,
+and invoice generation.
+
+The system has three main roles: Manager, Employee, and Kitchen. The
+Manager manages restaurant setup and staff, Employees handle customer
+service and orders, and Kitchen staff receive orders and update their
+preparation status.
+
+For dine-in orders, the system connects orders with tables and manages
+table availability and waiting-list operations. I am also implementing
+Manager-side order management with Dine-In and Take Away/Pickup support.
+Take Away orders go to the kitchen but do not require a table.
+
+After an order is completed, the system accepts full payment, marks the
+order as paid, and generates an invoice PDF. I used React, Redux
+Toolkit, Node.js, Express, MongoDB, and Mongoose to build the
+application.”
+
+11. POSSIBLE INTERVIEW QUESTIONS
+
+Q1. What is the purpose of your project? Answer: It manages restaurant
+operations digitally, including staff, menu, tables, orders, kitchen
+workflow, payments, and invoices.
+
+Q2. Why did you choose the MERN stack? Answer: The MERN stack allows the
+frontend and backend to use JavaScript. React provides a component-based
+interface, Express and Node.js handle APIs and business logic, and
+MongoDB stores application data.
+
+Q3. What are the user roles? Answer: Manager, Employee, and Kitchen.
+Each role has access to the modules needed for its work.
+
+Q4. How does the kitchen receive orders? Answer: Orders created by the
+staff are stored by the backend and made available to the Kitchen
+module. Kitchen staff update the preparation status, and the
+front-of-house staff can act when an order becomes Ready.
+
+Q5. What is the difference between Dine-In and Take Away? Answer:
+Dine-In orders are associated with a restaurant table. Take Away/Pickup
+orders are collected by the customer and do not need a table.
+
+Q6. How does the waiting list work? Answer: Customers are queued, and
+when a suitable table becomes available, the system can reserve it for
+the next eligible customer.
+
+Q7. How is an invoice generated? Answer: After the order is completed
+and full payment is recorded, the system generates an invoice using the
+order, payment, and restaurant settings data.
+
+Q8. What is Redux Toolkit used for? Answer: It manages shared frontend
+state, such as authentication, orders, categories, dishes, tables,
+invoices, and notifications, so different components can access updated
+application data.
+
+Q9. What is the role of MongoDB and Mongoose? Answer: MongoDB stores the
+application data. Mongoose defines schemas, validates data, and provides
+methods to query and update the database.
+
+Q10. How do you protect different user roles? Answer: Authentication
+identifies the logged-in user, while backend authorization and protected
+frontend routes restrict access according to the user’s role.
+
+12. CURRENT IMPLEMENTATION NOTE
+
+This document describes the project based on the features and workflow
+discussed so far. The Manager Orders module with Dine-In and Take
+Away/Pickup is being added in the current development phase. Update this
+section after implementation and end-to-end testing so the explanation
+accurately reflects the final working application.
+
+END OF PROJECT DOCUMENT

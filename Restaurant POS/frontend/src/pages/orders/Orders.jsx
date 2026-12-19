@@ -56,6 +56,11 @@ const Orders = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
 
+    const { user } = useSelector((state) => state.auth);
+
+    const isManager = user?.role === "Manager";
+    const basePath = isManager ? "/manager/orders" : "/employee/orders";
+
     const {
         orders = [],
         isLoading,
@@ -107,11 +112,16 @@ const Orders = () => {
                 order.table?.tableNumber || ""
             ).toLowerCase();
 
+            const orderType = String(
+                order.orderType || "Dine-in"
+            ).toLowerCase();
+
             const matchesSearch =
                 !searchText ||
                 orderId.includes(searchText) ||
                 displayOrderId.includes(searchText) ||
-                tableNumber.includes(searchText);
+                tableNumber.includes(searchText) ||
+                orderType.includes(searchText);
 
             const matchesStatus =
                 statusFilter === "All" ||
@@ -149,24 +159,27 @@ const Orders = () => {
     };
 
     const canMakePayment = (order) => {
+        const isTakeaway = order.orderType === "Takeaway";
+
         return (
             order.status === "Completed" &&
             order.paymentStatus === "Unpaid" &&
             Number(order.amountPaid || 0) === 0 &&
-            Number(order.totalAmount || 0) > 0
+            Number(order.totalAmount || 0) > 0 &&
+            (isManager || !isTakeaway)
         );
     };
 
     const handleViewOrder = (order) => {
-        navigate(`/employee/orders/${order._id}`);
+        navigate(`${basePath}/${order._id}`);
     };
 
     const handleEditOrder = (order) => {
-        navigate(`/employee/orders/${order._id}?action=edit`);
+        navigate(`${basePath}/${order._id}?action=edit`);
     };
 
     const handlePayment = (order) => {
-        navigate(`/employee/orders/${order._id}?action=payment`);
+        navigate(`${basePath}/${order._id}?action=payment`);
     };
 
     const handleCancelOrder = async (order) => {
@@ -238,9 +251,7 @@ const Orders = () => {
                     <button
                         type="button"
                         className="orders-create-btn"
-                        onClick={() =>
-                            navigate("/employee/orders/create")
-                        }
+                        onClick={() => navigate(`${basePath}/create`)}
                     >
                         <FaPlus />
                         Create Order
@@ -308,7 +319,7 @@ const Orders = () => {
                         <FaSearch />
                         <input
                             type="search"
-                            placeholder="Search order ID or table..."
+                            placeholder="Search order ID, table or order type..."
                             value={search}
                             onChange={(event) =>
                                 setSearch(event.target.value)
@@ -354,6 +365,9 @@ const Orders = () => {
                             const paymentStatus =
                                 order.paymentStatus || "Unpaid";
 
+                            const orderType =
+                                order.orderType || "Dine-in";
+
                             return (
                                 <article
                                     className="order-card"
@@ -374,11 +388,18 @@ const Orders = () => {
 
                                     <div className="order-card-info">
                                         <div>
+                                            <span>Order Type</span>
+                                            <strong>{orderType}</strong>
+                                        </div>
+
+                                        <div>
                                             <span>Table</span>
                                             <strong>
                                                 {order.table?.tableNumber
                                                     ? `Table ${order.table.tableNumber}`
-                                                    : "-"}
+                                                    : orderType === "Takeaway"
+                                                        ? "Takeaway"
+                                                        : "-"}
                                             </strong>
                                         </div>
 

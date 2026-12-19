@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -26,11 +27,18 @@ const CreateOrder = () => {
     const requestedTableId = searchParams.get("tableId") || "";
     const waitingListId = searchParams.get("waitingListId") || "";
 
-    const { tables, isLoading: tablesLoading } = useSelector(
+    const { user } = useSelector((state) => state.auth);
+    const isManager = user?.role === "Manager";
+
+    const basePath = isManager
+        ? "/manager/orders"
+        : "/employee/orders";
+
+    const { tables = [], isLoading: tablesLoading } = useSelector(
         (state) => state.tables
     );
 
-    const { waitingList } = useSelector(
+    const { waitingList = [] } = useSelector(
         (state) => state.waitingList
     );
 
@@ -39,6 +47,10 @@ const CreateOrder = () => {
     );
 
     const [dishes, setDishes] = useState([]);
+    const [orderType, setOrderType] = useState(
+        waitingListId || requestedTableId ? "Dine-in" : "Dine-in"
+    );
+
     const [selectedTable, setSelectedTable] = useState(requestedTableId);
     const [customerName, setCustomerName] = useState("");
     const [customerPhone, setCustomerPhone] = useState("");
@@ -216,10 +228,24 @@ const CreateOrder = () => {
 
     const totalAmount = subtotal + gstAmount;
 
+    const handleOrderTypeChange = (value) => {
+        setOrderType(value);
+        setError("");
+
+        if (value === "Takeaway") {
+            setSelectedTable("");
+        } else if (requestedTableId) {
+            setSelectedTable(requestedTableId);
+        }
+    };
+
     const handleSubmit = async (event) => {
         event.preventDefault();
 
-        if (!effectiveSelectedTable) {
+        if (
+            orderType === "Dine-in" &&
+            !effectiveSelectedTable
+        ) {
             setError("Please select a table.");
             return;
         }
@@ -247,45 +273,61 @@ const CreateOrder = () => {
             return;
         }
 
-        const table = tables.find(
-            (item) => item._id === effectiveSelectedTable
-        );
+        let table;
 
-        if (!table) {
-            setError("Selected table could not be found.");
-            return;
-        }
-
-        if (Number(effectiveCustomerCount) > Number(table.capacity)) {
-            setError(
-                `This table can accommodate only ${table.capacity} customers.`
+        if (orderType === "Dine-in") {
+            table = tables.find(
+                (item) => item._id === effectiveSelectedTable
             );
-            return;
-        }
 
-        if (
-            table.status !== "Available" &&
-            !(waitingListId && table.status === "Reserved")
-        ) {
-            setError("Selected table is no longer available.");
-            return;
+            if (!table) {
+                setError("Selected table could not be found.");
+                return;
+            }
+
+            if (
+                Number(effectiveCustomerCount) >
+                Number(table.capacity)
+            ) {
+                setError(
+                    `This table can accommodate only ${table.capacity} customers.`
+                );
+                return;
+            }
+
+            if (
+                table.status !== "Available" &&
+                !(waitingListId && table.status === "Reserved")
+            ) {
+                setError("Selected table is no longer available.");
+                return;
+            }
         }
 
         setError("");
 
+        const orderPayload = {
+            orderType,
+            customerName: effectiveCustomerName.trim(),
+            customerPhone: effectiveCustomerPhone.trim(),
+            customerCount: Number(effectiveCustomerCount),
+            items: cart.map((item) => ({
+                dishId: item.dishId,
+                quantity: item.quantity
+            }))
+        };
+
+        if (orderType === "Dine-in") {
+            orderPayload.tableId = effectiveSelectedTable;
+
+            if (waitingListId) {
+                orderPayload.waitingListId = waitingListId;
+            }
+        }
+
         try {
             const createdOrder = await dispatch(
-                createOrder({
-                    tableId: effectiveSelectedTable,
-                    waitingListId: waitingListId || undefined,
-                    customerName: effectiveCustomerName.trim(),
-                    customerPhone: effectiveCustomerPhone.trim(),
-                    customerCount: Number(effectiveCustomerCount),
-                    items: cart.map((item) => ({
-                        dishId: item.dishId,
-                        quantity: item.quantity
-                    }))
-                })
+                createOrder(orderPayload)
             ).unwrap();
 
             const order =
@@ -297,15 +339,16 @@ const CreateOrder = () => {
             const orderId = order?._id;
 
             if (orderId) {
-                navigate(`/employee/orders/${orderId}`);
+                navigate(`${basePath}/${orderId}`);
             } else {
-                navigate("/employee/orders");
+                navigate(basePath);
             }
         } catch (err) {
             setError(
                 typeof err === "string"
                     ? err
-                    : "Unable to place the order. Please try again."
+                    : err?.message ||
+                    "Unable to place the order. Please try again."
             );
         }
     };
@@ -320,14 +363,14 @@ const CreateOrder = () => {
                 <button
                     type="button"
                     className="order-back-btn"
-                    onClick={() => navigate(-1)}
+                    onClick={() => navigate(basePath)}
                 >
                     <FaArrowLeft />
                 </button>
 
                 <div>
                     <h1>Create Order</h1>
-                    <p>Select a table, enter customer details and add dishes.</p>
+                    <p>Select order type, enter customer details and add dishes.</p>
                 </div>
             </div>
 
@@ -338,34 +381,61 @@ const CreateOrder = () => {
             )}
 
             <div className="order-session-section">
-                <label htmlFor="order-table">Select Table</label>
+                <label htmlFor="order-type">Order Type</label>
 
                 <select
-                    id="order-table"
-                    value={effectiveSelectedTable}
-                    onChange={(event) => setSelectedTable(event.target.value)}
+                    id="order-type"
+                    value={orderType}
+                    onChange={(event) =>
+                        handleOrderTypeChange(event.target.value)
+                    }
                     disabled={Boolean(waitingListId)}
                 >
-                    <option value="">Choose an available table</option>
-
-                    {availableTables.map((table) => (
-                        <option key={table._id} value={table._id}>
-                            Table {table.tableNumber} - {table.capacity} Seats
-                            {table.status === "Reserved" ? " (Reserved)" : ""}
-                        </option>
-                    ))}
+                    <option value="Dine-in">Dine-in</option>
+                    <option value="Takeaway">Takeaway</option>
                 </select>
 
-                {waitingListId && (
-                    <p className="order-muted-text">
-                        Table assigned from the waiting list.
-                    </p>
-                )}
+                {orderType === "Dine-in" && (
+                    <>
+                        <label htmlFor="order-table">Select Table</label>
 
-                {!waitingListId && availableTables.length === 0 && (
-                    <p className="order-muted-text">
-                        No available tables. Please check table availability.
-                    </p>
+                        <select
+                            id="order-table"
+                            value={effectiveSelectedTable}
+                            onChange={(event) =>
+                                setSelectedTable(event.target.value)
+                            }
+                            disabled={Boolean(waitingListId)}
+                        >
+                            <option value="">
+                                Choose an available table
+                            </option>
+
+                            {availableTables.map((table) => (
+                                <option
+                                    key={table._id}
+                                    value={table._id}
+                                >
+                                    Table {table.tableNumber} - {table.capacity} Seats
+                                    {table.status === "Reserved"
+                                        ? " (Reserved)"
+                                        : ""}
+                                </option>
+                            ))}
+                        </select>
+
+                        {waitingListId && (
+                            <p className="order-muted-text">
+                                Table assigned from the waiting list.
+                            </p>
+                        )}
+
+                        {!waitingListId && availableTables.length === 0 && (
+                            <p className="order-muted-text">
+                                No available tables. Please check table availability.
+                            </p>
+                        )}
+                    </>
                 )}
             </div>
 
@@ -447,8 +517,8 @@ const CreateOrder = () => {
                             {filteredDishes.map((dish) => (
                                 <div
                                     className={`order-dish-card ${!dish.isAvailable
-                                        ? "order-dish-inactive"
-                                        : ""
+                                            ? "order-dish-inactive"
+                                            : ""
                                         }`}
                                     key={dish._id}
                                 >
@@ -473,8 +543,8 @@ const CreateOrder = () => {
 
                                             <span
                                                 className={`order-availability ${dish.isAvailable
-                                                    ? "active"
-                                                    : "inactive"
+                                                        ? "active"
+                                                        : "inactive"
                                                     }`}
                                             >
                                                 {dish.isAvailable
@@ -607,9 +677,14 @@ const CreateOrder = () => {
                         disabled={
                             isCreating ||
                             cart.length === 0 ||
-                            !effectiveSelectedTable ||
+                            (
+                                orderType === "Dine-in" &&
+                                !effectiveSelectedTable
+                            ) ||
                             !effectiveCustomerName.trim() ||
-                            !/^[0-9]{10}$/.test(effectiveCustomerPhone.trim())
+                            !/^[0-9]{10}$/.test(
+                                effectiveCustomerPhone.trim()
+                            )
                         }
                         onClick={handleSubmit}
                     >

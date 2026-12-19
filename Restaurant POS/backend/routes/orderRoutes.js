@@ -43,52 +43,52 @@ router.patch(
     acceptPublicOrder
 );
 
-// Existing order listing.
+// Order listing.
 router.get(
     "/",
     authorizeRoles("Manager", "Employee", "Kitchen"),
     getOrders
 );
 
-// Existing kitchen item status update.
+// Kitchen updates individual item status.
 router.patch(
     "/:id/kitchen-items/:itemId/status",
     authorizeRoles("Kitchen"),
     updateKitchenItemStatus
 );
 
-// Existing order creation.
+// Manager and Employee create orders.
 router.post(
     "/",
-    authorizeRoles("Employee"),
+    authorizeRoles("Manager", "Employee"),
     createOrderValidator,
     createOrder
 );
 
-// Existing order update.
+// Manager and Employee update orders.
 router.patch(
     "/:id",
-    authorizeRoles("Employee"),
+    authorizeRoles("Manager", "Employee"),
     updateOrderValidator,
     updateOrder
 );
 
-// Existing order status update.
+// Manager and Employee update order status.
 router.patch(
     "/:id/status",
-    authorizeRoles("Employee"),
+    authorizeRoles("Manager", "Employee"),
     updateOrderStatusValidator,
     updateOrderStatus
 );
 
-// Existing order cancellation.
+// Manager and Employee cancel orders.
 router.patch(
     "/:id/cancel",
-    authorizeRoles("Employee"),
+    authorizeRoles("Manager", "Employee"),
     cancelOrder
 );
 
-// Existing single order details.
+// Single order details.
 router.get(
     "/:id",
     authorizeRoles("Manager", "Employee", "Kitchen"),

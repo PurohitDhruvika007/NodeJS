@@ -308,6 +308,8 @@ const syncOrderStatusFromKitchenItems = (order) => {
 };
 
 const releaseTableIfNoActiveOrders = async (tableId, mongoSession) => {
+    if (!tableId) return;
+
     const activeOrder = await Order.exists({
         table: tableId,
         status: { $ne: "Cancelled" },
@@ -353,12 +355,29 @@ export const createOrder = asyncHandler(async (req, res) => {
         items,
         customerName,
         customerPhone,
-        customerCount
+        customerCount,
+        orderType = "Dine-in"
     } = req.body;
 
-    if (!tableId || !mongoose.Types.ObjectId.isValid(tableId)) {
+    if (!["Dine-in", "Takeaway"].includes(orderType)) {
         res.status(400);
-        throw new Error("Valid table ID is required.");
+        throw new Error("Invalid order type.");
+    }
+
+    if (
+        orderType === "Dine-in" &&
+        (!tableId || !mongoose.Types.ObjectId.isValid(tableId))
+    ) {
+        res.status(400);
+        throw new Error("Valid table ID is required for Dine-in orders.");
+    }
+
+    if (
+        customerPhone &&
+        !/^\d{10}$/.test(String(customerPhone).trim())
+    ) {
+        res.status(400);
+        throw new Error("Customer phone must contain exactly 10 digits.");
     }
 
     const mongoSession = await mongoose.startSession();
@@ -366,51 +385,63 @@ export const createOrder = asyncHandler(async (req, res) => {
 
     try {
         await mongoSession.withTransaction(async () => {
-            const table = await Table.findOne({
-                _id: tableId,
-                isActive: true,
-                status: { $in: ["Available", "Reserved", "Occupied"] }
-            }).session(mongoSession);
+            let table = null;
+            let count = Number(customerCount ?? 1);
 
-            if (!table) {
-                const error = new Error("Selected table is not available.");
-                error.statusCode = 400;
-                throw error;
-            }
-
-            const count = customerCount === undefined
-                ? 1
-                : Number(customerCount);
-
-            if (
-                !Number.isInteger(count) ||
-                count < 1 ||
-                count > table.capacity
-            ) {
-                const error = new Error(
-                    "Customer count exceeds table capacity or is invalid."
-                );
-                error.statusCode = 400;
-                throw error;
-            }
-
-            if (table.status === "Reserved") {
-                const waitingEntry = await WaitingList.findOne({
-                    table: table._id,
-                    status: "Called"
+            if (orderType === "Dine-in") {
+                table = await Table.findOne({
+                    _id: tableId,
+                    isActive: true,
+                    status: { $in: ["Available", "Reserved", "Occupied"] }
                 }).session(mongoSession);
 
-                if (!waitingEntry) {
+                if (!table) {
+                    const error = new Error("Selected table is not available.");
+                    error.statusCode = 400;
+                    throw error;
+                }
+
+                if (
+                    !Number.isInteger(count) ||
+                    count < 1 ||
+                    count > table.capacity
+                ) {
                     const error = new Error(
-                        "This table is reserved for a waiting-list customer."
+                        "Customer count exceeds table capacity or is invalid."
                     );
                     error.statusCode = 400;
                     throw error;
                 }
 
-                waitingEntry.status = "Seated";
+                if (table.status === "Reserved") {
+                    const waitingEntry = await WaitingList.findOne({
+                        table: table._id,
+                        status: "Called"
+                    }).session(mongoSession);
 
-                await waitingEntry.save({ session: mongoSession });
+                    if (!waitingEntry) {
+                        const error = new Error(
+                            "This table is reserved for a waiting-list customer."
+                        );
+                        error.statusCode = 400;
+                        throw error;
+                    }
+
+                    waitingEntry.status = "Seated";
+
+                    await waitingEntry.save({ session: mongoSession });
+                }
+            } else {
+                if (
+                    !Number.isInteger(count) ||
+                    count < 1
+                ) {
+                    const error = new Error(
+                        "Customer count must be at least 1."
+                    );
+                    error.statusCode = 400;
+                    throw error;
+                }
             }
 
             const calculated = await calculateOrderItems(
@@ -430,7 +461,8 @@ export const createOrder = asyncHandler(async (req, res) => {
                 [{
                     orderId: generateOrderId(),
                     employee: req.user._id,
-                    table: table._id,
+                    orderType,
+                    table: table?._id || null,
                     customerName: customerName?.trim() || "",
                     customerPhone: customerPhone?.trim() || "",
                     customerCount: count,
@@ -443,16 +475,17 @@ export const createOrder = asyncHandler(async (req, res) => {
                 { session: mongoSession }
             );
 
-            table.status = "Occupied";
-
-            await table.save({ session: mongoSession });
+            if (table) {
+                table.status = "Occupied";
+                await table.save({ session: mongoSession });
+            }
 
             createdOrder = order;
         });
 
         await notifyOrder(
             "New Order",
-            `New order ${createdOrder.orderId} has been placed.`,
+            `New ${createdOrder.orderType} order ${createdOrder.orderId} has been placed.`,
             createdOrder._id
         );
 
@@ -469,7 +502,7 @@ export const createOrder = asyncHandler(async (req, res) => {
 });
 
 export const getOrders = asyncHandler(async (req, res) => {
-    const { status, paymentStatus, tableId, activeOnly } = req.query;
+    const { status, paymentStatus, tableId, activeOnly, orderType } = req.query;
 
     const filter = {};
 
@@ -485,6 +518,15 @@ export const getOrders = asyncHandler(async (req, res) => {
         filter.paymentStatus = paymentStatus;
     }
 
+    if (orderType) {
+        if (!["Dine-in", "Takeaway"].includes(orderType)) {
+            res.status(400);
+            throw new Error("Invalid order type.");
+        }
+
+        filter.orderType = orderType;
+    }
+
     if (tableId) {
         if (!mongoose.Types.ObjectId.isValid(tableId)) {
             res.status(400);
@@ -494,8 +536,6 @@ export const getOrders = asyncHandler(async (req, res) => {
         filter.table = tableId;
     }
 
-    // Completed + Unpaid orders must remain visible for payment collection.
-    // Hide only Cancelled orders and orders that have already been paid.
     if (activeOnly === "true") {
         filter.status = { $ne: "Cancelled" };
         filter.paymentStatus = "Unpaid";
@@ -639,10 +679,12 @@ export const cancelOrder = asyncHandler(async (req, res) => {
 
             await order.save({ session: mongoSession });
 
-            await releaseTableIfNoActiveOrders(
-                order.table,
-                mongoSession
-            );
+            if (order.orderType === "Dine-in" && order.table) {
+                await releaseTableIfNoActiveOrders(
+                    order.table,
+                    mongoSession
+                );
+            }
 
             cancelledOrder = order;
         });

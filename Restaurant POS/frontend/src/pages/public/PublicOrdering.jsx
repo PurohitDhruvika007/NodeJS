@@ -1,6 +1,5 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import AdvertisementDisplay from "../../components/public/AdvertisementDisplay";
 import "./PublicOrdering.css";
 
 const API_URL = (
@@ -19,6 +18,7 @@ const PublicOrdering = () => {
     const [dishes, setDishes] = useState([]);
     const [tables, setTables] = useState([]);
     const [cart, setCart] = useState([]);
+    const [restaurantLogo, setRestaurantLogo] = useState("");
 
     const [search, setSearch] = useState("");
     const [selectedCategory, setSelectedCategory] = useState("all");
@@ -38,6 +38,7 @@ const PublicOrdering = () => {
     const [showCheckout, setShowCheckout] = useState(false);
     const [successMessage, setSuccessMessage] = useState("");
 
+    // Load public menu.
     useEffect(() => {
         const controller = new AbortController();
 
@@ -67,6 +68,40 @@ const PublicOrdering = () => {
         };
 
         loadMenu();
+
+        return () => controller.abort();
+    }, []);
+
+    // Load restaurant logo from public settings.
+    useEffect(() => {
+        const controller = new AbortController();
+
+        const loadRestaurantLogo = async () => {
+            try {
+                const response = await fetch(
+                    `${API_URL}/settings`,
+                    { signal: controller.signal }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok || !data.success) {
+                    return;
+                }
+
+                const settings = data.settings || data.restaurantSettings || {};
+
+                setRestaurantLogo(
+                    settings.logo || settings.logoUrl || ""
+                );
+            } catch (err) {
+                if (err.name !== "AbortError") {
+                    console.error("Unable to load restaurant logo:", err);
+                }
+            }
+        };
+
+        loadRestaurantLogo();
 
         return () => controller.abort();
     }, []);
@@ -611,7 +646,29 @@ const PublicOrdering = () => {
 
             <aside className="public-right-panel">
                 {cart.length === 0 ? (
-                    <AdvertisementDisplay />
+                    <section className="public-empty-cart">
+                        <div className="public-empty-cart-icon">
+                            {restaurantLogo ? (
+                                <img
+                                    src={restaurantLogo}
+                                    alt="Restaurant Logo"
+                                />
+                            ) : (
+                                <i className="bi bi-cart3" />
+                            )}
+                        </div>
+
+                        <h2>Your Cart is Empty</h2>
+
+                        <p>
+                            No items added yet. Explore our menu and add
+                            your favourite dishes to get started.
+                        </p>
+
+                        <span className="public-empty-cart-count">
+                            0 Items
+                        </span>
+                    </section>
                 ) : (
                     <section
                         className="public-right-cart"

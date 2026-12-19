@@ -10,7 +10,7 @@ import authorizeRoles from "../middleware/roleMiddleware.js";
 
 const router = express.Router();
 
-router.use(protect, authorizeRoles("Employee"));
+router.use(protect, authorizeRoles("Manager", "Employee"));
 
 router.post("/", createPayment);
 

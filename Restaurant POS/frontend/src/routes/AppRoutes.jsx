@@ -5,6 +5,7 @@ import { useSelector } from "react-redux";
 import Login from "../pages/auth/Login";
 import NotFound from "../pages/errors/NotFound";
 import PublicOrdering from "../pages/public/PublicOrdering";
+import CustomerDisplay from "../pages/public/CustomerDisplay";
 
 import ManagerDashboard from "../pages/dashboard/ManagerDashboard";
 import EmployeeDashboard from "../pages/dashboard/EmployeeDashboard";
@@ -73,9 +74,15 @@ function HomeRedirect() {
 function AppRoutes() {
     return (
         <Routes>
+            {/* Public Routes */}
             <Route
                 path="/order"
                 element={<PublicOrdering />}
+            />
+
+            <Route
+                path="/customer-display"
+                element={<CustomerDisplay />}
             />
 
             <Route
@@ -154,6 +161,22 @@ function AppRoutes() {
                 <Route
                     path="/manager/tables/edit/:id"
                     element={<EditTable />}
+                />
+
+                {/* Manager Orders */}
+                <Route
+                    path="/manager/orders"
+                    element={<Orders />}
+                />
+
+                <Route
+                    path="/manager/orders/create"
+                    element={<CreateOrder />}
+                />
+
+                <Route
+                    path="/manager/orders/:id"
+                    element={<OrderDetails />}
                 />
 
                 <Route

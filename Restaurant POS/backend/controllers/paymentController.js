@@ -25,6 +25,17 @@ const checkEmployeeOrderAccess = (order, user) => {
         error.statusCode = 403;
         throw error;
     }
+
+    if (
+        user?.role === "Employee" &&
+        order.orderType === "Takeaway"
+    ) {
+        const error = new Error(
+            "Only a Manager can collect payment for takeaway orders."
+        );
+        error.statusCode = 403;
+        throw error;
+    }
 };
 
 const notifyPayment = async (title, message, relatedId) => {
@@ -106,7 +117,11 @@ const releaseTableAfterPayment = async (tableId, session) => {
     };
 };
 
-const getExistingPaymentResponse = async (payment, requestedOrderId, user) => {
+const getExistingPaymentResponse = async (
+    payment,
+    requestedOrderId,
+    user
+) => {
     if (String(payment.order) !== String(requestedOrderId)) {
         const error = new Error(
             "This idempotency key has already been used for another order."
@@ -146,7 +161,6 @@ const getExistingPaymentResponse = async (payment, requestedOrderId, user) => {
     };
 };
 
-// Create exactly one full payment for a completed order.
 export const createPayment = asyncHandler(async (req, res) => {
     const {
         orderId,
@@ -176,9 +190,7 @@ export const createPayment = asyncHandler(async (req, res) => {
         throw new Error("Invalid payment method.");
     }
 
-    if (
-        typeof transactionReference !== "string"
-    ) {
+    if (typeof transactionReference !== "string") {
         res.status(400);
         throw new Error("Invalid transaction reference.");
     }
@@ -190,7 +202,6 @@ export const createPayment = asyncHandler(async (req, res) => {
         throw new Error("Valid payment amount is required.");
     }
 
-    // Check idempotency before starting a transaction.
     const existingPayment = await Payment.findOne({
         idempotencyKey: normalizedKey
     });
@@ -221,7 +232,6 @@ export const createPayment = asyncHandler(async (req, res) => {
 
     try {
         await mongoSession.withTransaction(async () => {
-            // Protect against simultaneous requests using the same key.
             const duplicate = await Payment.findOne({
                 idempotencyKey: normalizedKey
             }).session(mongoSession);
@@ -270,7 +280,6 @@ export const createPayment = asyncHandler(async (req, res) => {
                 throw error;
             }
 
-            // One payment record per order.
             const existingOrderPayment = await Payment.findOne({
                 order: order._id
             }).session(mongoSession);
@@ -318,21 +327,20 @@ export const createPayment = asyncHandler(async (req, res) => {
                 transactionReference: transactionReference.trim()
             });
 
-            await payment.save({
-                session: mongoSession
-            });
+            await payment.save({ session: mongoSession });
 
             order.amountPaid = totalAmount;
             order.paymentStatus = "Paid";
 
-            await order.save({
-                session: mongoSession
-            });
+            await order.save({ session: mongoSession });
 
-            tableResult = await releaseTableAfterPayment(
-                order.table,
-                mongoSession
-            );
+            // Only Dine-in orders release tables.
+            if (order.orderType === "Dine-in" && order.table) {
+                tableResult = await releaseTableAfterPayment(
+                    order.table,
+                    mongoSession
+                );
+            }
 
             createdPayment = payment;
             updatedOrder = order;
@@ -343,14 +351,12 @@ export const createPayment = asyncHandler(async (req, res) => {
             throw new Error("Payment could not be processed.");
         }
 
-        // Invoice creation happens after the payment transaction commits.
         const invoice = await createInvoiceForOrder({
             orderId: updatedOrder._id,
             paymentId: createdPayment._id,
             generatedBy: createdPayment.receivedBy
         });
 
-        // Do not send duplicate notifications for retry requests.
         if (paymentCreatedNow) {
             await notifyPayment(
                 "Payment Received",
@@ -385,7 +391,6 @@ export const createPayment = asyncHandler(async (req, res) => {
                 : null
         });
     } catch (error) {
-        // Handle concurrent duplicate-key requests safely.
         if (error.code === 11000) {
             const duplicateByKey = await Payment.findOne({
                 idempotencyKey: normalizedKey
@@ -411,9 +416,7 @@ export const createPayment = asyncHandler(async (req, res) => {
 
             if (duplicateByOrder) {
                 res.status(409);
-                throw new Error(
-                    "This order has already been paid."
-                );
+                throw new Error("This order has already been paid.");
             }
         }
 
