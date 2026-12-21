@@ -5,6 +5,7 @@ import cookieParser from "cookie-parser";
 
 import connectDB from "./config/db.js";
 
+// Existing POS Routes
 import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import dashboardRoutes from "./routes/dashboardRoutes.js";
@@ -21,6 +22,14 @@ import advertisementRoutes from "./routes/advertisementRoutes.js";
 import publicMenuRoutes from "./routes/publicMenuRoutes.js";
 import publicOrderRoutes from "./routes/publicOrderRoutes.js";
 import publicDisplayRoutes from "./routes/publicDisplayRoutes.js";
+
+// Super Admin Routes
+import superAdminAuthRoutes from "./routes/superAdminAuthRoutes.js";
+import superAdminDashboardRoutes from "./routes/superAdminDashboardRoutes.js";
+import superAdminRestaurantRoutes from "./routes/superAdminRestaurantRoutes.js";
+import subscriptionRoutes from "./routes/subscriptionRoutes.js";
+import superAdminPaymentRoutes from "./routes/superAdminPaymentRoutes.js";
+import superAdminNotificationRoutes from "./routes/superAdminNotificationRoutes.js";
 
 import {
     notFound,
@@ -60,56 +69,74 @@ app.use(async (req, res, next) => {
     }
 });
 
-// Authentication
+// Existing POS Authentication
 app.use("/api/auth", authRoutes);
 
-// Dashboard
+// Existing POS Dashboard
 app.use("/api/dashboard", dashboardRoutes);
 
-// Categories
+// Existing POS Categories
 app.use("/api/categories", categoryRoutes);
 
-// Users
+// Existing POS Users
 app.use("/api/users", userRoutes);
 
-// Dishes
+// Existing POS Dishes
 app.use("/api/dishes", dishRoutes);
 
-// Tables
+// Existing POS Tables
 app.use("/api/tables", tableRoutes);
 
-// Orders
+// Existing POS Orders
 app.use("/api/orders", orderRoutes);
 
-// Payments
+// Existing POS Payments
 app.use("/api/payments", paymentRoutes);
 
-// Waiting List
+// Existing POS Waiting List
 app.use("/api/waiting-list", waitingListRoutes);
 
-// Invoices
+// Existing POS Invoices
 app.use("/api/invoices", invoiceRoutes);
 
-// Restaurant Settings
+// Existing POS Restaurant Settings
 app.use("/api/restaurant-settings", restaurantSettingsRoutes);
 
-// Notifications
+// Existing POS Notifications
 app.use("/api/notifications", notificationRoutes);
 
-// Advertisements
+// Existing POS Advertisements
 app.use("/api/advertisements", advertisementRoutes);
 
-// Public Menu
+// Existing Public Menu
 app.use("/api/public/menu", publicMenuRoutes);
 
-// Public Tables
+// Existing Public Tables
 app.use("/api/public", publicMenuRoutes);
 
-// Public Orders
+// Existing Public Orders
 app.use("/api/public/orders", publicOrderRoutes);
 
-// Public Customer Display
+// Existing Public Customer Display
 app.use("/api/public", publicDisplayRoutes);
+
+// Super Admin Authentication
+app.use("/api/super-admin/auth", superAdminAuthRoutes);
+
+// Super Admin Dashboard
+app.use("/api/super-admin/dashboard", superAdminDashboardRoutes);
+
+// Super Admin Restaurant Management
+app.use("/api/super-admin/restaurants", superAdminRestaurantRoutes);
+
+// Super Admin Subscriptions and Plans
+app.use("/api/super-admin/subscriptions", subscriptionRoutes);
+
+// Super Admin Subscription Payments
+app.use("/api/super-admin/payments", superAdminPaymentRoutes);
+
+// Super Admin Notifications
+app.use("/api/super-admin/notifications", superAdminNotificationRoutes);
 
 // API Health Check
 app.get("/", (req, res) => {
