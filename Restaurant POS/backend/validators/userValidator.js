@@ -74,7 +74,20 @@ export const updateUserValidator = [
     body("isActive")
         .optional()
         .isBoolean()
-        .withMessage("Account status must be true or false"),
+        .withMessage("Account status must be true or false")
+        .toBoolean(),
+
+    validate
+];
+
+export const updateUserStatusValidator = [
+    body("isActive")
+        .exists()
+        .withMessage("Account status is required")
+        .bail()
+        .isBoolean()
+        .withMessage("Account status must be true or false")
+        .toBoolean(),
 
     validate
 ];

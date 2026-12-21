@@ -10,7 +10,10 @@ import {
     deleteDish
 } from "../controllers/dishController.js";
 
-import protect from "../middleware/authMiddleware.js";
+import protect, {
+    optionalProtect
+} from "../middleware/authMiddleware.js";
+
 import authorizeRoles from "../middleware/roleMiddleware.js";
 import upload from "../middleware/uploadMiddleware.js";
 
@@ -21,8 +24,9 @@ import {
 
 const router = express.Router();
 
-// Public route
-router.get("/", getDishes);
+// Public menu route.
+// If a Manager is logged in, their authentication is detected optionally.
+router.get("/", optionalProtect, getDishes);
 
 // Manager-only routes
 router.use(protect, authorizeRoles("Manager"));

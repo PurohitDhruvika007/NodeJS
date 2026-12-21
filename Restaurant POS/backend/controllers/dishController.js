@@ -1,24 +1,44 @@
 
 import asyncHandler from "express-async-handler";
+import mongoose from "mongoose";
 import Dish from "../models/Dish.js";
 import Category from "../models/Category.js";
 import { uploadImage, deleteImage } from "../config/cloudinary.js";
 
+const escapeRegex = (value) => {
+    return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+};
+
 export const createDish = asyncHandler(async (req, res) => {
-    const { name, category, description, price, gstRate, costPrice, isAvailable } = req.body;
+    const {
+        name,
+        category,
+        description,
+        price,
+        gstRate,
+        costPrice,
+        isAvailable
+    } = req.body;
 
     if (!name || !category || price === undefined) {
         res.status(400);
         throw new Error("Name, category and price are required");
     }
 
+    if (!mongoose.Types.ObjectId.isValid(category)) {
+        res.status(400);
+        throw new Error("Invalid category ID");
+    }
+
     const numericPrice = Number(price);
     const numericGst = gstRate === undefined ? 5 : Number(gstRate);
     const numericCost = costPrice === undefined ? 0 : Number(costPrice);
 
-    if (!Number.isFinite(numericPrice) || numericPrice < 0 ||
+    if (
+        !Number.isFinite(numericPrice) || numericPrice < 0 ||
         !Number.isFinite(numericGst) || numericGst < 0 ||
-        !Number.isFinite(numericCost) || numericCost < 0) {
+        !Number.isFinite(numericCost) || numericCost < 0
+    ) {
         res.status(400);
         throw new Error("Invalid price, GST rate or cost price");
     }
@@ -37,7 +57,11 @@ export const createDish = asyncHandler(async (req, res) => {
     let imagePublicId = "";
 
     if (req.file) {
-        const uploadedImage = await uploadImage(req.file.buffer, req.file.mimetype);
+        const uploadedImage = await uploadImage(
+            req.file.buffer,
+            req.file.mimetype
+        );
+
         image = uploadedImage.secure_url;
         imagePublicId = uploadedImage.public_id;
     }
@@ -49,12 +73,15 @@ export const createDish = asyncHandler(async (req, res) => {
         price: numericPrice,
         gstRate: numericGst,
         costPrice: numericCost,
-        isAvailable: isAvailable === undefined ? true : isAvailable === "true",
+        isAvailable: isAvailable === undefined
+            ? true
+            : isAvailable === "true",
         image,
         imagePublicId
     });
 
-    const createdDish = await Dish.findById(dish._id).populate("category", "name");
+    const createdDish = await Dish.findById(dish._id)
+        .populate("category", "name");
 
     res.status(201).json({
         success: true,
@@ -68,19 +95,41 @@ export const getDishes = asyncHandler(async (req, res) => {
 
     const filter = {};
 
-    if (category) filter.category = category;
+    if (category) {
+        if (!mongoose.Types.ObjectId.isValid(category)) {
+            res.status(400);
+            throw new Error("Invalid category ID");
+        }
+
+        filter.category = category;
+    }
 
     if (availability !== undefined) {
+        if (!["true", "false"].includes(availability)) {
+            res.status(400);
+            throw new Error("Invalid availability filter");
+        }
+
         filter.isAvailable = availability === "true";
     }
 
-    if (search) {
-        filter.name = { $regex: search, $options: "i" };
+    if (search?.trim()) {
+        filter.name = {
+            $regex: escapeRegex(search.trim()),
+            $options: "i"
+        };
     }
 
-    const dishes = await Dish.find(filter)
+    let dishesQuery = Dish.find(filter)
         .populate("category", "name")
         .sort({ createdAt: -1 });
+
+    // Internal cost price is visible only to authenticated Managers.
+    if (req.user?.role !== "Manager") {
+        dishesQuery = dishesQuery.select("-costPrice");
+    }
+
+    const dishes = await dishesQuery;
 
     res.status(200).json({
         success: true,
@@ -90,6 +139,11 @@ export const getDishes = asyncHandler(async (req, res) => {
 });
 
 export const getDishById = asyncHandler(async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        res.status(400);
+        throw new Error("Invalid dish ID");
+    }
+
     const dish = await Dish.findById(req.params.id)
         .populate("category", "name");
 
@@ -105,6 +159,11 @@ export const getDishById = asyncHandler(async (req, res) => {
 });
 
 export const updateDish = asyncHandler(async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        res.status(400);
+        throw new Error("Invalid dish ID");
+    }
+
     const dish = await Dish.findById(req.params.id);
 
     if (!dish) {
@@ -112,12 +171,30 @@ export const updateDish = asyncHandler(async (req, res) => {
         throw new Error("Dish not found");
     }
 
-    const { name, category, description, price, gstRate, costPrice, isAvailable } = req.body;
+    const {
+        name,
+        category,
+        description,
+        price,
+        gstRate,
+        costPrice,
+        isAvailable
+    } = req.body;
 
-    if (name !== undefined) dish.name = name;
-    if (description !== undefined) dish.description = description;
+    if (name !== undefined) {
+        dish.name = name;
+    }
+
+    if (description !== undefined) {
+        dish.description = description;
+    }
 
     if (category !== undefined) {
+        if (!mongoose.Types.ObjectId.isValid(category)) {
+            res.status(400);
+            throw new Error("Invalid category ID");
+        }
+
         const categoryExists = await Category.findOne({
             _id: category,
             isActive: true
@@ -149,13 +226,25 @@ export const updateDish = asyncHandler(async (req, res) => {
     }
 
     if (isAvailable !== undefined) {
-        dish.isAvailable = isAvailable === true || isAvailable === "true";
+        if (
+            typeof isAvailable !== "boolean" &&
+            !["true", "false"].includes(isAvailable)
+        ) {
+            res.status(400);
+            throw new Error("Invalid availability value");
+        }
+
+        dish.isAvailable =
+            isAvailable === true || isAvailable === "true";
     }
 
     let oldImagePublicId = null;
 
     if (req.file) {
-        const uploadedImage = await uploadImage(req.file.buffer, req.file.mimetype);
+        const uploadedImage = await uploadImage(
+            req.file.buffer,
+            req.file.mimetype
+        );
 
         oldImagePublicId = dish.imagePublicId;
         dish.image = uploadedImage.secure_url;
@@ -186,6 +275,11 @@ export const updateDishAvailability = asyncHandler(async (req, res) => {
         throw new Error("isAvailable must be true or false");
     }
 
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        res.status(400);
+        throw new Error("Invalid dish ID");
+    }
+
     const dish = await Dish.findByIdAndUpdate(
         req.params.id,
         { isAvailable },
@@ -205,6 +299,11 @@ export const updateDishAvailability = asyncHandler(async (req, res) => {
 });
 
 export const deleteDish = asyncHandler(async (req, res) => {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        res.status(400);
+        throw new Error("Invalid dish ID");
+    }
+
     const dish = await Dish.findById(req.params.id);
 
     if (!dish) {

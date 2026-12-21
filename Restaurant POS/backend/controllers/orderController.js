@@ -1,4 +1,3 @@
-
 import asyncHandler from "express-async-handler";
 import mongoose from "mongoose";
 import crypto from "crypto";
@@ -38,6 +37,24 @@ const checkOrderAccess = (order, user) => {
         const error = new Error("You are not allowed to access this order.");
         error.statusCode = 403;
         throw error;
+    }
+
+    if (user.role === "Kitchen" && order.isPublicOrder) {
+        const isOnlineOrder = order.orderType === "Online";
+
+        const isAccepted = isOnlineOrder
+            ? ["Accepted", "Preparing", "Ready"].includes(
+                order.onlineOrderStatus
+            )
+            : Boolean(employeeId);
+
+        if (!isAccepted) {
+            const error = new Error(
+                "This public order has not been accepted yet."
+            );
+            error.statusCode = 403;
+            throw error;
+        }
     }
 };
 
@@ -506,15 +523,20 @@ export const getOrders = asyncHandler(async (req, res) => {
 
     const filter = {};
 
-    // Kitchen can see regular orders and accepted online orders only.
     if (req.user.role === "Kitchen") {
         filter.$or = [
-            { orderType: { $ne: "Online" } },
+            { isPublicOrder: { $ne: true } },
             {
+                isPublicOrder: true,
                 orderType: "Online",
                 onlineOrderStatus: {
                     $in: ["Accepted", "Preparing", "Ready"]
                 }
+            },
+            {
+                isPublicOrder: true,
+                orderType: { $ne: "Online" },
+                employee: { $ne: null }
             }
         ];
     }
@@ -616,24 +638,27 @@ export const updateOrder = asyncHandler(async (req, res) => {
                 mongoSession
             );
 
-            const previousKitchenQuantity = (
-                order.kitchenItems || []
-            ).reduce(
-                (total, item) => total + Number(item.quantity || 0),
-                0
-            );
+            // Compare quantities per dish, not only the total order quantity.
+            const previousKitchenQuantities = new Map();
+
+            for (const kitchenItem of order.kitchenItems || []) {
+                const dishId = String(kitchenItem.dish || "");
+
+                previousKitchenQuantities.set(
+                    dishId,
+                    (previousKitchenQuantities.get(dishId) || 0) +
+                    Number(kitchenItem.quantity || 0)
+                );
+            }
+
+            hasNewKitchenItems = calculated.items.some((item) => {
+                const dishId = String(item.dish);
+
+                return Number(item.quantity) >
+                    (previousKitchenQuantities.get(dishId) || 0);
+            });
 
             reconcileKitchenItems(order, calculated.items);
-
-            const currentKitchenQuantity = (
-                order.kitchenItems || []
-            ).reduce(
-                (total, item) => total + Number(item.quantity || 0),
-                0
-            );
-
-            hasNewKitchenItems =
-                currentKitchenQuantity > previousKitchenQuantity;
 
             order.items = calculated.items;
             order.subtotal = calculated.subtotal;
@@ -823,6 +848,8 @@ export const updateKitchenItemStatus = asyncHandler(async (req, res) => {
                 error.statusCode = 404;
                 throw error;
             }
+
+            checkOrderAccess(order, req.user);
 
             if (["Cancelled", "Completed"].includes(order.status)) {
                 const error = new Error(

@@ -3,14 +3,19 @@ import jwt from "jsonwebtoken";
 import asyncHandler from "express-async-handler";
 import User from "../models/User.js";
 
-const protect = asyncHandler(async (req, res, next) => {
-    const token =
+const getToken = (req) => {
+    return (
         req.cookies?.token ||
         (
             req.headers.authorization?.startsWith("Bearer ")
                 ? req.headers.authorization.slice(7).trim()
                 : null
-        );
+        )
+    );
+};
+
+const protect = asyncHandler(async (req, res, next) => {
+    const token = getToken(req);
 
     if (!token) {
         res.status(401);
@@ -26,7 +31,7 @@ const protect = asyncHandler(async (req, res, next) => {
 
     try {
         decoded = jwt.verify(token, process.env.JWT_SECRET);
-    } catch (error) {
+    } catch {
         res.status(401);
         throw new Error("Invalid or expired token. Please login again.");
     }
@@ -48,6 +53,38 @@ const protect = asyncHandler(async (req, res, next) => {
     }
 
     req.user = user;
+
+    next();
+});
+
+// Optional authentication.
+// Public routes remain accessible without login.
+// If a valid Manager token exists, req.user is populated.
+export const optionalProtect = asyncHandler(async (req, res, next) => {
+    const token = getToken(req);
+
+    if (!token || !process.env.JWT_SECRET) {
+        return next();
+    }
+
+    try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+        if (
+            decoded &&
+            typeof decoded === "object" &&
+            decoded.id
+        ) {
+            const user = await User.findById(decoded.id)
+                .select("-password");
+
+            if (user && user.isActive) {
+                req.user = user;
+            }
+        }
+    } catch {
+        // Invalid optional tokens do not block public menu access.
+    }
 
     next();
 });
