@@ -10,8 +10,12 @@ import {
     FaShoppingBag,
     FaEdit,
     FaTimes,
-    FaCreditCard
+    FaCreditCard,
+    FaCheck,
+    FaMapMarkerAlt
 } from "react-icons/fa";
+
+import api from "../../services/api";
 
 import {
     fetchOrders,
@@ -52,6 +56,28 @@ const isVisibleInActiveOrders = (order) => {
     );
 };
 
+const isOnlineOrder = (order) => {
+    return order.orderType === "Online";
+};
+
+const getOnlineOrdersFromResponse = (response) => {
+    const data = response?.data?.data ?? response?.data;
+
+    if (Array.isArray(data)) {
+        return data;
+    }
+
+    if (Array.isArray(data?.orders)) {
+        return data.orders;
+    }
+
+    if (Array.isArray(data?.onlineOrders)) {
+        return data.onlineOrders;
+    }
+
+    return [];
+};
+
 const Orders = () => {
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -74,16 +100,98 @@ const Orders = () => {
     const [statusFilter, setStatusFilter] = useState("All");
     const [processingOrderId, setProcessingOrderId] = useState("");
 
+    const [newOnlineOrders, setNewOnlineOrders] = useState([]);
+    const [onlineOrdersError, setOnlineOrdersError] = useState("");
+    const [onlineOrdersLoading, setOnlineOrdersLoading] = useState(false);
+
     useEffect(() => {
         dispatch(fetchOrders());
     }, [dispatch]);
 
+    useEffect(() => {
+        if (!isManager) return undefined;
+
+        let cancelled = false;
+
+        const loadOnlineOrders = async () => {
+            try {
+                const response = await api.get("/orders/online");
+
+                if (cancelled) return;
+
+                const onlineOrders = getOnlineOrdersFromResponse(response);
+
+                setNewOnlineOrders(
+                    onlineOrders.filter(
+                        (order) =>
+                            order.onlineOrderStatus === "New" &&
+                            order.status !== "Cancelled"
+                    )
+                );
+
+                setOnlineOrdersError("");
+            } catch (error) {
+                if (!cancelled) {
+                    setOnlineOrdersError(
+                        error.response?.data?.message ||
+                        "Unable to load new online orders."
+                    );
+                }
+            }
+        };
+
+        loadOnlineOrders();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [isManager]);
+
+    const refreshOnlineOrders = async () => {
+        if (!isManager) return;
+
+        setOnlineOrdersLoading(true);
+        setOnlineOrdersError("");
+
+        try {
+            const response = await api.get("/orders/online");
+            const onlineOrders = getOnlineOrdersFromResponse(response);
+
+            setNewOnlineOrders(
+                onlineOrders.filter(
+                    (order) =>
+                        order.onlineOrderStatus === "New" &&
+                        order.status !== "Cancelled"
+                )
+            );
+        } catch (error) {
+            setOnlineOrdersError(
+                error.response?.data?.message ||
+                "Unable to refresh online orders."
+            );
+        } finally {
+            setOnlineOrdersLoading(false);
+        }
+    };
+
     const activeOrders = useMemo(() => {
-        return orders.filter(isVisibleInActiveOrders);
-    }, [orders]);
+        const mergedOrders = [...orders];
+
+        newOnlineOrders.forEach((onlineOrder) => {
+            const alreadyExists = mergedOrders.some(
+                (order) => order._id === onlineOrder._id
+            );
+
+            if (!alreadyExists) {
+                mergedOrders.push(onlineOrder);
+            }
+        });
+
+        return mergedOrders.filter(isVisibleInActiveOrders);
+    }, [orders, newOnlineOrders]);
 
     const displayOrderNumbers = useMemo(() => {
-        const sortedOrders = [...orders].sort(
+        const sortedOrders = [...activeOrders].sort(
             (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
         );
 
@@ -93,10 +201,14 @@ const Orders = () => {
                 `ORD-${String(index + 1).padStart(3, "0")}`
             ])
         );
-    }, [orders]);
+    }, [activeOrders]);
 
     const loadOrders = () => {
         dispatch(fetchOrders());
+
+        if (isManager) {
+            refreshOnlineOrders();
+        }
     };
 
     const filteredOrders = useMemo(() => {
@@ -116,12 +228,22 @@ const Orders = () => {
                 order.orderType || "Dine-in"
             ).toLowerCase();
 
+            const customerName = String(
+                order.customerName || ""
+            ).toLowerCase();
+
+            const customerPhone = String(
+                order.customerPhone || ""
+            ).toLowerCase();
+
             const matchesSearch =
                 !searchText ||
                 orderId.includes(searchText) ||
                 displayOrderId.includes(searchText) ||
                 tableNumber.includes(searchText) ||
-                orderType.includes(searchText);
+                orderType.includes(searchText) ||
+                customerName.includes(searchText) ||
+                customerPhone.includes(searchText);
 
             const matchesStatus =
                 statusFilter === "All" ||
@@ -218,8 +340,44 @@ const Orders = () => {
                     status
                 })
             ).unwrap();
+
+            if (isOnlineOrder(order)) {
+                await refreshOnlineOrders();
+            }
         } catch {
             // Redux state displays the error.
+        } finally {
+            setProcessingOrderId("");
+        }
+    };
+
+    const handleOnlineOrderAction = async (order, action) => {
+        const actionLabel = action === "accept" ? "accept" : "reject";
+
+        const confirmed = window.confirm(
+            `Are you sure you want to ${actionLabel} this online order?`
+        );
+
+        if (!confirmed) return;
+
+        setProcessingOrderId(order._id);
+        setOnlineOrdersError("");
+
+        try {
+            await api.patch(`/orders/online/${order._id}/${action}`);
+
+            setNewOnlineOrders((previous) =>
+                previous.filter((item) => item._id !== order._id)
+            );
+
+            await dispatch(fetchOrders()).unwrap();
+
+            await refreshOnlineOrders();
+        } catch (error) {
+            setOnlineOrdersError(
+                error.response?.data?.message ||
+                `Unable to ${actionLabel} online order.`
+            );
         } finally {
             setProcessingOrderId("");
         }
@@ -242,7 +400,7 @@ const Orders = () => {
                         type="button"
                         className="orders-refresh-btn"
                         onClick={loadOrders}
-                        disabled={isLoading}
+                        disabled={isLoading || onlineOrdersLoading}
                     >
                         <FaSyncAlt />
                         Refresh
@@ -265,7 +423,13 @@ const Orders = () => {
                 </div>
             )}
 
-            {(isCancelling || isUpdating) && (
+            {onlineOrdersError && (
+                <div className="orders-error">
+                    {onlineOrdersError}
+                </div>
+            )}
+
+            {(isCancelling || isUpdating || processingOrderId) && (
                 <div className="orders-processing">
                     Updating order...
                 </div>
@@ -319,7 +483,7 @@ const Orders = () => {
                         <FaSearch />
                         <input
                             type="search"
-                            placeholder="Search order ID, table or order type..."
+                            placeholder="Search order ID, table, customer or order type..."
                             value={search}
                             onChange={(event) =>
                                 setSearch(event.target.value)
@@ -368,6 +532,12 @@ const Orders = () => {
                             const orderType =
                                 order.orderType || "Dine-in";
 
+                            const isOnline = isOnlineOrder(order);
+                            const isNewOnlineOrder =
+                                isManager &&
+                                isOnline &&
+                                order.onlineOrderStatus === "New";
+
                             return (
                                 <article
                                     className="order-card"
@@ -386,6 +556,91 @@ const Orders = () => {
                                         <StatusBadge status={order.status} />
                                     </div>
 
+                                    {isOnline && (
+                                        <div
+                                            style={{
+                                                padding: "12px",
+                                                marginBottom: "14px",
+                                                borderRadius: "8px",
+                                                background: "#f5f3ff",
+                                                border: "1px solid #e5e0ff"
+                                            }}
+                                        >
+                                            <strong
+                                                style={{
+                                                    display: "block",
+                                                    marginBottom: "8px",
+                                                    color: "#5542a5"
+                                                }}
+                                            >
+                                                Online Order
+                                                {order.orderSource
+                                                    ? ` - ${order.orderSource}`
+                                                    : ""}
+                                            </strong>
+
+                                            <div
+                                                style={{
+                                                    display: "grid",
+                                                    gap: "6px",
+                                                    fontSize: "13px"
+                                                }}
+                                            >
+                                                <span>
+                                                    Customer:{" "}
+                                                    <strong>
+                                                        {order.customerName || "-"}
+                                                    </strong>
+                                                </span>
+
+                                                <span>
+                                                    Phone:{" "}
+                                                    <strong>
+                                                        {order.customerPhone || "-"}
+                                                    </strong>
+                                                </span>
+
+                                                {order.deliveryAddress && (
+                                                    <span>
+                                                        <FaMapMarkerAlt />{" "}
+                                                        {typeof order.deliveryAddress === "string"
+                                                            ? order.deliveryAddress
+                                                            : [
+                                                                order.deliveryAddress.address,
+                                                                order.deliveryAddress.city,
+                                                                order.deliveryAddress.pincode
+                                                            ]
+                                                                .filter(Boolean)
+                                                                .join(", ")}
+                                                    </span>
+                                                )}
+
+                                                {order.deliveryInstructions && (
+                                                    <span>
+                                                        Instructions:{" "}
+                                                        {order.deliveryInstructions}
+                                                    </span>
+                                                )}
+
+                                                <span>
+                                                    Online Status:{" "}
+                                                    <strong>
+                                                        {order.onlineOrderStatus || "New"}
+                                                    </strong>
+                                                </span>
+
+                                                {order.paymentMethod && (
+                                                    <span>
+                                                        Payment Method:{" "}
+                                                        <strong>
+                                                            {order.paymentMethod}
+                                                        </strong>
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    )}
+
                                     <div className="order-card-info">
                                         <div>
                                             <span>Order Type</span>
@@ -399,7 +654,9 @@ const Orders = () => {
                                                     ? `Table ${order.table.tableNumber}`
                                                     : orderType === "Takeaway"
                                                         ? "Takeaway"
-                                                        : "-"}
+                                                        : orderType === "Online"
+                                                            ? "Delivery"
+                                                            : "-"}
                                             </strong>
                                         </div>
 
@@ -469,94 +726,137 @@ const Orders = () => {
                                         </div>
                                     </div>
 
-                                    <div className="order-card-status-control">
-                                        <label htmlFor={`status-${order._id}`}>
-                                            Update Order Status
-                                        </label>
+                                    {!isNewOnlineOrder && (
+                                        <div className="order-card-status-control">
+                                            <label htmlFor={`status-${order._id}`}>
+                                                Update Order Status
+                                            </label>
 
-                                        <select
-                                            id={`status-${order._id}`}
-                                            value={order.status}
-                                            disabled={
-                                                isProcessing ||
-                                                nextStatuses.length === 0
-                                            }
-                                            onChange={(event) =>
-                                                handleStatusChange(
-                                                    order,
-                                                    event.target.value
-                                                )
-                                            }
-                                        >
-                                            <option value={order.status}>
-                                                {order.status}
-                                            </option>
-
-                                            {nextStatuses.map((status) => (
-                                                <option
-                                                    key={status}
-                                                    value={status}
-                                                >
-                                                    {status}
+                                            <select
+                                                id={`status-${order._id}`}
+                                                value={order.status}
+                                                disabled={
+                                                    isProcessing ||
+                                                    nextStatuses.length === 0
+                                                }
+                                                onChange={(event) =>
+                                                    handleStatusChange(
+                                                        order,
+                                                        event.target.value
+                                                    )
+                                                }
+                                            >
+                                                <option value={order.status}>
+                                                    {order.status}
                                                 </option>
-                                            ))}
-                                        </select>
-                                    </div>
 
-                                    <div className="order-card-actions">
-                                        <button
-                                            type="button"
-                                            className="order-action-btn view"
-                                            onClick={() =>
-                                                handleViewOrder(order)
-                                            }
+                                                {nextStatuses.map((status) => (
+                                                    <option
+                                                        key={status}
+                                                        value={status}
+                                                    >
+                                                        {status}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                    )}
+
+                                    {isNewOnlineOrder ? (
+                                        <div
+                                            className="order-card-actions"
+                                            style={{
+                                                display: "flex",
+                                                gap: "10px",
+                                                marginTop: "15px"
+                                            }}
                                         >
-                                            <FaEye />
-                                            View
-                                        </button>
+                                            <button
+                                                type="button"
+                                                className="order-action-btn cancel"
+                                                disabled={isProcessing}
+                                                onClick={() =>
+                                                    handleOnlineOrderAction(
+                                                        order,
+                                                        "reject"
+                                                    )
+                                                }
+                                            >
+                                                <FaTimes />
+                                                Reject
+                                            </button>
 
-                                        <button
-                                            type="button"
-                                            className="order-action-btn edit"
-                                            disabled={
-                                                !editable || isProcessing
-                                            }
-                                            onClick={() =>
-                                                handleEditOrder(order)
-                                            }
-                                        >
-                                            <FaEdit />
-                                            Edit
-                                        </button>
-
-                                        <button
-                                            type="button"
-                                            className="order-action-btn cancel"
-                                            disabled={
-                                                !editable || isProcessing
-                                            }
-                                            onClick={() =>
-                                                handleCancelOrder(order)
-                                            }
-                                        >
-                                            <FaTimes />
-                                            Cancel
-                                        </button>
-
-                                        {canMakePayment(order) && (
                                             <button
                                                 type="button"
                                                 className="order-action-btn payment"
                                                 disabled={isProcessing}
                                                 onClick={() =>
-                                                    handlePayment(order)
+                                                    handleOnlineOrderAction(
+                                                        order,
+                                                        "accept"
+                                                    )
                                                 }
                                             >
-                                                <FaCreditCard />
-                                                Make Payment
+                                                <FaCheck />
+                                                Accept
                                             </button>
-                                        )}
-                                    </div>
+                                        </div>
+                                    ) : (
+                                        <div className="order-card-actions">
+                                            <button
+                                                type="button"
+                                                className="order-action-btn view"
+                                                onClick={() =>
+                                                    handleViewOrder(order)
+                                                }
+                                            >
+                                                <FaEye />
+                                                View
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                className="order-action-btn edit"
+                                                disabled={
+                                                    !editable || isProcessing
+                                                }
+                                                onClick={() =>
+                                                    handleEditOrder(order)
+                                                }
+                                            >
+                                                <FaEdit />
+                                                Edit
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                className="order-action-btn cancel"
+                                                disabled={
+                                                    !editable || isProcessing
+                                                }
+                                                onClick={() =>
+                                                    handleCancelOrder(order)
+                                                }
+                                            >
+                                                <FaTimes />
+                                                Cancel
+                                            </button>
+
+                                            {canMakePayment(order) && (
+                                                <button
+                                                    type="button"
+                                                    className="order-action-btn payment"
+                                                    disabled={isProcessing}
+                                                    onClick={() =>
+                                                        handlePayment(order)
+                                                    }
+                                                >
+                                                    <FaCreditCard />
+                                                    Make Payment
+                                                </button>
+                                            )}
+                                        </div>
+                                    )}
                                 </article>
                             );
                         })}

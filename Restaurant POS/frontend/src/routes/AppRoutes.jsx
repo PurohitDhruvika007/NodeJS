@@ -41,7 +41,6 @@ import CreateOrder from "../pages/orders/CreateOrder";
 import OrderDetails from "../pages/orders/OrderDetails";
 import KitchenOrders from "../pages/orders/KitchenOrders";
 import PublicOrderQueue from "../pages/orders/PublicOrderQueue";
-import OnlineOrders from "../pages/orders/OnlineOrders";
 
 import RoleBasedRoute from "./RoleBasedRoute";
 import MainLayout from "../components/layout/MainLayout";
@@ -178,12 +177,6 @@ function AppRoutes() {
                 <Route
                     path="/manager/orders/:id"
                     element={<OrderDetails />}
-                />
-
-                {/* Manager Online Orders */}
-                <Route
-                    path="/manager/online-orders"
-                    element={<OnlineOrders />}
                 />
 
                 {/* Manager Invoices */}

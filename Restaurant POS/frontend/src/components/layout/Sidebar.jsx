@@ -13,9 +13,7 @@ import {
     FaBullhorn,
     FaUserCircle,
     FaBell,
-    FaGlobe,
-    FaClipboardList,
-    FaTruck
+    FaClipboardList
 } from "react-icons/fa";
 
 import {
@@ -68,11 +66,6 @@ const managerMenu = [
         icon: FaClipboardList
     },
     {
-        title: "Online Orders",
-        path: "/manager/online-orders",
-        icon: FaTruck
-    },
-    {
         title: "Invoices",
         path: "/manager/invoices",
         icon: FaFileInvoice
@@ -103,12 +96,7 @@ const employeeMenu = [
     {
         title: "Orders",
         path: "/employee/orders",
-        icon: FaUtensils
-    },
-    {
-        title: "Public Orders",
-        path: "/employee/public-orders",
-        icon: FaGlobe
+        icon: FaClipboardList
     }
 ];
 

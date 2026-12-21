@@ -1,3 +1,4 @@
+// backend/controllers/dashboardController.js
 
 import asyncHandler from "express-async-handler";
 import mongoose from "mongoose";
@@ -17,8 +18,8 @@ const ORDER_STATUSES = [
 ];
 
 const PAYMENT_STATUSES = ["Paid", "Unpaid"];
-
 const PAYMENT_METHODS = ["Cash", "UPI", "Card"];
+const ORDER_TYPES = ["Dine-in", "Takeaway", "Online"];
 
 const round = (value) => Number((value || 0).toFixed(2));
 
@@ -35,19 +36,9 @@ const getISTDate = () => {
     );
 };
 
-const getISTStart = (date) => {
-    const result = new Date(date);
-    result.setHours(0, 0, 0, 0);
-
-    return new Date(
-        result.getTime() - (5.5 * 60 * 60 * 1000)
-    );
-};
-
 const getNextDay = (date) => {
     const result = new Date(date);
     result.setDate(result.getDate() + 1);
-
     return result;
 };
 
@@ -161,6 +152,16 @@ const buildOrderMatch = (query, employeeId = null) => {
         match.status = query.status;
     }
 
+    if (query.orderType) {
+        if (!ORDER_TYPES.includes(query.orderType)) {
+            const error = new Error("Invalid order type filter.");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        match.orderType = query.orderType;
+    }
+
     if (query.paymentStatus) {
         if (!PAYMENT_STATUSES.includes(query.paymentStatus)) {
             const error = new Error("Invalid payment status filter.");
@@ -242,7 +243,6 @@ const getDashboardOrders = async (match, paymentMethod = null) => {
         }))
         .filter((order) => {
             if (!paymentMethod) return true;
-
             return order.payment?.method === paymentMethod;
         });
 };
@@ -275,7 +275,6 @@ const getChartData = (orders, type) => {
         if (!order.payment) return;
 
         const date = new Date(order.payment.createdAt);
-
         let key;
 
         if (type === "daily") {
@@ -549,6 +548,8 @@ const getDashboardResult = async (query, employeeId = null) => {
         amountPaid: order.amountPaid,
         status: order.status,
         paymentStatus: order.paymentStatus,
+        orderType: order.orderType || "Dine-in",
+        orderSource: order.orderSource || "POS",
         createdAt: order.createdAt
     }));
 
@@ -596,6 +597,7 @@ const getDashboardResult = async (query, employeeId = null) => {
             from: query.from || null,
             to: query.to || null,
             status: query.status || "all",
+            orderType: query.orderType || "all",
             paymentStatus: query.paymentStatus || "all",
             paymentMethod: query.paymentMethod || "all",
             employeeId: employeeId

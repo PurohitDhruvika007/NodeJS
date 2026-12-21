@@ -7,7 +7,9 @@ import {
     FaSearch,
     FaSyncAlt,
     FaFileInvoice,
-    FaDownload
+    FaDownload,
+    FaChevronLeft,
+    FaChevronRight
 } from "react-icons/fa";
 
 import { fetchInvoices } from "../../redux/slices/invoiceSlice";
@@ -19,6 +21,8 @@ import { formatDate } from "../../utils/formatDate";
 import formatCurrency from "../../utils/formatCurrency";
 
 import "./Invoices.css";
+
+const ITEMS_PER_PAGE = 10;
 
 const Invoices = () => {
     const dispatch = useDispatch();
@@ -33,6 +37,7 @@ const Invoices = () => {
 
     const [search, setSearch] = useState("");
     const [paymentFilter, setPaymentFilter] = useState("All");
+    const [currentPage, setCurrentPage] = useState(1);
     const [downloadingId, setDownloadingId] = useState(null);
     const [downloadError, setDownloadError] = useState("");
 
@@ -141,6 +146,39 @@ const Invoices = () => {
             return matchesSearch && matchesPayment;
         });
     }, [invoices, search, paymentFilter]);
+
+    // Pagination calculations
+    const totalPages = Math.ceil(
+        filteredInvoices.length / ITEMS_PER_PAGE
+    );
+
+    const safeCurrentPage = Math.min(
+        currentPage,
+        Math.max(totalPages, 1)
+    );
+
+    const startIndex =
+        (safeCurrentPage - 1) * ITEMS_PER_PAGE;
+
+    const paginatedInvoices = filteredInvoices.slice(
+        startIndex,
+        startIndex + ITEMS_PER_PAGE
+    );
+
+    const goToPage = (page) => {
+        if (page < 1 || page > totalPages) return;
+        setCurrentPage(page);
+    };
+
+    const handleSearchChange = (event) => {
+        setSearch(event.target.value);
+        setCurrentPage(1);
+    };
+
+    const handlePaymentFilterChange = (event) => {
+        setPaymentFilter(event.target.value);
+        setCurrentPage(1);
+    };
 
     const totalRevenue = invoices.reduce(
         (total, invoice) => total + getAmount(invoice),
@@ -265,17 +303,13 @@ const Invoices = () => {
                             type="search"
                             placeholder="Search invoice, order or customer..."
                             value={search}
-                            onChange={(event) =>
-                                setSearch(event.target.value)
-                            }
+                            onChange={handleSearchChange}
                         />
                     </div>
 
                     <select
                         value={paymentFilter}
-                        onChange={(event) =>
-                            setPaymentFilter(event.target.value)
-                        }
+                        onChange={handlePaymentFilterChange}
                     >
                         <option value="All">All Payments</option>
                         <option value="Paid">Paid</option>
@@ -296,106 +330,178 @@ const Invoices = () => {
                         </p>
                     </div>
                 ) : (
-                    <div className="invoices-table-wrapper">
-                        <table className="invoices-table">
-                            <thead>
-                                <tr>
-                                    <th>Invoice ID</th>
-                                    <th>Order ID</th>
-                                    <th>Customer / Table</th>
-                                    <th>Date</th>
-                                    <th>Payment Method</th>
-                                    <th>Amount</th>
-                                    <th>Status</th>
-                                    <th>Actions</th>
-                                </tr>
-                            </thead>
+                    <>
+                        <div className="invoices-table-wrapper">
+                            <table className="invoices-table">
+                                <thead>
+                                    <tr>
+                                        <th>Invoice ID</th>
+                                        <th>Order ID</th>
+                                        <th>Customer / Table</th>
+                                        <th>Date</th>
+                                        <th>Payment Method</th>
+                                        <th>Amount</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
 
-                            <tbody>
-                                {filteredInvoices.map((invoice) => {
-                                    const paymentStatus =
-                                        getPaymentStatus(invoice);
+                                <tbody>
+                                    {paginatedInvoices.map((invoice) => {
+                                        const paymentStatus =
+                                            getPaymentStatus(invoice);
 
-                                    const isRowDownloading =
-                                        downloadingId === invoice._id;
+                                        const isRowDownloading =
+                                            downloadingId === invoice._id;
 
-                                    return (
-                                        <tr key={invoice._id}>
-                                            <td>
-                                                <strong>
-                                                    {getInvoiceNumber(invoice)}
-                                                </strong>
-                                            </td>
+                                        return (
+                                            <tr key={invoice._id}>
+                                                <td>
+                                                    <strong>
+                                                        {getInvoiceNumber(invoice)}
+                                                    </strong>
+                                                </td>
 
-                                            <td>{getOrderId(invoice)}</td>
+                                                <td>{getOrderId(invoice)}</td>
 
-                                            <td>
-                                                {getCustomerName(invoice)}
-                                            </td>
+                                                <td>
+                                                    {getCustomerName(invoice)}
+                                                </td>
 
-                                            <td>
-                                                {invoice.createdAt
-                                                    ? formatDate(invoice.createdAt)
-                                                    : invoice.invoiceDate
-                                                        ? formatDate(invoice.invoiceDate)
-                                                        : "N/A"}
-                                            </td>
+                                                <td>
+                                                    {invoice.createdAt
+                                                        ? formatDate(invoice.createdAt)
+                                                        : invoice.invoiceDate
+                                                            ? formatDate(invoice.invoiceDate)
+                                                            : "N/A"}
+                                                </td>
 
-                                            <td>
-                                                {getPaymentMethod(invoice)}
-                                            </td>
+                                                <td>
+                                                    {getPaymentMethod(invoice)}
+                                                </td>
 
-                                            <td>
-                                                <strong>
-                                                    {formatCurrency(
-                                                        getAmount(invoice)
-                                                    )}
-                                                </strong>
-                                            </td>
-
-                                            <td>
-                                                <span
-                                                    className={`invoice-status ${paymentStatus.toLowerCase()}`}
-                                                >
-                                                    {paymentStatus}
-                                                </span>
-                                            </td>
-
-                                            <td>
-                                                <div className="invoice-actions">
-                                                    <button
-                                                        type="button"
-                                                        title="View Invoice"
-                                                        onClick={() =>
-                                                            handleViewInvoice(invoice)
-                                                        }
-                                                    >
-                                                        <FaEye />
-                                                    </button>
-
-                                                    <button
-                                                        type="button"
-                                                        title="Download Invoice"
-                                                        onClick={() =>
-                                                            handleDownload(invoice)
-                                                        }
-                                                        disabled={Boolean(downloadingId)}
-                                                    >
-                                                        <FaDownload />
-                                                        {isRowDownloading && (
-                                                            <span className="invoice-download-progress">
-                                                                ...
-                                                            </span>
+                                                <td>
+                                                    <strong>
+                                                        {formatCurrency(
+                                                            getAmount(invoice)
                                                         )}
-                                                    </button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
+                                                    </strong>
+                                                </td>
+
+                                                <td>
+                                                    <span
+                                                        className={`invoice-status ${paymentStatus.toLowerCase()}`}
+                                                    >
+                                                        {paymentStatus}
+                                                    </span>
+                                                </td>
+
+                                                <td>
+                                                    <div className="invoice-actions">
+                                                        <button
+                                                            type="button"
+                                                            title="View Invoice"
+                                                            onClick={() =>
+                                                                handleViewInvoice(invoice)
+                                                            }
+                                                        >
+                                                            <FaEye />
+                                                        </button>
+
+                                                        <button
+                                                            type="button"
+                                                            title="Download Invoice"
+                                                            onClick={() =>
+                                                                handleDownload(invoice)
+                                                            }
+                                                            disabled={Boolean(downloadingId)}
+                                                        >
+                                                            <FaDownload />
+
+                                                            {isRowDownloading && (
+                                                                <span className="invoice-download-progress">
+                                                                    ...
+                                                                </span>
+                                                            )}
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        {/* Pagination */}
+                        <div className="invoices-pagination">
+                            <div className="invoices-pagination-info">
+                                Showing{" "}
+                                <strong>{startIndex + 1}</strong>
+                                {" - "}
+                                <strong>
+                                    {Math.min(
+                                        startIndex + ITEMS_PER_PAGE,
+                                        filteredInvoices.length
+                                    )}
+                                </strong>
+                                {" of "}
+                                <strong>{filteredInvoices.length}</strong>
+                                {" invoices"}
+                            </div>
+
+                            <div className="invoices-pagination-controls">
+                                <button
+                                    type="button"
+                                    className="invoices-page-btn"
+                                    onClick={() =>
+                                        goToPage(safeCurrentPage - 1)
+                                    }
+                                    disabled={safeCurrentPage === 1}
+                                    aria-label="Previous page"
+                                >
+                                    <FaChevronLeft />
+                                </button>
+
+                                {Array.from(
+                                    { length: totalPages },
+                                    (_, index) => index + 1
+                                ).map((page) => (
+                                    <button
+                                        key={page}
+                                        type="button"
+                                        className={`invoices-page-btn ${page === safeCurrentPage
+                                                ? "active"
+                                                : ""
+                                            }`}
+                                        onClick={() => goToPage(page)}
+                                        disabled={page === safeCurrentPage}
+                                        aria-current={
+                                            page === safeCurrentPage
+                                                ? "page"
+                                                : undefined
+                                        }
+                                    >
+                                        {page}
+                                    </button>
+                                ))}
+
+                                <button
+                                    type="button"
+                                    className="invoices-page-btn"
+                                    onClick={() =>
+                                        goToPage(safeCurrentPage + 1)
+                                    }
+                                    disabled={
+                                        safeCurrentPage === totalPages
+                                    }
+                                    aria-label="Next page"
+                                >
+                                    <FaChevronRight />
+                                </button>
+                            </div>
+                        </div>
+                    </>
                 )}
             </div>
         </div>
