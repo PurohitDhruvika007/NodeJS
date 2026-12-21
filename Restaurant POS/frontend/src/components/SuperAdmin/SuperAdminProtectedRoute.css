@@ -1,0 +1,31 @@
+.super-admin-auth-loader {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    background: #f8f7fb;
+    font-family: "Poppins", sans-serif;
+}
+
+.super-admin-auth-loader p {
+    margin: 0;
+    color: #777187;
+    font-size: 13px;
+}
+
+.super-admin-spinner {
+    width: 38px;
+    height: 38px;
+    border: 4px solid #e8e3f2;
+    border-top-color: #6654a5;
+    border-radius: 50%;
+    animation: superAdminAuthSpin 0.8s linear infinite;
+}
+
+@keyframes superAdminAuthSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}

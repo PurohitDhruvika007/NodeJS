@@ -1,0 +1,273 @@
+.super-profile-page {
+    width: 100%;
+    padding: 28px;
+    font-family: "Poppins", sans-serif;
+    color: #302b49;
+}
+
+.super-profile-heading {
+    margin-bottom: 25px;
+}
+
+.super-profile-heading h1 {
+    margin: 0;
+    font-size: 27px;
+    font-weight: 700;
+}
+
+.super-profile-heading p {
+    margin: 7px 0 0;
+    color: #89869b;
+    font-size: 13px;
+}
+
+.super-profile-grid {
+    display: grid;
+    grid-template-columns: minmax(280px, 0.85fr) minmax(320px, 1.4fr);
+    gap: 22px;
+    align-items: start;
+}
+
+.super-profile-card,
+.super-password-card {
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid #eceaf2;
+    border-radius: 14px;
+}
+
+.super-profile-cover {
+    height: 105px;
+    background: linear-gradient(120deg, #6254a5, #9388c8);
+}
+
+.super-profile-details {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 20px 22px;
+    margin-top: -43px;
+    text-align: center;
+}
+
+.super-profile-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 82px;
+    height: 82px;
+    border: 5px solid #fff;
+    border-radius: 50%;
+    background: #eeeafb;
+    color: #6254a5;
+    font-size: 25px;
+    font-weight: 700;
+}
+
+.super-profile-details h2 {
+    margin: 12px 0 4px;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.super-profile-details p {
+    margin: 0;
+    color: #918da1;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.super-profile-role {
+    margin-top: 12px;
+    padding: 6px 13px;
+    border-radius: 20px;
+    background: #f0eef9;
+    color: #6254a5;
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.super-profile-info {
+    padding: 0 22px 20px;
+}
+
+.super-profile-info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 15px;
+    padding: 15px 0;
+    border-top: 1px solid #f0eef4;
+}
+
+.super-profile-info-row span {
+    color: #9692a5;
+    font-size: 11px;
+}
+
+.super-profile-info-row strong {
+    max-width: 60%;
+    color: #403b59;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.super-profile-info-row .super-profile-active {
+    color: #278454;
+}
+
+.super-password-card {
+    padding: 25px;
+}
+
+.super-password-heading {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding-bottom: 22px;
+    margin-bottom: 22px;
+    border-bottom: 1px solid #efedf4;
+}
+
+.super-password-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 45px;
+    height: 45px;
+    flex-shrink: 0;
+    border-radius: 11px;
+    background: #f0eef9;
+    color: #6254a5;
+    font-size: 20px;
+}
+
+.super-password-heading h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 650;
+}
+
+.super-password-heading p {
+    margin: 5px 0 0;
+    color: #9692a5;
+    font-size: 11px;
+}
+
+.super-password-field {
+    margin-bottom: 19px;
+}
+
+.super-password-field label {
+    display: block;
+    margin-bottom: 8px;
+    color: #514c68;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.super-password-field input {
+    width: 100%;
+    height: 44px;
+    padding: 0 13px;
+    border: 1px solid #e7e4ef;
+    border-radius: 8px;
+    outline: none;
+    background: #fff;
+    color: #302b49;
+    font-family: inherit;
+    font-size: 12px;
+    transition: 0.2s ease;
+}
+
+.super-password-field input:focus {
+    border-color: #8174bb;
+    box-shadow: 0 0 0 3px rgba(98, 84, 165, 0.09);
+}
+
+.super-password-field input::placeholder {
+    color: #b2afbd;
+}
+
+.super-password-show {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 20px;
+    color: #777387;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.super-password-show input {
+    accent-color: #6254a5;
+}
+
+.super-profile-error,
+.super-profile-success {
+    padding: 11px 13px;
+    margin-bottom: 15px;
+    border-radius: 8px;
+    font-size: 11px;
+}
+
+.super-profile-error {
+    border: 1px solid #f1d4d4;
+    background: #fff2f2;
+    color: #b84b4b;
+}
+
+.super-profile-success {
+    border: 1px solid #d5ebdc;
+    background: #effaf2;
+    color: #278454;
+}
+
+.super-password-submit {
+    width: 100%;
+    height: 44px;
+    border: none;
+    border-radius: 8px;
+    background: #6254a5;
+    color: #fff;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.super-password-submit:hover {
+    background: #4f428f;
+}
+
+.super-password-submit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+@media (max-width: 900px) {
+    .super-profile-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .super-profile-page {
+        padding: 17px;
+    }
+
+    .super-profile-heading h1 {
+        font-size: 23px;
+    }
+
+    .super-password-card {
+        padding: 19px;
+    }
+
+    .super-profile-info {
+        padding: 0 16px 16px;
+    }
+}

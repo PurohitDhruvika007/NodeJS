@@ -29,6 +29,7 @@ const subscriptionSchema = new mongoose.Schema(
         status: {
             type: String,
             enum: [
+                "Pending",
                 "Trial",
                 "Active",
                 "Expired",

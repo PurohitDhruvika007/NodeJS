@@ -47,6 +47,22 @@ import MainLayout from "../components/layout/MainLayout";
 
 import { ROUTES, USER_ROLES } from "../utils/constants";
 
+// Super Admin Pages
+import SuperAdminLogin from "../pages/SuperAdmin/SuperAdminLogin";
+import SuperAdminDashboard from "../pages/SuperAdmin/SuperAdminDashboard";
+import Restaurants from "../pages/SuperAdmin/Restaurants";
+import RestaurantDetails from "../pages/SuperAdmin/RestaurantDetails";
+import SubscriptionPlans from "../pages/SuperAdmin/SubscriptionPlans";
+import Subscriptions from "../pages/SuperAdmin/Subscriptions";
+import SubscriptionDetails from "../pages/SuperAdmin/SubscriptionDetails";
+import Payments from "../pages/SuperAdmin/Payments";
+import SuperAdminNotifications from "../pages/SuperAdmin/Notifications";
+import SuperAdminProfile from "../pages/SuperAdmin/SuperAdminProfile";
+
+// Super Admin Components
+import SuperAdminLayout from "../components/SuperAdmin/SuperAdminLayout";
+import SuperAdminProtectedRoute from "../components/SuperAdmin/SuperAdminProtectedRoute";
+
 function HomeRedirect() {
     const { user, isAuthenticated } = useSelector(
         (state) => state.auth
@@ -89,6 +105,66 @@ function AppRoutes() {
                 path={ROUTES.LOGIN}
                 element={<Login />}
             />
+
+            {/* Super Admin Login */}
+            <Route
+                path="/super-admin/login"
+                element={<SuperAdminLogin />}
+            />
+
+            {/* Super Admin Protected Routes */}
+            <Route
+                element={
+                    <SuperAdminProtectedRoute>
+                        <SuperAdminLayout />
+                    </SuperAdminProtectedRoute>
+                }
+            >
+                <Route
+                    path="/super-admin/dashboard"
+                    element={<SuperAdminDashboard />}
+                />
+
+                <Route
+                    path="/super-admin/restaurants"
+                    element={<Restaurants />}
+                />
+
+                <Route
+                    path="/super-admin/restaurants/:id"
+                    element={<RestaurantDetails />}
+                />
+
+                <Route
+                    path="/super-admin/subscription-plans"
+                    element={<SubscriptionPlans />}
+                />
+
+                <Route
+                    path="/super-admin/subscriptions"
+                    element={<Subscriptions />}
+                />
+
+                <Route
+                    path="/super-admin/subscriptions/:id"
+                    element={<SubscriptionDetails />}
+                />
+
+                <Route
+                    path="/super-admin/payments"
+                    element={<Payments />}
+                />
+
+                <Route
+                    path="/super-admin/notifications"
+                    element={<SuperAdminNotifications />}
+                />
+
+                <Route
+                    path="/super-admin/profile"
+                    element={<SuperAdminProfile />}
+                />
+            </Route>
 
             {/* Manager Routes */}
             <Route
@@ -163,7 +239,6 @@ function AppRoutes() {
                     element={<EditTable />}
                 />
 
-                {/* Manager Orders */}
                 <Route
                     path="/manager/orders"
                     element={<Orders />}
@@ -179,7 +254,6 @@ function AppRoutes() {
                     element={<OrderDetails />}
                 />
 
-                {/* Manager Invoices */}
                 <Route
                     path="/manager/invoices"
                     element={<Invoices />}
@@ -190,7 +264,6 @@ function AppRoutes() {
                     element={<InvoiceDetails />}
                 />
 
-                {/* Manager Settings */}
                 <Route
                     path="/manager/settings"
                     element={<RestaurantSettings />}

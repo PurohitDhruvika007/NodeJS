@@ -1,0 +1,268 @@
+.sa-restaurants-page {
+    width: 100%;
+    font-family: "Poppins", sans-serif;
+    color: #29243d;
+}
+
+.sa-restaurants-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.sa-restaurants-heading h1 {
+    margin: 0 0 6px;
+    font-size: 25px;
+    font-weight: 650;
+}
+
+.sa-restaurants-heading p {
+    margin: 0;
+    color: #858096;
+    font-size: 13px;
+}
+
+.sa-restaurant-refresh {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 41px;
+    padding: 0 15px;
+    color: #5b5471;
+    background: #f0edf7;
+    border: none;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.sa-restaurant-refresh:hover {
+    background: #e6e1f1;
+}
+
+.sa-restaurant-refresh:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.sa-restaurant-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.sa-restaurant-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: min(100%, 400px);
+    height: 43px;
+    padding: 0 13px;
+    color: #938da4;
+    background: #fff;
+    border: 1px solid #e9e6ef;
+    border-radius: 9px;
+}
+
+.sa-restaurant-search input {
+    width: 100%;
+    color: #302b43;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: inherit;
+    font-size: 12px;
+}
+
+.sa-restaurant-filter {
+    min-width: 145px;
+    height: 43px;
+    padding: 0 12px;
+    color: #514b62;
+    background: #fff;
+    border: 1px solid #e9e6ef;
+    border-radius: 9px;
+    outline: none;
+    font-family: inherit;
+    font-size: 12px;
+}
+
+.sa-restaurant-alert {
+    padding: 12px 15px;
+    margin-bottom: 16px;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+.sa-restaurant-alert.error {
+    color: #a33b43;
+    background: #fff0f0;
+}
+
+.sa-restaurant-alert.success {
+    color: #27734d;
+    background: #eaf8f0;
+}
+
+.sa-restaurant-table-card {
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid #eeeaf3;
+    border-radius: 13px;
+    box-shadow: 0 3px 14px rgba(45, 35, 75, 0.035);
+}
+
+.sa-restaurant-table-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 19px 20px;
+    border-bottom: 1px solid #f0edf4;
+}
+
+.sa-restaurant-table-heading h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.sa-restaurant-table-heading span {
+    color: #898397;
+    font-size: 11px;
+}
+
+.sa-restaurant-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.sa-restaurant-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.sa-restaurant-table th {
+    padding: 14px 17px;
+    color: #898397;
+    background: #faf9fc;
+    font-size: 10px;
+    font-weight: 550;
+}
+
+.sa-restaurant-table td {
+    padding: 15px 17px;
+    color: #686277;
+    border-top: 1px solid #f2eff5;
+    font-size: 11px;
+}
+
+.sa-restaurant-name {
+    color: #373149;
+    font-weight: 600;
+}
+
+.sa-restaurant-status {
+    display: inline-block;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 550;
+}
+
+.sa-restaurant-status.active {
+    color: #28744e;
+    background: #e9f7ef;
+}
+
+.sa-restaurant-status.suspended {
+    color: #a34c4c;
+    background: #fff0f0;
+}
+
+.sa-restaurant-actions {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.sa-restaurant-actions button,
+.sa-restaurant-actions a {
+    display: grid;
+    place-items: center;
+    width: 31px;
+    height: 31px;
+    padding: 0;
+    color: #706987;
+    background: #f5f3f9;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.sa-restaurant-actions .view:hover {
+    color: #514187;
+    background: #ece8f5;
+}
+
+.sa-restaurant-actions .suspend:hover,
+.sa-restaurant-actions .delete:hover {
+    color: #c34d55;
+    background: #fff0f0;
+}
+
+.sa-restaurant-actions .activate:hover {
+    color: #28744e;
+    background: #e9f7ef;
+}
+
+.sa-restaurant-loading,
+.sa-restaurant-empty {
+    padding: 50px 20px;
+    text-align: center;
+    color: #817b91;
+    font-size: 12px;
+}
+
+.sa-restaurant-empty h3 {
+    margin: 0 0 7px;
+    color: #39334d;
+    font-size: 15px;
+}
+
+.sa-restaurant-empty p {
+    margin: 0;
+}
+
+@media (max-width: 650px) {
+    .sa-restaurants-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .sa-restaurant-toolbar {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .sa-restaurant-search {
+        width: auto;
+    }
+
+    .sa-restaurant-filter {
+        width: 100%;
+    }
+
+    .sa-restaurant-table-heading {
+        padding: 15px;
+    }
+}

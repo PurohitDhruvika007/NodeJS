@@ -13,8 +13,16 @@ import invoiceReducer from "./slices/invoiceSlice";
 import userReducer from "./slices/userSlice";
 import notificationReducer from "./slices/notificationSlice";
 
+import superAdminAuthReducer from "./slices/superAdminAuthSlice";
+import superAdminDashboardReducer from "./slices/superAdminDashboardSlice";
+import restaurantReducer from "./slices/restaurantSlice";
+import subscriptionReducer from "./slices/subscriptionSlice";
+import superAdminNotificationReducer from "./slices/superAdminNotificationSlice";
+import superAdminPaymentReducer from "./slices/superAdminPaymentSlice";
+
 export const store = configureStore({
     reducer: {
+        // Restaurant POS
         auth: authReducer,
         dashboard: dashboardReducer,
         categories: categoryReducer,
@@ -26,7 +34,16 @@ export const store = configureStore({
         invoices: invoiceReducer,
         users: userReducer,
         notifications: notificationReducer,
+
+        // Super Admin
+        superAdminAuth: superAdminAuthReducer,
+        superAdminDashboard: superAdminDashboardReducer,
+        restaurants: restaurantReducer,
+        subscriptions: subscriptionReducer,
+        superAdminNotifications: superAdminNotificationReducer,
+        superAdminPayments: superAdminPaymentReducer,
     },
+
     middleware: (getDefaultMiddleware) =>
         getDefaultMiddleware({
             serializableCheck: false,

@@ -1,0 +1,195 @@
+.super-admin-header {
+    width: 100%;
+    min-height: 82px;
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    background: #ffffff;
+    border-bottom: 1px solid #eceaf1;
+    font-family: "Poppins", sans-serif;
+}
+
+.super-admin-header-left,
+.super-admin-header-right {
+    display: flex;
+    align-items: center;
+}
+
+.super-admin-header-left {
+    gap: 15px;
+}
+
+.super-admin-header-welcome h3 {
+    margin: 0;
+    color: #29263d;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.super-admin-header-welcome p {
+    margin: 4px 0 0;
+    color: #918da0;
+    font-size: 11px;
+}
+
+.super-admin-header-right {
+    gap: 18px;
+}
+
+.super-admin-menu-button,
+.super-admin-header-icon,
+.super-admin-header-logout {
+    position: relative;
+    width: 39px;
+    height: 39px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #eeecf2;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #777386;
+    cursor: pointer;
+    text-decoration: none;
+    transition: 0.2s ease;
+    flex-shrink: 0;
+}
+
+.super-admin-menu-button:hover,
+.super-admin-header-icon:hover {
+    background: #eeeafb;
+    color: #6255a5;
+}
+
+.super-admin-menu-button {
+    display: none;
+}
+
+/* Notification badge */
+.super-admin-notification-link {
+    position: relative;
+}
+
+.super-admin-notification-badge {
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #ffffff;
+    border-radius: 20px;
+    background: #d95365;
+    color: #ffffff;
+    font-family: "Poppins", sans-serif;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.super-admin-header-divider {
+    width: 1px;
+    height: 35px;
+    background: #eeecf2;
+}
+
+.super-admin-header-profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+}
+
+.super-admin-profile-avatar {
+    width: 39px;
+    height: 39px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #eeeafb;
+    color: #6255a5;
+}
+
+.super-admin-profile-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.super-admin-profile-info strong {
+    color: #29263d;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.super-admin-profile-info span {
+    color: #918da0;
+    font-size: 10px;
+}
+
+.super-admin-header-logout {
+    color: #c05b5b;
+}
+
+.super-admin-header-logout:hover {
+    background: #fff1f1;
+    border-color: #f5dada;
+}
+
+@media (max-width: 900px) {
+    .super-admin-menu-button {
+        display: flex;
+    }
+
+    .super-admin-header {
+        padding: 14px 20px;
+    }
+}
+
+@media (max-width: 600px) {
+    .super-admin-header {
+        min-height: 70px;
+        padding: 12px 14px;
+        gap: 10px;
+    }
+
+    .super-admin-header-welcome h3 {
+        font-size: 14px;
+    }
+
+    .super-admin-header-welcome p {
+        font-size: 10px;
+    }
+
+    .super-admin-header-right {
+        gap: 9px;
+    }
+
+    .super-admin-profile-info,
+    .super-admin-header-divider {
+        display: none;
+    }
+
+    .super-admin-header-icon,
+    .super-admin-header-logout {
+        width: 35px;
+        height: 35px;
+    }
+
+    .super-admin-notification-badge {
+        top: -6px;
+        right: -6px;
+    }
+}
+
+@media (max-width: 380px) {
+    .super-admin-header-welcome p {
+        display: none;
+    }
+}

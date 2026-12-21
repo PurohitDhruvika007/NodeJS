@@ -144,6 +144,7 @@ export const updateSubscriptionStatusValidator = [
         .notEmpty()
         .withMessage("Subscription status is required.")
         .isIn([
+            "Pending",
             "Trial",
             "Active",
             "Expired",
