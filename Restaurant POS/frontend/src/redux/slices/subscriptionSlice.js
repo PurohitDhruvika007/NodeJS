@@ -2,6 +2,37 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import api from "../../services/api";
 
+// ==========================================
+// PUBLIC SUBSCRIPTION PLANS
+// ==========================================
+
+export const fetchPublicSubscriptionPlans = createAsyncThunk(
+    "subscriptions/fetchPublicPlans",
+    async (_, thunkAPI) => {
+        try {
+            const response = await api.get(
+                "/super-admin/subscriptions/plans/public"
+            );
+
+            return (
+                response.data?.plans ||
+                response.data?.data?.plans ||
+                response.data?.data ||
+                []
+            );
+        } catch (error) {
+            return thunkAPI.rejectWithValue(
+                error.response?.data?.message ||
+                "Failed to fetch subscription plans."
+            );
+        }
+    }
+);
+
+// ==========================================
+// SUPER ADMIN PLAN MANAGEMENT
+// ==========================================
+
 export const fetchSubscriptionPlans = createAsyncThunk(
     "subscriptions/fetchPlans",
     async (_, thunkAPI) => {
@@ -13,7 +44,8 @@ export const fetchSubscriptionPlans = createAsyncThunk(
             return response.data?.data || response.data;
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message || "Failed to fetch subscription plans."
+                error.response?.data?.message ||
+                "Failed to fetch subscription plans."
             );
         }
     }
@@ -31,7 +63,8 @@ export const createSubscriptionPlan = createAsyncThunk(
             return response.data?.data || response.data;
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message || "Failed to create subscription plan."
+                error.response?.data?.message ||
+                "Failed to create subscription plan."
             );
         }
     }
@@ -39,17 +72,18 @@ export const createSubscriptionPlan = createAsyncThunk(
 
 export const updateSubscriptionPlan = createAsyncThunk(
     "subscriptions/updatePlan",
-    async ({ id, planData }, thunkAPI) => {
+    async ({ id, planData, data }, thunkAPI) => {
         try {
             const response = await api.put(
                 `/super-admin/subscriptions/plans/${id}`,
-                planData
+                planData || data
             );
 
             return response.data?.data || response.data;
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message || "Failed to update subscription plan."
+                error.response?.data?.message ||
+                "Failed to update subscription plan."
             );
         }
     }
@@ -66,11 +100,16 @@ export const deleteSubscriptionPlan = createAsyncThunk(
             return id;
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message || "Failed to delete subscription plan."
+                error.response?.data?.message ||
+                "Failed to delete subscription plan."
             );
         }
     }
 );
+
+// ==========================================
+// SUBSCRIPTION MANAGEMENT
+// ==========================================
 
 export const fetchSubscriptions = createAsyncThunk(
     "subscriptions/fetchAll",
@@ -84,7 +123,8 @@ export const fetchSubscriptions = createAsyncThunk(
             return response.data?.data || response.data;
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message || "Failed to fetch subscriptions."
+                error.response?.data?.message ||
+                "Failed to fetch subscriptions."
             );
         }
     }
@@ -101,7 +141,8 @@ export const fetchSubscriptionById = createAsyncThunk(
             return response.data?.data || response.data;
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message || "Failed to fetch subscription details."
+                error.response?.data?.message ||
+                "Failed to fetch subscription details."
             );
         }
     }
@@ -119,7 +160,8 @@ export const createSubscription = createAsyncThunk(
             return response.data?.data || response.data;
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message || "Failed to create subscription."
+                error.response?.data?.message ||
+                "Failed to create subscription."
             );
         }
     }
@@ -133,10 +175,14 @@ export const cancelSubscription = createAsyncThunk(
                 `/super-admin/subscriptions/${id}/cancel`
             );
 
-            return { id, data: response.data?.data || response.data };
+            return {
+                id,
+                data: response.data?.data || response.data
+            };
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message || "Failed to cancel subscription."
+                error.response?.data?.message ||
+                "Failed to cancel subscription."
             );
         }
     }
@@ -151,195 +197,332 @@ export const updateSubscriptionStatus = createAsyncThunk(
                 { status }
             );
 
-            return { id, data: response.data?.data || response.data };
+            return {
+                id,
+                data: response.data?.data || response.data
+            };
         } catch (error) {
             return thunkAPI.rejectWithValue(
-                error.response?.data?.message || "Failed to update subscription status."
+                error.response?.data?.message ||
+                "Failed to update subscription status."
             );
         }
     }
 );
 
+// ==========================================
+// INITIAL STATE
+// ==========================================
+
 const initialState = {
+    // Public plans
+    publicPlans: [],
+    publicPlansLoading: false,
+    publicPlansError: null,
+
+    // Super Admin plans
     plans: [],
+
+    // Subscriptions
     subscriptions: [],
     selectedSubscription: null,
     pagination: null,
+
+    // Common states
     isLoading: false,
     isSubmitting: false,
     error: null,
     message: null
 };
 
+// ==========================================
+// SLICE
+// ==========================================
+
 const subscriptionSlice = createSlice({
     name: "subscriptions",
     initialState,
+
     reducers: {
         clearSubscriptionError: (state) => {
             state.error = null;
+            state.publicPlansError = null;
         },
+
         clearSubscriptionMessage: (state) => {
             state.message = null;
         },
+
         clearSelectedSubscription: (state) => {
             state.selectedSubscription = null;
         }
     },
+
     extraReducers: (builder) => {
         builder
-            // Plans
+
+            // ==================================
+            // PUBLIC PLANS
+            // ==================================
+
+            .addCase(fetchPublicSubscriptionPlans.pending, (state) => {
+                state.publicPlansLoading = true;
+                state.publicPlansError = null;
+            })
+
+            .addCase(fetchPublicSubscriptionPlans.fulfilled, (state, action) => {
+                state.publicPlansLoading = false;
+
+                const result = action.payload;
+
+                state.publicPlans = Array.isArray(result)
+                    ? result
+                    : result?.plans || [];
+            })
+
+            .addCase(fetchPublicSubscriptionPlans.rejected, (state, action) => {
+                state.publicPlansLoading = false;
+                state.publicPlansError = action.payload;
+            })
+
+            // ==================================
+            // FETCH ALL PLANS
+            // ==================================
+
             .addCase(fetchSubscriptionPlans.pending, (state) => {
                 state.isLoading = true;
                 state.error = null;
             })
+
             .addCase(fetchSubscriptionPlans.fulfilled, (state, action) => {
                 state.isLoading = false;
+
                 const result = action.payload;
+
                 state.plans = Array.isArray(result)
                     ? result
-                    : result.plans || [];
+                    : result?.plans || [];
             })
+
             .addCase(fetchSubscriptionPlans.rejected, (state, action) => {
                 state.isLoading = false;
                 state.error = action.payload;
             })
 
+            // ==================================
+            // CREATE PLAN
+            // ==================================
+
             .addCase(createSubscriptionPlan.pending, (state) => {
                 state.isSubmitting = true;
                 state.error = null;
             })
+
             .addCase(createSubscriptionPlan.fulfilled, (state, action) => {
                 state.isSubmitting = false;
-                const plan = action.payload.plan || action.payload;
-                if (plan?._id) state.plans.unshift(plan);
+
+                const plan = action.payload?.plan || action.payload;
+
+                if (plan?._id) {
+                    state.plans.unshift(plan);
+                }
+
                 state.message = "Subscription plan created successfully.";
             })
+
             .addCase(createSubscriptionPlan.rejected, (state, action) => {
                 state.isSubmitting = false;
                 state.error = action.payload;
             })
 
+            // ==================================
+            // UPDATE PLAN
+            // ==================================
+
             .addCase(updateSubscriptionPlan.pending, (state) => {
                 state.isSubmitting = true;
                 state.error = null;
             })
+
             .addCase(updateSubscriptionPlan.fulfilled, (state, action) => {
                 state.isSubmitting = false;
-                const plan = action.payload.plan || action.payload;
+
+                const plan = action.payload?.plan || action.payload;
+
                 const index = state.plans.findIndex(
                     (item) => item._id === plan?._id
                 );
-                if (index !== -1) state.plans[index] = plan;
+
+                if (index !== -1) {
+                    state.plans[index] = plan;
+                }
+
                 state.message = "Subscription plan updated successfully.";
             })
+
             .addCase(updateSubscriptionPlan.rejected, (state, action) => {
                 state.isSubmitting = false;
                 state.error = action.payload;
             })
 
+            // ==================================
+            // DELETE PLAN
+            // ==================================
+
             .addCase(deleteSubscriptionPlan.pending, (state) => {
                 state.isSubmitting = true;
                 state.error = null;
             })
+
             .addCase(deleteSubscriptionPlan.fulfilled, (state, action) => {
                 state.isSubmitting = false;
+
                 state.plans = state.plans.filter(
                     (item) => item._id !== action.payload
                 );
+
                 state.message = "Subscription plan deleted successfully.";
             })
+
             .addCase(deleteSubscriptionPlan.rejected, (state, action) => {
                 state.isSubmitting = false;
                 state.error = action.payload;
             })
 
-            // Subscriptions
+            // ==================================
+            // FETCH SUBSCRIPTIONS
+            // ==================================
+
             .addCase(fetchSubscriptions.pending, (state) => {
                 state.isLoading = true;
                 state.error = null;
             })
+
             .addCase(fetchSubscriptions.fulfilled, (state, action) => {
                 state.isLoading = false;
+
                 const result = action.payload;
+
                 state.subscriptions = Array.isArray(result)
                     ? result
-                    : result.subscriptions || [];
-                state.pagination = result.pagination || null;
+                    : result?.subscriptions || [];
+
+                state.pagination = result?.pagination || null;
             })
+
             .addCase(fetchSubscriptions.rejected, (state, action) => {
                 state.isLoading = false;
                 state.error = action.payload;
             })
 
+            // ==================================
+            // FETCH SUBSCRIPTION BY ID
+            // ==================================
+
             .addCase(fetchSubscriptionById.pending, (state) => {
                 state.isLoading = true;
                 state.error = null;
             })
+
             .addCase(fetchSubscriptionById.fulfilled, (state, action) => {
                 state.isLoading = false;
+
                 state.selectedSubscription =
-                    action.payload.subscription || action.payload;
+                    action.payload?.subscription || action.payload;
             })
+
             .addCase(fetchSubscriptionById.rejected, (state, action) => {
                 state.isLoading = false;
                 state.error = action.payload;
             })
 
+            // ==================================
+            // CREATE SUBSCRIPTION
+            // ==================================
+
             .addCase(createSubscription.pending, (state) => {
                 state.isSubmitting = true;
                 state.error = null;
             })
+
             .addCase(createSubscription.fulfilled, (state, action) => {
                 state.isSubmitting = false;
+
                 const subscription =
-                    action.payload.subscription || action.payload;
+                    action.payload?.subscription || action.payload;
+
                 if (subscription?._id) {
                     state.subscriptions.unshift(subscription);
                 }
+
                 state.message = "Subscription created successfully.";
             })
+
             .addCase(createSubscription.rejected, (state, action) => {
                 state.isSubmitting = false;
                 state.error = action.payload;
             })
 
+            // ==================================
+            // CANCEL SUBSCRIPTION
+            // ==================================
+
             .addCase(cancelSubscription.fulfilled, (state, action) => {
                 const subscription =
-                    action.payload.data.subscription ||
+                    action.payload.data?.subscription ||
                     action.payload.data;
+
                 const index = state.subscriptions.findIndex(
                     (item) => item._id === action.payload.id
                 );
+
                 if (index !== -1 && subscription?._id) {
                     state.subscriptions[index] = subscription;
                 } else if (index !== -1) {
                     state.subscriptions[index].status = "Cancelled";
                 }
-                if (state.selectedSubscription?._id === action.payload.id) {
+
+                if (
+                    state.selectedSubscription?._id === action.payload.id
+                ) {
                     state.selectedSubscription = subscription?._id
                         ? subscription
-                        : { ...state.selectedSubscription, status: "Cancelled" };
+                        : {
+                            ...state.selectedSubscription,
+                            status: "Cancelled"
+                        };
                 }
+
                 state.message = "Subscription cancelled successfully.";
             })
+
             .addCase(cancelSubscription.rejected, (state, action) => {
                 state.error = action.payload;
             })
 
+            // ==================================
+            // UPDATE SUBSCRIPTION STATUS
+            // ==================================
+
             .addCase(updateSubscriptionStatus.fulfilled, (state, action) => {
                 const subscription =
-                    action.payload.data.subscription ||
+                    action.payload.data?.subscription ||
                     action.payload.data;
+
                 const index = state.subscriptions.findIndex(
                     (item) => item._id === action.payload.id
                 );
+
                 if (index !== -1 && subscription?._id) {
                     state.subscriptions[index] = subscription;
                 } else if (index !== -1) {
                     state.subscriptions[index].status =
                         action.meta.arg.status;
                 }
-                if (state.selectedSubscription?._id === action.payload.id) {
+
+                if (
+                    state.selectedSubscription?._id === action.payload.id
+                ) {
                     state.selectedSubscription = subscription?._id
                         ? subscription
                         : {
@@ -347,13 +530,20 @@ const subscriptionSlice = createSlice({
                             status: action.meta.arg.status
                         };
                 }
-                state.message = "Subscription status updated successfully.";
+
+                state.message =
+                    "Subscription status updated successfully.";
             })
+
             .addCase(updateSubscriptionStatus.rejected, (state, action) => {
                 state.error = action.payload;
             });
     }
 });
+
+// ==========================================
+// EXPORTS
+// ==========================================
 
 export const {
     clearSubscriptionError,

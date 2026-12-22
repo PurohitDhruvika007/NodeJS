@@ -18,8 +18,11 @@ export const getSuperAdminDashboard = asyncHandler(
             trialSubscriptions,
             expiredSubscriptions,
             totalRevenue,
-            recentPayments
+            recentPayments,
+            recentRestaurants,
+            recentSubscriptions
         ] = await Promise.all([
+            // Restaurant Statistics
             Restaurant.countDocuments(),
 
             Restaurant.countDocuments({
@@ -35,6 +38,7 @@ export const getSuperAdminDashboard = asyncHandler(
                 status: "Inactive"
             }),
 
+            // Subscription Statistics
             Subscription.countDocuments({
                 status: "Active",
                 endDate: { $gte: now }
@@ -57,6 +61,7 @@ export const getSuperAdminDashboard = asyncHandler(
                 ]
             }),
 
+            // Total Revenue
             SubscriptionPayment.aggregate([
                 {
                     $match: {
@@ -71,7 +76,22 @@ export const getSuperAdminDashboard = asyncHandler(
                 }
             ]),
 
+            // Recent Payments
             SubscriptionPayment.find()
+                .populate("restaurant", "restaurantName email")
+                .populate("plan", "name")
+                .sort({ createdAt: -1 })
+                .limit(5)
+                .lean(),
+
+            // Recent Restaurants
+            Restaurant.find()
+                .sort({ createdAt: -1 })
+                .limit(5)
+                .lean(),
+
+            // Recent Subscriptions
+            Subscription.find()
                 .populate("restaurant", "restaurantName email")
                 .populate("plan", "name")
                 .sort({ createdAt: -1 })
@@ -90,7 +110,9 @@ export const getSuperAdminDashboard = asyncHandler(
                 trialSubscriptions,
                 expiredSubscriptions,
                 totalRevenue: totalRevenue[0]?.total || 0,
-                recentPayments
+                recentPayments,
+                recentRestaurants,
+                recentSubscriptions
             }
         });
     }

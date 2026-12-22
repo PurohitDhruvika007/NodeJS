@@ -1,7 +1,18 @@
 
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Plus, Search, Edit, Trash2, RefreshCw } from "lucide-react";
+import {
+    Plus,
+    Search,
+    Edit,
+    Trash2,
+    RefreshCw,
+    ChevronDown,
+    ChevronUp,
+    X,
+    Check,
+    ArrowRight
+} from "lucide-react";
 
 import {
     fetchSubscriptionPlans,
@@ -23,6 +34,25 @@ const initialForm = {
     isActive: true
 };
 
+const pricing = [
+    { key: "3 months", price: 999, duration: "3 Months" },
+    { key: "6 months", price: 1799, duration: "6 Months" },
+    { key: "1 year", price: 2999, duration: "12 Months" }
+];
+
+const commonFeatures = [
+    "Restaurant Dashboard",
+    "Order & Table Management",
+    "Billing & Invoice Generation",
+    "Kitchen Order Management",
+    "Online Customer Ordering",
+    "Payment Management",
+    "Customer Display",
+    "Waiting List Management",
+    "Sales Reports",
+    "Staff & Employee Management"
+];
+
 const SubscriptionPlans = () => {
     const dispatch = useDispatch();
 
@@ -37,17 +67,60 @@ const SubscriptionPlans = () => {
     const [search, setSearch] = useState("");
     const [showModal, setShowModal] = useState(false);
     const [editingPlan, setEditingPlan] = useState(null);
+    const [selectedPlan, setSelectedPlan] = useState(null);
+    const [expandedPlans, setExpandedPlans] = useState([]);
     const [form, setForm] = useState(initialForm);
 
     useEffect(() => {
         dispatch(fetchSubscriptionPlans());
     }, [dispatch]);
 
-    const filteredPlans = (Array.isArray(plans) ? plans : []).filter((plan) =>
+    const getPricing = (plan) => {
+        const name = (plan.name || "").toLowerCase();
+
+        if (name.includes("trial")) return null;
+
+        return pricing.find((item) => name.includes(item.key)) || null;
+    };
+
+    const visiblePlans = (Array.isArray(plans) ? plans : [])
+        .filter((plan) => !((plan.name || "").toLowerCase().includes("trial")))
+        .filter((plan) => getPricing(plan))
+        .sort((a, b) => {
+            const first = getPricing(a);
+            const second = getPricing(b);
+            return pricing.indexOf(first) - pricing.indexOf(second);
+        });
+
+    const filteredPlans = visiblePlans.filter((plan) =>
         `${plan.name || ""} ${plan.description || ""}`
             .toLowerCase()
             .includes(search.toLowerCase())
     );
+
+    const getPlanLabel = (plan) => {
+        const item = getPricing(plan);
+        if (!item) return "";
+
+        if (item.key === "6 months") return "Most Popular";
+        if (item.key === "1 year") return "Best Value";
+
+        return "";
+    };
+
+    const getFeatures = (plan) => {
+        return Array.isArray(plan.features) && plan.features.length
+            ? plan.features
+            : commonFeatures;
+    };
+
+    const toggleFeatures = (id) => {
+        setExpandedPlans((previous) =>
+            previous.includes(id)
+                ? previous.filter((item) => item !== id)
+                : [...previous, id]
+        );
+    };
 
     const openAddModal = () => {
         dispatch(clearSubscriptionError());
@@ -62,7 +135,6 @@ const SubscriptionPlans = () => {
         dispatch(clearSubscriptionMessage());
 
         setEditingPlan(plan);
-
         setForm({
             name: plan.name || "",
             description: plan.description || "",
@@ -138,9 +210,8 @@ const SubscriptionPlans = () => {
         }
     };
 
-    const formatPrice = (price) => {
-        return `₹${Number(price || 0).toLocaleString("en-IN")}`;
-    };
+    const formatPrice = (price) =>
+        `₹${Number(price || 0).toLocaleString("en-IN")}`;
 
     return (
         <div className="sa-plans-page">
@@ -150,10 +221,7 @@ const SubscriptionPlans = () => {
                     <p>Manage pricing plans offered to restaurants.</p>
                 </div>
 
-                <button
-                    className="sa-primary-btn"
-                    onClick={openAddModal}
-                >
+                <button className="sa-primary-btn" onClick={openAddModal}>
                     <Plus size={18} />
                     Add New Plan
                 </button>
@@ -195,74 +263,216 @@ const SubscriptionPlans = () => {
             )}
 
             {isLoading ? (
-                <div className="sa-plans-loading">Loading subscription plans...</div>
+                <div className="sa-plans-loading">
+                    Loading subscription plans...
+                </div>
             ) : filteredPlans.length === 0 ? (
                 <div className="sa-plans-empty">
                     <h3>No subscription plans found</h3>
-                    <p>Add a plan to get started.</p>
+                    <p>Check your search or add a subscription plan.</p>
                 </div>
             ) : (
                 <div className="sa-plans-grid">
-                    {filteredPlans.map((plan) => (
-                        <div className="sa-plan-card" key={plan._id}>
-                            <div className="sa-plan-card-top">
-                                <div>
-                                    <h3>{plan.name}</h3>
-                                    <span
-                                        className={`sa-plan-status ${plan.isActive
-                                            ? "active"
-                                            : "inactive"
-                                            }`}
-                                    >
-                                        {plan.isActive ? "Active" : "Inactive"}
+                    {filteredPlans.map((plan) => {
+                        const planPricing = getPricing(plan);
+                        const features = getFeatures(plan);
+                        const isExpanded = expandedPlans.includes(plan._id);
+                        const label = getPlanLabel(plan);
+
+                        return (
+                            <div
+                                className={`sa-plan-card ${label ? "featured" : ""
+                                    }`}
+                                key={plan._id}
+                            >
+                                {label && (
+                                    <div className={`sa-plan-ribbon ${label === "Best Value"
+                                            ? "best-value"
+                                            : ""
+                                        }`}>
+                                        {label}
+                                    </div>
+                                )}
+
+                                <div className="sa-plan-card-top">
+                                    <div>
+                                        <span className="sa-plan-trial-badge">
+                                            14 DAYS FREE TRIAL
+                                        </span>
+                                        <h3>{plan.name}</h3>
+                                    </div>
+
+                                    <div className="sa-plan-actions">
+                                        <button
+                                            title="Edit plan"
+                                            onClick={() => openEditModal(plan)}
+                                        >
+                                            <Edit size={16} />
+                                        </button>
+
+                                        <button
+                                            title="Delete plan"
+                                            className="delete"
+                                            onClick={() => handleDelete(plan)}
+                                        >
+                                            <Trash2 size={16} />
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div className="sa-plan-price">
+                                    {formatPrice(planPricing.price)}
+                                </div>
+
+                                <div className="sa-plan-duration">
+                                    for {planPricing.duration}
+                                </div>
+
+                                <p className="sa-plan-description">
+                                    {plan.description ||
+                                        "Everything you need to manage your restaurant."}
+                                </p>
+
+                                <div className="sa-plan-short-features">
+                                    <h4>What's included</h4>
+
+                                    {features.slice(0, 3).map((feature, index) => (
+                                        <div
+                                            className="sa-plan-feature-item"
+                                            key={`${plan._id}-${index}`}
+                                        >
+                                            <Check size={15} />
+                                            <span>{feature}</span>
+                                        </div>
+                                    ))}
+                                </div>
+
+                                <button
+                                    className="sa-plan-learn-btn"
+                                    onClick={() => setSelectedPlan(plan)}
+                                >
+                                    Learn More
+                                    <ArrowRight size={15} />
+                                </button>
+
+                                <button
+                                    className="sa-plan-see-features"
+                                    onClick={() => toggleFeatures(plan._id)}
+                                >
+                                    {isExpanded ? "Hide Features" : "See All Features"}
+                                    {isExpanded
+                                        ? <ChevronUp size={16} />
+                                        : <ChevronDown size={16} />}
+                                </button>
+
+                                {isExpanded && (
+                                    <div className="sa-plan-expanded-features">
+                                        {features.map((feature, index) => (
+                                            <div
+                                                className="sa-plan-feature-item"
+                                                key={`${plan._id}-all-${index}`}
+                                            >
+                                                <Check size={15} />
+                                                <span>{feature}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+
+                                <div className="sa-plan-card-footer">
+                                    <span className={
+                                        plan.isActive ? "active" : "inactive"
+                                    }>
+                                        {plan.isActive ? "Active Plan" : "Inactive Plan"}
                                     </span>
                                 </div>
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
 
-                                <div className="sa-plan-actions">
-                                    <button
-                                        title="Edit plan"
-                                        onClick={() => openEditModal(plan)}
-                                    >
-                                        <Edit size={17} />
-                                    </button>
-
-                                    <button
-                                        title="Delete plan"
-                                        className="delete"
-                                        onClick={() => handleDelete(plan)}
-                                    >
-                                        <Trash2 size={17} />
-                                    </button>
-                                </div>
+            {selectedPlan && (
+                <div
+                    className="sa-plan-modal-overlay"
+                    onMouseDown={(e) => {
+                        if (e.target === e.currentTarget) {
+                            setSelectedPlan(null);
+                        }
+                    }}
+                >
+                    <div className="sa-plan-details-modal">
+                        <div className="sa-plan-modal-header">
+                            <div>
+                                <span className="sa-plan-trial-badge">
+                                    14 DAYS FREE TRIAL
+                                </span>
+                                <h2>{selectedPlan.name}</h2>
+                                <p>
+                                    {selectedPlan.description ||
+                                        "Your complete restaurant management solution."}
+                                </p>
                             </div>
 
-                            <div className="sa-plan-price">
-                                {formatPrice(plan.price)}
-                                <span> / {plan.duration || "Monthly"}</span>
-                            </div>
+                            <button
+                                className="sa-plan-modal-close"
+                                onClick={() => setSelectedPlan(null)}
+                                aria-label="Close details"
+                            >
+                                <X size={19} />
+                            </button>
+                        </div>
 
-                            <p className="sa-plan-description">
-                                {plan.description || "No description available."}
-                            </p>
+                        <div className="sa-plan-detail-price">
+                            <span>After your free trial</span>
+                            <strong>
+                                {formatPrice(getPricing(selectedPlan)?.price)}
+                            </strong>
+                            <small>
+                                for {getPricing(selectedPlan)?.duration}
+                            </small>
+                        </div>
 
-                            <div className="sa-plan-features">
-                                <h4>Features</h4>
-
-                                {Array.isArray(plan.features) &&
-                                    plan.features.length > 0 ? (
-                                    <ul>
-                                        {plan.features.map((feature, index) => (
-                                            <li key={`${plan._id}-${index}`}>
-                                                {feature}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : (
-                                    <p>No features added.</p>
-                                )}
+                        <div className="sa-plan-trial-info">
+                            <Check size={17} />
+                            <div>
+                                <strong>14 days free to get started</strong>
+                                <p>
+                                    Enjoy the free trial first. The selected
+                                    subscription price applies after the trial.
+                                </p>
                             </div>
                         </div>
-                    ))}
+
+                        <div className="sa-plan-detail-features">
+                            <h3>Everything included in this plan</h3>
+
+                            {getFeatures(selectedPlan).map((feature, index) => (
+                                <div
+                                    className="sa-plan-feature-item"
+                                    key={`detail-${index}`}
+                                >
+                                    <Check size={15} />
+                                    <span>{feature}</span>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="sa-plan-detail-footer">
+                            <span className={
+                                selectedPlan.isActive ? "active" : "inactive"
+                            }>
+                                {selectedPlan.isActive ? "Available Plan" : "Currently Inactive"}
+                            </span>
+
+                            <button
+                                className="sa-primary-btn"
+                                onClick={() => setSelectedPlan(null)}
+                            >
+                                Close
+                            </button>
+                        </div>
+                    </div>
                 </div>
             )}
 
@@ -288,7 +498,7 @@ const SubscriptionPlans = () => {
                                 className="sa-plan-modal-close"
                                 onClick={closeModal}
                             >
-                                ×
+                                <X size={18} />
                             </button>
                         </div>
 
@@ -352,7 +562,7 @@ const SubscriptionPlans = () => {
                                     name="features"
                                     value={form.features}
                                     onChange={handleChange}
-                                    placeholder={"One feature per line"}
+                                    placeholder="One feature per line"
                                     rows={5}
                                 />
                                 <small>Enter each feature on a new line.</small>

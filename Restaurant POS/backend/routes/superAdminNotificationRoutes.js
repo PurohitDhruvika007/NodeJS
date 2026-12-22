@@ -10,7 +10,7 @@ import {
     deleteSuperAdminNotification
 } from "../controllers/superAdminNotificationController.js";
 
-import { protectSuperAdmin } from "../middleware/superAdminAuthMiddleware.js";
+import protectSuperAdmin from "../middleware/superAdminAuthMiddleware.js";
 
 import {
     createSuperAdminNotificationValidator

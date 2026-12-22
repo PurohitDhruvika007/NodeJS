@@ -6,7 +6,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { getCurrentSuperAdmin } from "../../redux/slices/superAdminAuthSlice";
 import "./SuperAdminProtectedRoute.css";
 
-const SuperAdminProtectedRoute = () => {
+const SuperAdminProtectedRoute = ({ children }) => {
     const dispatch = useDispatch();
     const location = useLocation();
 
@@ -39,7 +39,9 @@ const SuperAdminProtectedRoute = () => {
         );
     }
 
-    return <Outlet />;
+    console.log("SUPER ADMIN PROTECTED ROUTE PASSED");
+
+    return children || <Outlet />;
 };
 
 export default SuperAdminProtectedRoute;

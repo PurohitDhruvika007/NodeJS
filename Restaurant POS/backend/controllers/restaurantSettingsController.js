@@ -1,6 +1,9 @@
 
 import asyncHandler from "express-async-handler";
+
 import RestaurantSettings from "../models/RestaurantSettings.js";
+import Restaurant from "../models/Restaurant.js";
+
 import cloudinary from "../config/cloudinary.js";
 
 const DAYS = [
@@ -28,8 +31,10 @@ const DEFAULT_SETTINGS = {
 };
 
 const isValidTime = (time) => {
-    return typeof time === "string" &&
-        /^([01]\d|2[0-3]):([0-5]\d)$/.test(time);
+    return (
+        typeof time === "string" &&
+        /^([01]\d|2[0-3]):([0-5]\d)$/.test(time)
+    );
 };
 
 const parseOperatingDays = (value) => {
@@ -56,7 +61,7 @@ const parseOperatingDays = (value) => {
 export const getRestaurantSettings = asyncHandler(
     async (req, res) => {
         const settings = await RestaurantSettings.findOne()
-            .select("-logoPublicId");
+            .select("-logoPublicId -superAdminRestaurantId");
 
         return res.status(200).json({
             success: true,
@@ -65,9 +70,101 @@ export const getRestaurantSettings = asyncHandler(
     }
 );
 
+// Sync POS settings with Super Admin Restaurant collection.
+const syncSuperAdminRestaurant = async (settings, manager) => {
+    if (!manager || manager.role !== "Manager") {
+        throw new Error(
+            "Only an authenticated Manager can sync restaurant details."
+        );
+    }
+
+    const restaurantEmail = (
+        settings.email || manager.email
+    ).trim().toLowerCase();
+
+    // Super Admin Restaurant model requires exactly 10 digits.
+    const settingsPhone = settings.phone.replace(/[\s()-]/g, "");
+
+    const restaurantPhone = /^[0-9]{10}$/.test(settingsPhone)
+        ? settingsPhone
+        : manager.phone;
+
+    if (!/^[0-9]{10}$/.test(restaurantPhone)) {
+        throw new Error(
+            "A valid 10-digit phone number is required for Super Admin registration."
+        );
+    }
+
+    let restaurant = null;
+
+    // First preference: use the already-linked Super Admin record.
+    if (settings.superAdminRestaurantId) {
+        restaurant = await Restaurant.findById(
+            settings.superAdminRestaurantId
+        );
+    }
+
+    // Fallback: find an existing record using its unique email.
+    if (!restaurant) {
+        restaurant = await Restaurant.findOne({
+            email: restaurantEmail
+        });
+    }
+
+    if (restaurant) {
+        // Do not accidentally link another restaurant with the same email.
+        if (
+            restaurant.restaurantName.toLowerCase() !==
+            settings.name.toLowerCase()
+        ) {
+            const error = new Error(
+                "This email is already registered with another restaurant in Super Admin."
+            );
+
+            error.statusCode = 409;
+            throw error;
+        }
+
+        restaurant.restaurantName = settings.name;
+        restaurant.ownerName = manager.name;
+        restaurant.email = restaurantEmail;
+        restaurant.phone = restaurantPhone;
+        restaurant.address = settings.address;
+
+        restaurant.logo = settings.logo || restaurant.logo;
+
+        // Preserve existing status and subscription.
+        await restaurant.save();
+    } else {
+        restaurant = await Restaurant.create({
+            restaurantName: settings.name,
+            ownerName: manager.name,
+            email: restaurantEmail,
+            phone: restaurantPhone,
+            address: settings.address,
+            logo: settings.logo || "",
+            status: "Pending",
+            isActive: true
+        });
+    }
+
+    settings.superAdminRestaurantId = restaurant._id;
+
+    await settings.save();
+
+    return restaurant;
+};
+
 // MANAGER: Create or update restaurant details
 export const updateRestaurantSettings = asyncHandler(
     async (req, res) => {
+        if (!req.user || req.user.role !== "Manager") {
+            res.status(403);
+            throw new Error(
+                "Only Managers can update restaurant settings."
+            );
+        }
+
         const name = req.body.name?.trim();
         const address = req.body.address?.trim();
         const phone = req.body.phone?.trim();
@@ -205,16 +302,8 @@ export const updateRestaurantSettings = asyncHandler(
             };
 
             if (settings) {
-                settings = await RestaurantSettings.findByIdAndUpdate(
-                    settings._id,
-                    {
-                        $set: settingsData
-                    },
-                    {
-                        new: true,
-                        runValidators: true
-                    }
-                );
+                Object.assign(settings, settingsData);
+                await settings.save();
             } else {
                 settings = await RestaurantSettings.create(
                     settingsData
@@ -237,6 +326,11 @@ export const updateRestaurantSettings = asyncHandler(
             throw error;
         }
 
+        // Sync the saved POS settings with Super Admin.
+        const superAdminRestaurant =
+            await syncSuperAdminRestaurant(settings, req.user);
+
+        // Delete the previous logo only after successful sync.
         if (
             uploadedPublicId &&
             oldLogoPublicId &&
@@ -255,12 +349,18 @@ export const updateRestaurantSettings = asyncHandler(
         }
 
         const responseSettings = settings.toObject();
+
         delete responseSettings.logoPublicId;
+        delete responseSettings.superAdminRestaurantId;
 
         return res.status(200).json({
             success: true,
-            message: "Restaurant settings saved successfully.",
-            settings: responseSettings
+            message: "Restaurant settings saved and synced successfully.",
+            settings: responseSettings,
+            superAdminSync: {
+                success: true,
+                restaurantId: superAdminRestaurant._id
+            }
         });
     }
 );

@@ -1,17 +1,46 @@
+/* ================================
+   SUPER ADMIN SIDEBAR
+================================ */
+
 .super-admin-sidebar {
     width: 260px;
     min-width: 260px;
-    min-height: 100vh;
     height: 100vh;
-    position: sticky;
+    height: 100dvh;
+    position: fixed;
     top: 0;
+    left: 0;
     display: flex;
     flex-direction: column;
+    flex-shrink: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
     background: #ffffff;
     border-right: 1px solid #eceaf1;
     z-index: 1000;
+    transform: translateX(0);
+    visibility: visible;
     transition: transform 0.3s ease;
 }
+
+/* Scrollbar */
+
+.super-admin-sidebar::-webkit-scrollbar {
+    width: 5px;
+}
+
+.super-admin-sidebar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.super-admin-sidebar::-webkit-scrollbar-thumb {
+    background: #dedbe8;
+    border-radius: 10px;
+}
+
+/* ================================
+   BRAND SECTION
+================================ */
 
 .super-admin-sidebar-brand {
     min-height: 82px;
@@ -19,6 +48,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    flex-shrink: 0;
     border-bottom: 1px solid #f0eef3;
 }
 
@@ -34,11 +64,16 @@
     border-radius: 12px;
 }
 
+.super-admin-brand-text {
+    min-width: 0;
+}
+
 .super-admin-brand-text h2 {
     margin: 0;
     color: #29263d;
     font-size: 19px;
     font-weight: 700;
+    white-space: nowrap;
 }
 
 .super-admin-brand-text span {
@@ -46,7 +81,12 @@
     margin-top: 3px;
     color: #918da0;
     font-size: 11px;
+    white-space: nowrap;
 }
+
+/* ================================
+   MENU SECTION
+================================ */
 
 .super-admin-sidebar-section {
     padding: 28px 14px 15px;
@@ -68,6 +108,10 @@
     gap: 6px;
 }
 
+/* ================================
+   NAVIGATION LINKS
+================================ */
+
 .super-admin-nav-link {
     width: 100%;
     min-height: 45px;
@@ -75,6 +119,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    flex-shrink: 0;
     border: none;
     border-radius: 9px;
     background: transparent;
@@ -99,9 +144,14 @@
     font-weight: 600;
 }
 
+/* ================================
+   BOTTOM SECTION
+================================ */
+
 .super-admin-sidebar-bottom {
     margin-top: auto;
     padding: 15px 14px 22px;
+    flex-shrink: 0;
     border-top: 1px solid #f0eef3;
 }
 
@@ -115,6 +165,10 @@
     color: #b83d3d;
 }
 
+/* ================================
+   CLOSE BUTTON
+================================ */
+
 .super-admin-sidebar-close {
     display: none;
     margin-left: auto;
@@ -125,21 +179,66 @@
     cursor: pointer;
 }
 
+/* ================================
+   OVERLAY
+================================ */
+
 .super-admin-sidebar-overlay {
     display: none;
 }
 
-@media (max-width: 900px) {
+/* ================================
+   DESKTOP LAYOUT
+================================ */
+
+@media (min-width: 769px) {
     .super-admin-sidebar {
         position: fixed;
         top: 0;
         left: 0;
+        bottom: 0;
+        width: 260px;
+        min-width: 260px;
+        height: 100vh;
+        height: 100dvh;
+        transform: translateX(0);
+        visibility: visible;
+        display: flex;
+        z-index: 1000;
+    }
+
+    .super-admin-sidebar-overlay {
+        display: none;
+    }
+
+    .super-admin-sidebar-close {
+        display: none;
+    }
+}
+
+/* ================================
+   TABLET AND MOBILE
+================================ */
+
+@media (max-width: 768px) {
+    .super-admin-sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: 260px;
+        min-width: 260px;
+        height: 100vh;
+        height: 100dvh;
         transform: translateX(-100%);
+        visibility: hidden;
         box-shadow: 8px 0 30px rgba(35, 30, 60, 0.08);
+        z-index: 1001;
     }
 
     .super-admin-sidebar.sidebar-open {
         transform: translateX(0);
+        visibility: visible;
     }
 
     .super-admin-sidebar-close {
@@ -153,9 +252,13 @@
         position: fixed;
         inset: 0;
         background: rgba(25, 22, 40, 0.35);
-        z-index: 999;
+        z-index: 1000;
     }
 }
+
+/* ================================
+   SMALL MOBILE
+================================ */
 
 @media (max-width: 480px) {
     .super-admin-sidebar {

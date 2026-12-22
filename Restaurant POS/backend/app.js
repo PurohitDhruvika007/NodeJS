@@ -23,6 +23,12 @@ import publicMenuRoutes from "./routes/publicMenuRoutes.js";
 import publicOrderRoutes from "./routes/publicOrderRoutes.js";
 import publicDisplayRoutes from "./routes/publicDisplayRoutes.js";
 
+// Public Registration
+import registrationRoutes from "./routes/registrationRoutes.js";
+
+// Restaurant Subscription Payments
+import restaurantSubscriptionPaymentRoutes from "./routes/restaurantSubscriptionPaymentRoutes.js";
+
 // Super Admin Routes
 import superAdminAuthRoutes from "./routes/superAdminAuthRoutes.js";
 import superAdminDashboardRoutes from "./routes/superAdminDashboardRoutes.js";
@@ -59,7 +65,6 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-// Connect to MongoDB before processing requests
 app.use(async (req, res, next) => {
     try {
         await connectDB();
@@ -68,6 +73,9 @@ app.use(async (req, res, next) => {
         next(error);
     }
 });
+
+// Public Registration
+app.use("/api/public/register", registrationRoutes);
 
 // Existing POS Authentication
 app.use("/api/auth", authRoutes);
@@ -119,6 +127,12 @@ app.use("/api/public/orders", publicOrderRoutes);
 
 // Existing Public Customer Display
 app.use("/api/public", publicDisplayRoutes);
+
+// Restaurant Owner Subscription Payments
+app.use(
+    "/api/subscription-payments",
+    restaurantSubscriptionPaymentRoutes
+);
 
 // Super Admin Authentication
 app.use("/api/super-admin/auth", superAdminAuthRoutes);

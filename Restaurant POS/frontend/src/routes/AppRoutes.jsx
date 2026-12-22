@@ -1,11 +1,13 @@
 
-import { Routes, Route, Navigate } from "react-router-dom";
-import { useSelector } from "react-redux";
+import { Routes, Route } from "react-router-dom";
 
 import Login from "../pages/auth/Login";
 import NotFound from "../pages/errors/NotFound";
 import PublicOrdering from "../pages/public/PublicOrdering";
 import CustomerDisplay from "../pages/public/CustomerDisplay";
+import SaaSLandingPage from "../pages/public/SaaSLandingPage";
+import CheckoutPage from "../pages/public/CheckoutPage";
+import RestaurantSubscriptionPayment from "../pages/subscription/RestaurantSubscriptionPayment";
 
 import ManagerDashboard from "../pages/dashboard/ManagerDashboard";
 import EmployeeDashboard from "../pages/dashboard/EmployeeDashboard";
@@ -63,33 +65,21 @@ import SuperAdminProfile from "../pages/SuperAdmin/SuperAdminProfile";
 import SuperAdminLayout from "../components/SuperAdmin/SuperAdminLayout";
 import SuperAdminProtectedRoute from "../components/SuperAdmin/SuperAdminProtectedRoute";
 
-function HomeRedirect() {
-    const { user, isAuthenticated } = useSelector(
-        (state) => state.auth
-    );
-
-    if (!isAuthenticated || !user) {
-        return <Navigate to={ROUTES.LOGIN} replace />;
-    }
-
-    if (user.role === USER_ROLES.MANAGER) {
-        return <Navigate to={ROUTES.MANAGER_DASHBOARD} replace />;
-    }
-
-    if (user.role === USER_ROLES.EMPLOYEE) {
-        return <Navigate to={ROUTES.EMPLOYEE_DASHBOARD} replace />;
-    }
-
-    if (user.role === USER_ROLES.KITCHEN) {
-        return <Navigate to={ROUTES.KITCHEN_ORDERS} replace />;
-    }
-
-    return <Navigate to={ROUTES.LOGIN} replace />;
-}
-
 function AppRoutes() {
     return (
         <Routes>
+            {/* SaaS Landing Page */}
+            <Route
+                path="/"
+                element={<SaaSLandingPage />}
+            />
+
+            {/* Subscription Checkout */}
+            <Route
+                path="/checkout/:planId"
+                element={<CheckoutPage />}
+            />
+
             {/* Public Routes */}
             <Route
                 path="/order"
@@ -177,6 +167,11 @@ function AppRoutes() {
                 <Route
                     path={ROUTES.MANAGER_DASHBOARD}
                     element={<ManagerDashboard />}
+                />
+
+                <Route
+                    path="/manager/subscription-payment"
+                    element={<RestaurantSubscriptionPayment />}
                 />
 
                 <Route
@@ -357,12 +352,6 @@ function AppRoutes() {
                     element={<Notifications />}
                 />
             </Route>
-
-            {/* Home Redirect */}
-            <Route
-                path="/"
-                element={<HomeRedirect />}
-            />
 
             {/* Not Found */}
             <Route

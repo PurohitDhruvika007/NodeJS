@@ -1,8 +1,6 @@
 
-import dotenv from "dotenv";
 import mongoose from "mongoose";
-
-import connectDB from "../config/db.js";
+import dotenv from "dotenv";
 import SubscriptionPlan from "../models/SubscriptionPlan.js";
 
 dotenv.config();
@@ -33,7 +31,7 @@ const defaultPlans = [
         description: "Restaurant POS subscription for 3 months.",
         durationMonths: 3,
         trialDays: 0,
-        price: 0,
+        price: 999,
         currency: "INR",
         features: [
             "Restaurant POS access",
@@ -53,7 +51,7 @@ const defaultPlans = [
         description: "Restaurant POS subscription for 6 months.",
         durationMonths: 6,
         trialDays: 0,
-        price: 0,
+        price: 1799,
         currency: "INR",
         features: [
             "Restaurant POS access",
@@ -73,7 +71,7 @@ const defaultPlans = [
         description: "Restaurant POS subscription for 1 year.",
         durationMonths: 12,
         trialDays: 0,
-        price: 0,
+        price: 2999,
         currency: "INR",
         features: [
             "Restaurant POS access",
@@ -90,9 +88,11 @@ const defaultPlans = [
     }
 ];
 
-const seedSubscriptionPlans = async () => {
+const createDefaultSubscriptionPlans = async () => {
     try {
-        await connectDB();
+        await mongoose.connect(process.env.MONGO_URI);
+
+        console.log("MongoDB Connected.");
 
         for (const planData of defaultPlans) {
             const existingPlan = await SubscriptionPlan.findOne({
@@ -100,22 +100,32 @@ const seedSubscriptionPlans = async () => {
             });
 
             if (existingPlan) {
-                console.log(`Plan already exists: ${planData.name}`);
+                console.log(
+                    `Existing plan preserved: ${existingPlan.name} (₹${existingPlan.price})`
+                );
+
                 continue;
             }
 
             await SubscriptionPlan.create(planData);
 
-            console.log(`Plan created: ${planData.name}`);
+            console.log(`Created plan: ${planData.name}`);
         }
 
-        console.log("Default subscription plans seed completed.");
+        console.log("Subscription plans check completed.");
+        console.log(
+            "Existing plans and Super Admin custom prices were preserved."
+        );
     } catch (error) {
-        console.error("Subscription plan seed failed:", error.message);
+        console.error(
+            "Subscription plan setup failed:",
+            error.message
+        );
+
         process.exitCode = 1;
     } finally {
         await mongoose.disconnect();
     }
 };
 
-seedSubscriptionPlans();
+createDefaultSubscriptionPlans();

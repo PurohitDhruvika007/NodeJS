@@ -139,16 +139,49 @@
 
 .sa-plans-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-    gap: 18px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 20px;
 }
 
 .sa-plan-card {
-    padding: 21px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 23px;
+    overflow: hidden;
     background: #fff;
     border: 1px solid #eeeaf3;
-    border-radius: 13px;
-    box-shadow: 0 3px 14px rgba(45, 35, 75, 0.035);
+    border-radius: 15px;
+    box-shadow: 0 4px 18px rgba(45, 35, 75, 0.045);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sa-plan-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 28px rgba(45, 35, 75, 0.09);
+}
+
+.sa-plan-card.featured {
+    border: 1.5px solid #8a78c1;
+}
+
+.sa-plan-ribbon {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    padding: 5px 10px;
+    color: #55428e;
+    background: #eeeafa;
+    border-radius: 20px;
+    font-size: 9px;
+    font-weight: 650;
+}
+
+.sa-plan-ribbon.best-value {
+    color: #276c50;
+    background: #e9f6ef;
 }
 
 .sa-plan-card-top {
@@ -159,39 +192,34 @@
 }
 
 .sa-plan-card-top h3 {
-    margin: 0 0 9px;
-    font-size: 17px;
-    font-weight: 600;
+    margin: 12px 0 0;
+    font-size: 18px;
+    font-weight: 650;
 }
 
-.sa-plan-status {
-    display: inline-block;
-    padding: 4px 9px;
-    border-radius: 20px;
-    font-size: 10px;
-    font-weight: 550;
-}
-
-.sa-plan-status.active {
+.sa-plan-trial-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 9px;
     color: #28744e;
     background: #e9f7ef;
-}
-
-.sa-plan-status.inactive {
-    color: #9b5c35;
-    background: #fff1e7;
+    border-radius: 20px;
+    font-size: 9px;
+    font-weight: 650;
+    letter-spacing: 0.2px;
 }
 
 .sa-plan-actions {
     display: flex;
     gap: 5px;
+    margin-top: 2px;
 }
 
 .sa-plan-actions button {
     display: grid;
     place-items: center;
-    width: 32px;
-    height: 32px;
+    width: 31px;
+    height: 31px;
     color: #706987;
     background: #f5f3f9;
     border: none;
@@ -210,50 +238,135 @@
 }
 
 .sa-plan-price {
-    margin-top: 24px;
+    margin-top: 26px;
     color: #514187;
-    font-size: 27px;
-    font-weight: 650;
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: -1px;
 }
 
-.sa-plan-price span {
-    color: #938da2;
+.sa-plan-duration {
+    margin-top: 1px;
+    color: #817a92;
     font-size: 11px;
-    font-weight: 400;
 }
 
 .sa-plan-description {
-    min-height: 38px;
-    margin: 10px 0 20px;
+    min-height: 42px;
+    margin: 15px 0 20px;
     color: #898397;
     font-size: 11px;
-    line-height: 1.7;
+    line-height: 1.8;
 }
 
-.sa-plan-features {
-    padding-top: 15px;
+.sa-plan-short-features {
+    padding-top: 17px;
     border-top: 1px solid #f0edf4;
 }
 
-.sa-plan-features h4 {
-    margin: 0 0 10px;
+.sa-plan-short-features h4 {
+    margin: 0 0 14px;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 650;
 }
 
-.sa-plan-features ul {
-    display: grid;
+.sa-plan-feature-item {
+    display: flex;
+    align-items: flex-start;
     gap: 9px;
-    padding-left: 17px;
-    margin: 0;
-    color: #777187;
+    margin-bottom: 11px;
+    color: #6f697f;
     font-size: 11px;
+    line-height: 1.6;
 }
 
-.sa-plan-features p {
-    color: #938da2;
-    font-size: 11px;
+.sa-plan-feature-item svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: #438968;
 }
+
+.sa-plan-learn-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 42px;
+    margin-top: 13px;
+    color: #fff;
+    background: #6654a5;
+    border: 1px solid #6654a5;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.sa-plan-learn-btn:hover {
+    background: #514187;
+    border-color: #514187;
+}
+
+.sa-plan-see-features {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    width: 100%;
+    min-height: 39px;
+    margin-top: 7px;
+    color: #6654a5;
+    background: transparent;
+    border: none;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sa-plan-see-features:hover {
+    color: #40316f;
+}
+
+.sa-plan-expanded-features {
+    padding: 14px 12px 5px;
+    margin-top: 7px;
+    background: #faf9fc;
+    border: 1px solid #f0edf4;
+    border-radius: 9px;
+}
+
+.sa-plan-card-footer {
+    display: flex;
+    justify-content: flex-start;
+    margin-top: auto;
+    padding-top: 16px;
+}
+
+.sa-plan-card-footer span,
+.sa-plan-detail-footer span {
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 550;
+}
+
+.sa-plan-card-footer .active,
+.sa-plan-detail-footer .active {
+    color: #28744e;
+    background: #e9f7ef;
+}
+
+.sa-plan-card-footer .inactive,
+.sa-plan-detail-footer .inactive {
+    color: #9b5c35;
+    background: #fff1e7;
+}
+
+/* Modal overlay */
 
 .sa-plan-modal-overlay {
     position: fixed;
@@ -263,10 +376,12 @@
     align-items: center;
     justify-content: center;
     padding: 18px;
-    background: rgba(31, 26, 47, 0.48);
+    background: rgba(31, 26, 47, 0.55);
+    backdrop-filter: blur(3px);
 }
 
-.sa-plan-modal {
+.sa-plan-modal,
+.sa-plan-details-modal {
     width: min(100%, 570px);
     max-height: 90vh;
     overflow-y: auto;
@@ -285,26 +400,123 @@
 }
 
 .sa-plan-modal-header h2 {
-    margin: 0 0 5px;
-    font-size: 18px;
+    margin: 10px 0 5px;
+    color: #302b43;
+    font-size: 19px;
+    font-weight: 650;
 }
 
 .sa-plan-modal-header p {
     margin: 0;
     color: #8b8598;
     font-size: 11px;
+    line-height: 1.7;
 }
 
 .sa-plan-modal-close {
-    width: 31px;
-    height: 31px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 33px;
+    height: 33px;
     color: #716b80;
     background: #f2f0f6;
     border: none;
     border-radius: 7px;
-    font-size: 22px;
     cursor: pointer;
 }
+
+.sa-plan-modal-close:hover {
+    color: #514187;
+    background: #e9e5f1;
+}
+
+/* Learn More details */
+
+.sa-plan-details-modal {
+    width: min(100%, 610px);
+}
+
+.sa-plan-detail-price {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 18px;
+    margin: 20px 0;
+    background: #f7f5fb;
+    border: 1px solid #eeeaf5;
+    border-radius: 11px;
+}
+
+.sa-plan-detail-price span {
+    color: #827b94;
+    font-size: 11px;
+}
+
+.sa-plan-detail-price strong {
+    color: #514187;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.sa-plan-detail-price small {
+    color: #827b94;
+    font-size: 11px;
+}
+
+.sa-plan-trial-info {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 15px;
+    color: #28744e;
+    background: #eff8f2;
+    border: 1px solid #dcefe3;
+    border-radius: 10px;
+}
+
+.sa-plan-trial-info>svg {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.sa-plan-trial-info strong {
+    font-size: 11px;
+}
+
+.sa-plan-trial-info p {
+    margin: 5px 0 0;
+    color: #658271;
+    font-size: 10px;
+    line-height: 1.7;
+}
+
+.sa-plan-detail-features {
+    padding-top: 21px;
+}
+
+.sa-plan-detail-features h3 {
+    margin: 0 0 16px;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.sa-plan-detail-features .sa-plan-feature-item {
+    margin-bottom: 12px;
+}
+
+.sa-plan-detail-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 18px;
+    margin-top: 15px;
+    border-top: 1px solid #f0edf4;
+}
+
+/* Add/Edit form */
 
 .sa-plan-form-group {
     display: flex;
@@ -375,6 +587,14 @@
     margin-top: 24px;
 }
 
+/* Responsive */
+
+@media (max-width: 1050px) {
+    .sa-plans-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 650px) {
     .sa-plans-heading {
         align-items: flex-start;
@@ -394,7 +614,12 @@
         align-self: flex-start;
     }
 
-    .sa-plan-modal {
+    .sa-plans-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .sa-plan-modal,
+    .sa-plan-details-modal {
         padding: 19px;
     }
 }
@@ -411,5 +636,21 @@
 
     .sa-plan-modal-footer button {
         width: 100%;
+    }
+
+    .sa-plan-detail-footer {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .sa-plan-detail-footer button {
+        width: 100%;
+    }
+
+    .sa-plan-ribbon {
+        position: static;
+        align-self: flex-end;
+        width: fit-content;
+        margin-bottom: 10px;
     }
 }

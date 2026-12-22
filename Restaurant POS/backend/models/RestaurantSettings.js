@@ -13,6 +13,14 @@ const DAYS = [
 
 const restaurantSettingsSchema = new mongoose.Schema(
     {
+        restaurant: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Restaurant",
+            required: true,
+            unique: true,
+            index: true
+        },
+
         name: {
             type: String,
             required: true,
@@ -81,6 +89,12 @@ const restaurantSettingsSchema = new mongoose.Schema(
             type: String,
             default: "Asia/Kolkata",
             trim: true
+        },
+
+        superAdminRestaurantId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Restaurant",
+            default: null
         }
     },
     {

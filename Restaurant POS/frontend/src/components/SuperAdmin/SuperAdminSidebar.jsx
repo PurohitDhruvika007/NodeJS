@@ -15,6 +15,13 @@ import {
 import "./SuperAdminSidebar.css";
 
 const SuperAdminSidebar = ({ isOpen = true, onClose }) => {
+
+    // Debug: Check whether sidebar component is rendering
+    console.log("SUPER ADMIN SIDEBAR RENDERED", {
+        isOpen,
+        time: new Date().toLocaleTimeString()
+    });
+
     const menuItems = [
         {
             label: "Dashboard",
@@ -47,6 +54,8 @@ const SuperAdminSidebar = ({ isOpen = true, onClose }) => {
             icon: Bell
         }
     ];
+
+    console.log("SUPER ADMIN MENU ITEMS:", menuItems.length);
 
     return (
         <>
@@ -94,14 +103,19 @@ const SuperAdminSidebar = ({ isOpen = true, onClose }) => {
                                 <NavLink
                                     key={item.path}
                                     to={item.path}
-                                    end={item.path === "/super-admin/dashboard"}
+                                    end={
+                                        item.path === "/super-admin/dashboard"
+                                    }
                                     className={({ isActive }) =>
                                         `super-admin-nav-link ${isActive ? "active" : ""
                                         }`
                                     }
                                     onClick={onClose}
                                 >
-                                    <Icon size={19} strokeWidth={1.8} />
+                                    <Icon
+                                        size={19}
+                                        strokeWidth={1.8}
+                                    />
                                     <span>{item.label}</span>
                                 </NavLink>
                             );
@@ -127,6 +141,7 @@ const SuperAdminSidebar = ({ isOpen = true, onClose }) => {
                         className="super-admin-nav-link super-admin-sidebar-logout"
                         onClick={() => {
                             onClose?.();
+
                             window.dispatchEvent(
                                 new CustomEvent("super-admin-logout")
                             );

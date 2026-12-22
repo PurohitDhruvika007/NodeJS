@@ -44,6 +44,13 @@ const userSchema = new mongoose.Schema(
             default: "Employee"
         },
 
+        restaurant: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Restaurant",
+            default: null,
+            index: true
+        },
+
         isActive: {
             type: Boolean,
             default: true

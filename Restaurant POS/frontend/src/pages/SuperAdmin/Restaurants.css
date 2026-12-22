@@ -38,10 +38,12 @@
     font-family: inherit;
     font-size: 12px;
     cursor: pointer;
+    transition: 0.2s ease;
 }
 
 .sa-restaurant-refresh:hover {
     background: #e6e1f1;
+    color: #493b78;
 }
 
 .sa-restaurant-refresh:disabled {
@@ -81,7 +83,7 @@
 }
 
 .sa-restaurant-filter {
-    min-width: 145px;
+    min-width: 155px;
     height: 43px;
     padding: 0 12px;
     color: #514b62;
@@ -91,6 +93,7 @@
     outline: none;
     font-family: inherit;
     font-size: 12px;
+    cursor: pointer;
 }
 
 .sa-restaurant-alert {
@@ -165,17 +168,34 @@
     font-size: 11px;
 }
 
+.sa-restaurant-table tbody tr {
+    transition: background 0.2s ease;
+}
+
+.sa-restaurant-table tbody tr:hover {
+    background: #fcfbfe;
+}
+
 .sa-restaurant-name {
     color: #373149;
     font-weight: 600;
 }
 
+/* Status badges */
 .sa-restaurant-status {
-    display: inline-block;
-    padding: 5px 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 76px;
+    padding: 5px 11px;
     border-radius: 20px;
     font-size: 10px;
-    font-weight: 550;
+    font-weight: 600;
+}
+
+.sa-restaurant-status.pending {
+    color: #94651b;
+    background: #fff5df;
 }
 
 .sa-restaurant-status.active {
@@ -188,41 +208,53 @@
     background: #fff0f0;
 }
 
+/* Action buttons */
 .sa-restaurant-actions {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
 }
 
 .sa-restaurant-actions button,
 .sa-restaurant-actions a {
     display: grid;
     place-items: center;
-    width: 31px;
-    height: 31px;
+    flex-shrink: 0;
+    width: 33px;
+    height: 33px;
     padding: 0;
     color: #706987;
     background: #f5f3f9;
-    border: none;
-    border-radius: 7px;
+    border: 1px solid transparent;
+    border-radius: 8px;
     cursor: pointer;
     text-decoration: none;
+    transition: all 0.2s ease;
 }
 
 .sa-restaurant-actions .view:hover {
     color: #514187;
     background: #ece8f5;
+    border-color: #ded7ee;
 }
 
 .sa-restaurant-actions .suspend:hover,
 .sa-restaurant-actions .delete:hover {
     color: #c34d55;
     background: #fff0f0;
+    border-color: #f5dada;
 }
 
 .sa-restaurant-actions .activate:hover {
     color: #28744e;
     background: #e9f7ef;
+    border-color: #ccebd9;
+}
+
+.sa-restaurant-actions button:focus-visible,
+.sa-restaurant-actions a:focus-visible {
+    outline: 2px solid #7663b2;
+    outline-offset: 2px;
 }
 
 .sa-restaurant-loading,
@@ -264,5 +296,10 @@
 
     .sa-restaurant-table-heading {
         padding: 15px;
+    }
+
+    .sa-restaurant-table th,
+    .sa-restaurant-table td {
+        padding: 12px;
     }
 }

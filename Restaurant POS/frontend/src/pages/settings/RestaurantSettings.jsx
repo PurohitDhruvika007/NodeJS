@@ -4,12 +4,26 @@ import api from "../../services/api";
 import { applyRestaurantBranding } from "../../utils/restaurantBranding";
 import "./RestaurantSettings.css";
 
+const DAYS = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday"
+];
+
 const initialForm = {
     name: "",
     address: "",
     phone: "",
     email: "",
-    gstin: ""
+    gstin: "",
+    openTime: "09:00",
+    closeTime: "22:00",
+    operatingDays: DAYS,
+    timezone: "Asia/Kolkata"
 };
 
 const RestaurantSettings = () => {
@@ -37,7 +51,13 @@ const RestaurantSettings = () => {
                     address: settings.address || "",
                     phone: settings.phone || "",
                     email: settings.email || "",
-                    gstin: settings.gstin || ""
+                    gstin: settings.gstin || "",
+                    openTime: settings.openTime || "09:00",
+                    closeTime: settings.closeTime || "22:00",
+                    operatingDays: settings.operatingDays?.length
+                        ? settings.operatingDays
+                        : DAYS,
+                    timezone: settings.timezone || "Asia/Kolkata"
                 });
 
                 setLogoPreview(settings.logo || "");
@@ -61,6 +81,20 @@ const RestaurantSettings = () => {
         setFormData((previous) => ({
             ...previous,
             [name]: value
+        }));
+
+        setError("");
+        setSuccess("");
+    };
+
+    const handleDayChange = (day) => {
+        setFormData((previous) => ({
+            ...previous,
+            operatingDays: previous.operatingDays.includes(day)
+                ? previous.operatingDays.filter(
+                    (item) => item !== day
+                )
+                : [...previous.operatingDays, day]
         }));
 
         setError("");
@@ -121,6 +155,23 @@ const RestaurantSettings = () => {
             return "Please enter a valid GSTIN.";
         }
 
+        const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+        if (
+            !timeRegex.test(formData.openTime) ||
+            !timeRegex.test(formData.closeTime)
+        ) {
+            return "Please enter opening and closing time correctly.";
+        }
+
+        if (formData.openTime === formData.closeTime) {
+            return "Opening and closing times cannot be the same.";
+        }
+
+        if (!formData.operatingDays.length) {
+            return "Select at least one operating day.";
+        }
+
         return "";
     };
 
@@ -148,6 +199,15 @@ const RestaurantSettings = () => {
             payload.append("email", formData.email.trim());
             payload.append("gstin", formData.gstin.trim().toUpperCase());
 
+            // Time and restaurant operating details
+            payload.append("openTime", formData.openTime);
+            payload.append("closeTime", formData.closeTime);
+            payload.append(
+                "operatingDays",
+                JSON.stringify(formData.operatingDays)
+            );
+            payload.append("timezone", formData.timezone);
+
             if (logo) {
                 payload.append("logo", logo);
             }
@@ -164,7 +224,13 @@ const RestaurantSettings = () => {
                 address: settings.address || "",
                 phone: settings.phone || "",
                 email: settings.email || "",
-                gstin: settings.gstin || ""
+                gstin: settings.gstin || "",
+                openTime: settings.openTime || "09:00",
+                closeTime: settings.closeTime || "22:00",
+                operatingDays: settings.operatingDays?.length
+                    ? settings.operatingDays
+                    : DAYS,
+                timezone: settings.timezone || "Asia/Kolkata"
             });
 
             setLogoPreview(settings.logo || "");
@@ -337,6 +403,74 @@ const RestaurantSettings = () => {
                             placeholder="Enter GSTIN"
                             maxLength={15}
                         />
+                    </div>
+
+                    <div className="settings-form-group">
+                        <label htmlFor="openTime">
+                            Opening Time <span>*</span>
+                        </label>
+                        <input
+                            id="openTime"
+                            type="time"
+                            name="openTime"
+                            value={formData.openTime}
+                            onChange={handleChange}
+                            required
+                        />
+                    </div>
+
+                    <div className="settings-form-group">
+                        <label htmlFor="closeTime">
+                            Closing Time <span>*</span>
+                        </label>
+                        <input
+                            id="closeTime"
+                            type="time"
+                            name="closeTime"
+                            value={formData.closeTime}
+                            onChange={handleChange}
+                            required
+                        />
+                    </div>
+
+                    <div className="settings-form-group settings-full-width">
+                        <label>Operating Days <span>*</span></label>
+
+                        <div className="settings-operating-days">
+                            {DAYS.map((day) => (
+                                <label key={day}>
+                                    <input
+                                        type="checkbox"
+                                        checked={formData.operatingDays.includes(day)}
+                                        onChange={() => handleDayChange(day)}
+                                    />
+                                    {day}
+                                </label>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="settings-form-group">
+                        <label htmlFor="timezone">Timezone</label>
+                        <select
+                            id="timezone"
+                            name="timezone"
+                            value={formData.timezone}
+                            onChange={handleChange}
+                        >
+                            <option value="Asia/Kolkata">
+                                India (Asia/Kolkata)
+                            </option>
+                            <option value="Asia/Dubai">
+                                Dubai (Asia/Dubai)
+                            </option>
+                            <option value="Europe/London">
+                                London (Europe/London)
+                            </option>
+                            <option value="America/New_York">
+                                New York (America/New_York)
+                            </option>
+                        </select>
                     </div>
                 </div>
 

@@ -5,154 +5,291 @@ import mongoose from "mongoose";
 import SubscriptionPlan from "../models/SubscriptionPlan.js";
 import Subscription from "../models/Subscription.js";
 
-export const getAllSubscriptionPlans = asyncHandler(async (req, res) => {
-    const plans = await SubscriptionPlan.find()
-        .sort({ price: 1 })
-        .lean();
+// @desc    Get all subscription plans
+// @route   GET /api/super-admin/subscriptions/plans
+// @access  Super Admin
+export const getAllSubscriptionPlans = asyncHandler(
+    async (req, res) => {
+        const plans = await SubscriptionPlan.find()
+            .sort({ price: 1, createdAt: 1 })
+            .lean();
 
-    res.status(200).json({
-        success: true,
-        plans
-    });
-});
-
-export const getActiveSubscriptionPlans = asyncHandler(async (req, res) => {
-    const plans = await SubscriptionPlan.find({
-        isActive: true
-    })
-        .sort({ price: 1 })
-        .lean();
-
-    res.status(200).json({
-        success: true,
-        plans
-    });
-});
-
-export const createSubscriptionPlan = asyncHandler(async (req, res) => {
-    const {
-        name,
-        description,
-        durationMonths,
-        trialDays,
-        price,
-        currency,
-        features,
-        maxUsers,
-        isTrialPlan
-    } = req.body;
-
-    const existingPlan = await SubscriptionPlan.findOne({
-        name: name.trim()
-    });
-
-    if (existingPlan) {
-        res.status(409);
-        throw new Error("A subscription plan with this name already exists.");
+        res.status(200).json({
+            success: true,
+            plans
+        });
     }
+);
 
-    const plan = await SubscriptionPlan.create({
-        name,
-        description,
-        durationMonths,
-        trialDays,
-        price,
-        currency,
-        features,
-        maxUsers,
-        isTrialPlan
-    });
+// @desc    Get active subscription plans (Public)
+// @route   GET /api/super-admin/subscriptions/plans/public
+// @access  Public
+export const getActiveSubscriptionPlans = asyncHandler(
+    async (req, res) => {
+        const plans = await SubscriptionPlan.find({
+            isActive: true
+        })
+            .sort({ price: 1, durationMonths: 1 })
+            .lean();
 
-    res.status(201).json({
-        success: true,
-        message: "Subscription plan created successfully.",
-        plan
-    });
-});
-
-export const updateSubscriptionPlan = asyncHandler(async (req, res) => {
-    const { id } = req.params;
-
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-        res.status(400);
-        throw new Error("Invalid subscription plan ID.");
+        res.status(200).json({
+            success: true,
+            plans
+        });
     }
+);
 
-    const plan = await SubscriptionPlan.findById(id);
+// @desc    Create subscription plan
+// @route   POST /api/super-admin/subscriptions/plans
+// @access  Super Admin
+export const createSubscriptionPlan = asyncHandler(
+    async (req, res) => {
+        const {
+            name,
+            description,
+            durationMonths,
+            trialDays,
+            price,
+            currency,
+            features,
+            maxUsers,
+            isTrialPlan,
+            isActive
+        } = req.body;
 
-    if (!plan) {
-        res.status(404);
-        throw new Error("Subscription plan not found.");
-    }
+        const trimmedName = name?.trim();
 
-    const allowedFields = [
-        "name",
-        "description",
-        "durationMonths",
-        "trialDays",
-        "price",
-        "currency",
-        "features",
-        "maxUsers",
-        "isTrialPlan",
-        "isActive"
-    ];
+        const existingPlan = await SubscriptionPlan.findOne({
+            name: trimmedName
+        });
 
-    for (const field of allowedFields) {
-        if (req.body[field] !== undefined) {
-            plan[field] = req.body[field];
+        if (existingPlan) {
+            return res.status(409).json({
+                success: false,
+                message: "A subscription plan with this name already exists."
+            });
         }
+
+        const plan = await SubscriptionPlan.create({
+            name: trimmedName,
+            description,
+            durationMonths,
+            trialDays,
+            price,
+            currency,
+            features,
+            maxUsers,
+            isTrialPlan,
+            isActive
+        });
+
+        res.status(201).json({
+            success: true,
+            message: "Subscription plan created successfully.",
+            plan
+        });
     }
+);
 
-    const duplicatePlan = await SubscriptionPlan.findOne({
-        name: plan.name.trim(),
-        _id: { $ne: plan._id }
-    });
+// @desc    Update subscription plan
+// @route   PUT /api/super-admin/subscriptions/plans/:id
+// @access  Super Admin
+export const updateSubscriptionPlan = asyncHandler(
+    async (req, res) => {
+        const { id } = req.params;
 
-    if (duplicatePlan) {
-        res.status(409);
-        throw new Error("Another subscription plan already uses this name.");
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid subscription plan ID."
+            });
+        }
+
+        const plan = await SubscriptionPlan.findById(id);
+
+        if (!plan) {
+            return res.status(404).json({
+                success: false,
+                message: "Subscription plan not found."
+            });
+        }
+
+        const allowedFields = [
+            "name",
+            "description",
+            "durationMonths",
+            "trialDays",
+            "price",
+            "currency",
+            "features",
+            "maxUsers",
+            "isTrialPlan",
+            "isActive"
+        ];
+
+        const updates = {};
+
+        allowedFields.forEach((field) => {
+            if (
+                Object.prototype.hasOwnProperty.call(
+                    req.body,
+                    field
+                )
+            ) {
+                updates[field] = req.body[field];
+            }
+        });
+
+        if (
+            updates.name !== undefined &&
+            typeof updates.name === "string"
+        ) {
+            updates.name = updates.name.trim();
+
+            if (!updates.name) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Plan name cannot be empty."
+                });
+            }
+
+            const duplicatePlan = await SubscriptionPlan.findOne({
+                name: updates.name,
+                _id: { $ne: id }
+            });
+
+            if (duplicatePlan) {
+                return res.status(409).json({
+                    success: false,
+                    message: "Another subscription plan already uses this name."
+                });
+            }
+        }
+
+        if (
+            updates.price !== undefined &&
+            (
+                !Number.isFinite(Number(updates.price)) ||
+                Number(updates.price) < 0
+            )
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Plan price must be a valid non-negative number."
+            });
+        }
+
+        if (updates.price !== undefined) {
+            updates.price = Number(updates.price);
+        }
+
+        if (updates.durationMonths !== undefined) {
+            const duration = Number(updates.durationMonths);
+
+            if (![0, 3, 6, 12].includes(duration)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid subscription duration."
+                });
+            }
+
+            updates.durationMonths = duration;
+        }
+
+        if (updates.trialDays !== undefined) {
+            const days = Number(updates.trialDays);
+
+            if (!Number.isInteger(days) || days < 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Trial days must be a non-negative integer."
+                });
+            }
+
+            updates.trialDays = days;
+        }
+
+        if (updates.maxUsers !== undefined) {
+            const users = Number(updates.maxUsers);
+
+            if (!Number.isInteger(users) || users < 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Maximum users must be a non-negative integer."
+                });
+            }
+
+            updates.maxUsers = users;
+        }
+
+        if (
+            updates.features !== undefined &&
+            !Array.isArray(updates.features)
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Features must be an array."
+            });
+        }
+
+        if (updates.currency !== undefined) {
+            updates.currency = String(updates.currency)
+                .trim()
+                .toUpperCase();
+        }
+
+        Object.assign(plan, updates);
+
+        await plan.save();
+
+        res.status(200).json({
+            success: true,
+            message: "Subscription plan updated successfully.",
+            plan
+        });
     }
+);
 
-    await plan.save();
+// @desc    Delete subscription plan
+// @route   DELETE /api/super-admin/subscriptions/plans/:id
+// @access  Super Admin
+export const deleteSubscriptionPlan = asyncHandler(
+    async (req, res) => {
+        const { id } = req.params;
 
-    res.status(200).json({
-        success: true,
-        message: "Subscription plan updated successfully.",
-        plan
-    });
-});
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid subscription plan ID."
+            });
+        }
 
-export const deleteSubscriptionPlan = asyncHandler(async (req, res) => {
-    const { id } = req.params;
+        const plan = await SubscriptionPlan.findById(id);
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-        res.status(400);
-        throw new Error("Invalid subscription plan ID.");
+        if (!plan) {
+            return res.status(404).json({
+                success: false,
+                message: "Subscription plan not found."
+            });
+        }
+
+        const existingSubscription = await Subscription.findOne({
+            plan: id
+        });
+
+        if (existingSubscription) {
+            return res.status(400).json({
+                success: false,
+                message:
+                    "This plan is already used by a subscription. Deactivate it instead of deleting."
+            });
+        }
+
+        await SubscriptionPlan.findByIdAndDelete(id);
+
+        res.status(200).json({
+            success: true,
+            message: "Subscription plan deleted successfully."
+        });
     }
-
-    const plan = await SubscriptionPlan.findById(id);
-
-    if (!plan) {
-        res.status(404);
-        throw new Error("Subscription plan not found.");
-    }
-
-    const usedBySubscription = await Subscription.exists({
-        plan: plan._id
-    });
-
-    if (usedBySubscription) {
-        res.status(400);
-        throw new Error(
-            "This plan is already used by subscriptions. Deactivate it instead."
-        );
-    }
-
-    await plan.deleteOne();
-
-    res.status(200).json({
-        success: true,
-        message: "Subscription plan deleted successfully."
-    });
-});
+);

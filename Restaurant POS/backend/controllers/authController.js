@@ -44,7 +44,8 @@ export const loginUser = asyncHandler(async (req, res) => {
             name: user.name,
             email: user.email,
             phone: user.phone,
-            role: user.role
+            role: user.role,
+            restaurant: user.restaurant || null
         }
     });
 });
@@ -75,7 +76,8 @@ export const getMe = asyncHandler(async (req, res) => {
             name: req.user.name,
             email: req.user.email,
             phone: req.user.phone,
-            role: req.user.role
+            role: req.user.role,
+            restaurant: req.user.restaurant || null
         }
     });
 });

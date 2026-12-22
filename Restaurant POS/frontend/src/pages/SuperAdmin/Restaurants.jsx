@@ -25,12 +25,9 @@ import "./Restaurants.css";
 const Restaurants = () => {
     const dispatch = useDispatch();
 
-    const {
-        restaurants,
-        isLoading,
-        error,
-        message
-    } = useSelector((state) => state.restaurants);
+    const { restaurants, isLoading, error, message } = useSelector(
+        (state) => state.restaurants
+    );
 
     const [search, setSearch] = useState("");
     const [status, setStatus] = useState("All");
@@ -38,6 +35,21 @@ const Restaurants = () => {
     useEffect(() => {
         dispatch(fetchRestaurants());
     }, [dispatch]);
+
+    const getRestaurantName = (restaurant) =>
+        restaurant.restaurantName ||
+        restaurant.name ||
+        "Unnamed Restaurant";
+
+    const getStatus = (restaurant) => {
+        const currentStatus = String(restaurant.status || "").toLowerCase();
+
+        if (["pending", "active", "suspended"].includes(currentStatus)) {
+            return currentStatus;
+        }
+
+        return restaurant.isActive ? "active" : "suspended";
+    };
 
     const restaurantList = useMemo(() => {
         const list = Array.isArray(restaurants) ? restaurants : [];
@@ -55,14 +67,10 @@ const Restaurants = () => {
                 String(value || "").toLowerCase().includes(searchText)
             );
 
-            const currentStatus = String(
-                restaurant.status ||
-                (restaurant.isActive ? "Active" : "Suspended")
-            ).toLowerCase();
+            const currentStatus = getStatus(restaurant);
 
             const matchesStatus =
-                status === "All" ||
-                currentStatus === status.toLowerCase();
+                status === "All" || currentStatus === status.toLowerCase();
 
             return matchesSearch && matchesStatus;
         });
@@ -75,15 +83,12 @@ const Restaurants = () => {
     };
 
     const handleStatusChange = async (restaurant) => {
-        const id = restaurant._id;
+        const currentStatus = getStatus(restaurant);
 
-        const isActive =
-            restaurant.isActive ??
-            String(restaurant.status).toLowerCase() === "active";
-
-        const action = isActive
-            ? suspendRestaurant(id)
-            : activateRestaurant(id);
+        const action =
+            currentStatus === "active"
+                ? suspendRestaurant(restaurant._id)
+                : activateRestaurant(restaurant._id);
 
         const result = await dispatch(action);
 
@@ -93,13 +98,8 @@ const Restaurants = () => {
     };
 
     const handleDelete = async (restaurant) => {
-        const name =
-            restaurant.restaurantName ||
-            restaurant.name ||
-            "this restaurant";
-
         const confirmed = window.confirm(
-            `Are you sure you want to delete ${name}?`
+            `Are you sure you want to delete ${getRestaurantName(restaurant)}?`
         );
 
         if (!confirmed) return;
@@ -109,20 +109,6 @@ const Restaurants = () => {
         if (result.meta.requestStatus === "fulfilled") {
             dispatch(fetchRestaurants());
         }
-    };
-
-    const getRestaurantName = (restaurant) => {
-        return (
-            restaurant.restaurantName ||
-            restaurant.name ||
-            "Unnamed Restaurant"
-        );
-    };
-
-    const getStatus = (restaurant) => {
-        if (restaurant.status) return restaurant.status;
-
-        return restaurant.isActive ? "Active" : "Suspended";
     };
 
     return (
@@ -146,6 +132,7 @@ const Restaurants = () => {
             <div className="sa-restaurant-toolbar">
                 <div className="sa-restaurant-search">
                     <Search size={18} />
+
                     <input
                         type="text"
                         placeholder="Search restaurant, owner, email..."
@@ -160,6 +147,7 @@ const Restaurants = () => {
                     onChange={(e) => setStatus(e.target.value)}
                 >
                     <option value="All">All Status</option>
+                    <option value="Pending">Pending</option>
                     <option value="Active">Active</option>
                     <option value="Suspended">Suspended</option>
                 </select>
@@ -211,9 +199,7 @@ const Restaurants = () => {
                             <tbody>
                                 {restaurantList.map((restaurant) => {
                                     const currentStatus = getStatus(restaurant);
-                                    const isActive =
-                                        String(currentStatus).toLowerCase() ===
-                                        "active";
+                                    const isActive = currentStatus === "active";
 
                                     return (
                                         <tr key={restaurant._id}>
@@ -235,12 +221,10 @@ const Restaurants = () => {
 
                                             <td>
                                                 <span
-                                                    className={`sa-restaurant-status ${isActive
-                                                            ? "active"
-                                                            : "suspended"
-                                                        }`}
+                                                    className={`sa-restaurant-status ${currentStatus}`}
                                                 >
-                                                    {currentStatus}
+                                                    {currentStatus.charAt(0).toUpperCase() +
+                                                        currentStatus.slice(1)}
                                                 </span>
                                             </td>
 
@@ -249,13 +233,20 @@ const Restaurants = () => {
                                                     <Link
                                                         to={`/super-admin/restaurants/${restaurant._id}`}
                                                         title="View details"
+                                                        aria-label="View restaurant details"
                                                         className="view"
                                                     >
                                                         <Eye size={17} />
                                                     </Link>
 
                                                     <button
+                                                        type="button"
                                                         title={
+                                                            isActive
+                                                                ? "Suspend restaurant"
+                                                                : "Activate restaurant"
+                                                        }
+                                                        aria-label={
                                                             isActive
                                                                 ? "Suspend restaurant"
                                                                 : "Activate restaurant"
@@ -266,9 +257,7 @@ const Restaurants = () => {
                                                                 : "activate"
                                                         }
                                                         onClick={() =>
-                                                            handleStatusChange(
-                                                                restaurant
-                                                            )
+                                                            handleStatusChange(restaurant)
                                                         }
                                                     >
                                                         {isActive ? (
@@ -279,12 +268,12 @@ const Restaurants = () => {
                                                     </button>
 
                                                     <button
+                                                        type="button"
                                                         title="Delete restaurant"
+                                                        aria-label="Delete restaurant"
                                                         className="delete"
                                                         onClick={() =>
-                                                            handleDelete(
-                                                                restaurant
-                                                            )
+                                                            handleDelete(restaurant)
                                                         }
                                                     >
                                                         <Trash2 size={17} />
