@@ -1,7 +1,15 @@
+
 import mongoose from "mongoose";
 
 const advertisementSchema = new mongoose.Schema(
     {
+        restaurant: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Restaurant",
+            default: null,
+            index: true
+        },
+
         title: {
             type: String,
             required: true,
@@ -61,6 +69,7 @@ const advertisementSchema = new mongoose.Schema(
 );
 
 advertisementSchema.index({
+    restaurant: 1,
     isActive: 1,
     startDate: 1,
     endDate: 1

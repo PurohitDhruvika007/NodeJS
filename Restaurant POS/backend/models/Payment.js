@@ -3,25 +3,29 @@ import mongoose from "mongoose";
 
 const paymentSchema = new mongoose.Schema(
     {
+        restaurant: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Restaurant",
+            required: true,
+            index: true
+        },
+
         paymentId: {
             type: String,
             required: true,
-            unique: true,
             trim: true
         },
 
         idempotencyKey: {
             type: String,
             required: true,
-            unique: true,
             trim: true
         },
 
         order: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Order",
-            required: true,
-            unique: true
+            required: true
         },
 
         receivedBy: {
@@ -58,7 +62,22 @@ const paymentSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
-paymentSchema.index({ createdAt: -1 });
+paymentSchema.index(
+    { restaurant: 1, paymentId: 1 },
+    { unique: true }
+);
+
+paymentSchema.index(
+    { restaurant: 1, idempotencyKey: 1 },
+    { unique: true }
+);
+
+paymentSchema.index(
+    { restaurant: 1, order: 1 },
+    { unique: true }
+);
+
+paymentSchema.index({ restaurant: 1, createdAt: -1 });
 
 const Payment = mongoose.model("Payment", paymentSchema);
 

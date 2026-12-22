@@ -211,6 +211,55 @@ export const updateSubscriptionStatus = createAsyncThunk(
 );
 
 // ==========================================
+// RESTAURANT OWNER SUBSCRIPTION PAYMENTS
+// ==========================================
+
+// Fetch logged-in restaurant payment history
+export const fetchMySubscriptionPayments = createAsyncThunk(
+    "subscriptions/fetchMyPayments",
+    async (_, thunkAPI) => {
+        try {
+            const response = await api.get(
+                "/subscription-payments"
+            );
+
+            return (
+                response.data?.payments ||
+                response.data?.data?.payments ||
+                []
+            );
+        } catch (error) {
+            return thunkAPI.rejectWithValue(
+                error.response?.data?.message ||
+                "Failed to fetch payment history."
+            );
+        }
+    }
+);
+
+// Submit restaurant subscription payment
+export const submitRestaurantSubscriptionPayment = createAsyncThunk(
+    "subscriptions/submitRestaurantPayment",
+    async (paymentData, thunkAPI) => {
+        try {
+            const response = await api.post(
+                "/subscription-payments",
+                paymentData
+            );
+
+            return response.data?.payment ||
+                response.data?.data?.payment ||
+                response.data?.data;
+        } catch (error) {
+            return thunkAPI.rejectWithValue(
+                error.response?.data?.message ||
+                "Failed to submit subscription payment."
+            );
+        }
+    }
+);
+
+// ==========================================
 // INITIAL STATE
 // ==========================================
 
@@ -227,6 +276,12 @@ const initialState = {
     subscriptions: [],
     selectedSubscription: null,
     pagination: null,
+
+    // Restaurant owner payments
+    mySubscriptionPayments: [],
+    ownerPaymentLoading: false,
+    ownerPaymentSubmitting: false,
+    ownerPaymentError: null,
 
     // Common states
     isLoading: false,
@@ -255,6 +310,15 @@ const subscriptionSlice = createSlice({
 
         clearSelectedSubscription: (state) => {
             state.selectedSubscription = null;
+        },
+
+        clearOwnerPaymentError: (state) => {
+            state.ownerPaymentError = null;
+        },
+
+        clearOwnerPaymentState: (state) => {
+            state.ownerPaymentError = null;
+            state.ownerPaymentSubmitting = false;
         }
     },
 
@@ -537,7 +601,63 @@ const subscriptionSlice = createSlice({
 
             .addCase(updateSubscriptionStatus.rejected, (state, action) => {
                 state.error = action.payload;
-            });
+            })
+
+            // ==================================
+            // FETCH OWNER PAYMENT HISTORY
+            // ==================================
+
+            .addCase(fetchMySubscriptionPayments.pending, (state) => {
+                state.ownerPaymentLoading = true;
+                state.ownerPaymentError = null;
+            })
+
+            .addCase(fetchMySubscriptionPayments.fulfilled, (state, action) => {
+                state.ownerPaymentLoading = false;
+                state.mySubscriptionPayments = action.payload;
+            })
+
+            .addCase(fetchMySubscriptionPayments.rejected, (state, action) => {
+                state.ownerPaymentLoading = false;
+                state.ownerPaymentError = action.payload;
+            })
+
+            // ==================================
+            // SUBMIT OWNER SUBSCRIPTION PAYMENT
+            // ==================================
+
+            .addCase(
+                submitRestaurantSubscriptionPayment.pending,
+                (state) => {
+                    state.ownerPaymentSubmitting = true;
+                    state.ownerPaymentError = null;
+                    state.message = null;
+                }
+            )
+
+            .addCase(
+                submitRestaurantSubscriptionPayment.fulfilled,
+                (state, action) => {
+                    state.ownerPaymentSubmitting = false;
+
+                    if (action.payload?._id) {
+                        state.mySubscriptionPayments.unshift(
+                            action.payload
+                        );
+                    }
+
+                    state.message =
+                        "Payment submitted successfully. Waiting for verification.";
+                }
+            )
+
+            .addCase(
+                submitRestaurantSubscriptionPayment.rejected,
+                (state, action) => {
+                    state.ownerPaymentSubmitting = false;
+                    state.ownerPaymentError = action.payload;
+                }
+            );
     }
 });
 
@@ -548,7 +668,9 @@ const subscriptionSlice = createSlice({
 export const {
     clearSubscriptionError,
     clearSubscriptionMessage,
-    clearSelectedSubscription
+    clearSelectedSubscription,
+    clearOwnerPaymentError,
+    clearOwnerPaymentState
 } = subscriptionSlice.actions;
 
 export default subscriptionSlice.reducer;

@@ -1,14 +1,35 @@
-
 import asyncHandler from "express-async-handler";
 
 import Category from "../models/Category.js";
 import Dish from "../models/Dish.js";
 
+const getRestaurantId = (req) =>
+    req.user?.restaurant?._id || req.user?.restaurant || null;
+
+const escapeRegex = (value) =>
+    value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const requireRestaurant = (req) => {
+    const restaurantId = getRestaurantId(req);
+
+    if (!restaurantId) {
+        const error = new Error(
+            "Your account is not linked to a restaurant."
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+
+    return restaurantId;
+};
+
 // Create Category - Manager only
 export const createCategory = asyncHandler(async (req, res) => {
+    const restaurantId = requireRestaurant(req);
+
     const { name, description } = req.body;
 
-    if (!name || !name.trim()) {
+    if (!name || typeof name !== "string" || !name.trim()) {
         res.status(400);
         throw new Error("Category name is required.");
     }
@@ -16,8 +37,9 @@ export const createCategory = asyncHandler(async (req, res) => {
     const trimmedName = name.trim();
 
     const existingCategory = await Category.findOne({
+        restaurant: restaurantId,
         name: {
-            $regex: `^${trimmedName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+            $regex: `^${escapeRegex(trimmedName)}$`,
             $options: "i"
         }
     });
@@ -28,8 +50,12 @@ export const createCategory = asyncHandler(async (req, res) => {
     }
 
     const category = await Category.create({
+        restaurant: restaurantId,
         name: trimmedName,
-        description: description?.trim() || ""
+        description:
+            typeof description === "string"
+                ? description.trim()
+                : ""
     });
 
     res.status(201).json({
@@ -41,9 +67,13 @@ export const createCategory = asyncHandler(async (req, res) => {
 
 // Get Categories
 export const getCategories = asyncHandler(async (req, res) => {
-    const filter = {};
+    const restaurantId = requireRestaurant(req);
 
-    if (req.user?.role === "Employee") {
+    const filter = {
+        restaurant: restaurantId
+    };
+
+    if (req.user.role === "Employee") {
         filter.isActive = true;
     }
 
@@ -60,7 +90,12 @@ export const getCategories = asyncHandler(async (req, res) => {
 
 // Get Single Category - Manager only
 export const getCategoryById = asyncHandler(async (req, res) => {
-    const category = await Category.findById(req.params.id);
+    const restaurantId = requireRestaurant(req);
+
+    const category = await Category.findOne({
+        _id: req.params.id,
+        restaurant: restaurantId
+    });
 
     if (!category) {
         res.status(404);
@@ -75,9 +110,14 @@ export const getCategoryById = asyncHandler(async (req, res) => {
 
 // Update Category - Manager only
 export const updateCategory = asyncHandler(async (req, res) => {
+    const restaurantId = requireRestaurant(req);
+
     const { name, description, isActive } = req.body;
 
-    const category = await Category.findById(req.params.id);
+    const category = await Category.findOne({
+        _id: req.params.id,
+        restaurant: restaurantId
+    });
 
     if (!category) {
         res.status(404);
@@ -93,8 +133,9 @@ export const updateCategory = asyncHandler(async (req, res) => {
         const trimmedName = name.trim();
 
         const duplicate = await Category.findOne({
+            restaurant: restaurantId,
             name: {
-                $regex: `^${trimmedName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+                $regex: `^${escapeRegex(trimmedName)}$`,
                 $options: "i"
             },
             _id: { $ne: category._id }
@@ -109,6 +150,11 @@ export const updateCategory = asyncHandler(async (req, res) => {
     }
 
     if (description !== undefined) {
+        if (typeof description !== "string") {
+            res.status(400);
+            throw new Error("Invalid category description.");
+        }
+
         category.description = description.trim();
     }
 
@@ -132,7 +178,12 @@ export const updateCategory = asyncHandler(async (req, res) => {
 
 // Delete Category - Manager only
 export const deleteCategory = asyncHandler(async (req, res) => {
-    const category = await Category.findById(req.params.id);
+    const restaurantId = requireRestaurant(req);
+
+    const category = await Category.findOne({
+        _id: req.params.id,
+        restaurant: restaurantId
+    });
 
     if (!category) {
         res.status(404);

@@ -6,7 +6,6 @@ const subscriptionPaymentSchema = new mongoose.Schema(
         paymentId: {
             type: String,
             required: true,
-            unique: true,
             trim: true
         },
 
@@ -99,8 +98,22 @@ const subscriptionPaymentSchema = new mongoose.Schema(
     }
 );
 
-subscriptionPaymentSchema.index({ status: 1, createdAt: -1 });
-subscriptionPaymentSchema.index({ restaurant: 1, createdAt: -1 });
+subscriptionPaymentSchema.index(
+    { restaurant: 1, paymentId: 1 },
+    { unique: true }
+);
+
+subscriptionPaymentSchema.index({
+    restaurant: 1,
+    status: 1,
+    createdAt: -1
+});
+
+subscriptionPaymentSchema.index({
+    restaurant: 1,
+    subscription: 1,
+    createdAt: -1
+});
 
 const SubscriptionPayment = mongoose.model(
     "SubscriptionPayment",

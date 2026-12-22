@@ -11,6 +11,25 @@ import WaitingList from "../models/WaitingList.js";
 
 const VALID_ROLES = ["Manager", "Employee", "Kitchen"];
 
+const getRestaurantId = (req) => {
+    const restaurantId =
+        req.user?.restaurant?._id ||
+        req.user?.restaurant;
+
+    if (
+        !restaurantId ||
+        !mongoose.Types.ObjectId.isValid(restaurantId)
+    ) {
+        const error = new Error(
+            "Your account is not linked to a valid restaurant."
+        );
+        error.statusCode = 403;
+        throw error;
+    }
+
+    return restaurantId;
+};
+
 const validateUserId = (id) => {
     if (!mongoose.Types.ObjectId.isValid(id)) {
         const error = new Error("Invalid user ID");
@@ -19,8 +38,12 @@ const validateUserId = (id) => {
     }
 };
 
-const ensureAnotherActiveManager = async (userId) => {
+const ensureAnotherActiveManager = async (
+    userId,
+    restaurantId
+) => {
     const anotherManager = await User.findOne({
+        restaurant: restaurantId,
         role: "Manager",
         isActive: true,
         _id: { $ne: userId }
@@ -28,7 +51,7 @@ const ensureAnotherActiveManager = async (userId) => {
 
     if (!anotherManager) {
         const error = new Error(
-            "At least one active Manager must remain in the system"
+            "At least one active Manager must remain in the restaurant"
         );
         error.statusCode = 400;
         throw error;
@@ -41,6 +64,8 @@ const escapeRegex = (value) => {
 
 // Create Manager, Employee or Kitchen
 export const createUser = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const { name, email, password, phone, role } = req.body;
 
     if (!name || !email || !password || !phone || !role) {
@@ -75,6 +100,7 @@ export const createUser = asyncHandler(async (req, res) => {
     }
 
     const user = await User.create({
+        restaurant: restaurantId,
         name: name.trim(),
         email: normalizedEmail,
         password,
@@ -100,6 +126,8 @@ export const createUser = asyncHandler(async (req, res) => {
 
 // Get all users with pagination and search
 export const getAllUsers = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const { role, search } = req.query;
 
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -111,7 +139,9 @@ export const getAllUsers = asyncHandler(async (req, res) => {
 
     const skip = (page - 1) * limit;
 
-    const filter = {};
+    const filter = {
+        restaurant: restaurantId
+    };
 
     if (role) {
         if (!VALID_ROLES.includes(role)) {
@@ -154,10 +184,14 @@ export const getAllUsers = asyncHandler(async (req, res) => {
 
 // Get single user
 export const getUserById = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     validateUserId(req.params.id);
 
-    const user = await User.findById(req.params.id)
-        .select("-password");
+    const user = await User.findOne({
+        _id: req.params.id,
+        restaurant: restaurantId
+    }).select("-password");
 
     if (!user) {
         res.status(404);
@@ -172,11 +206,16 @@ export const getUserById = asyncHandler(async (req, res) => {
 
 // Update user
 export const updateUser = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     validateUserId(req.params.id);
 
     const { name, email, phone, role, isActive } = req.body;
 
-    const user = await User.findById(req.params.id);
+    const user = await User.findOne({
+        _id: req.params.id,
+        restaurant: restaurantId
+    });
 
     if (!user) {
         res.status(404);
@@ -191,6 +230,7 @@ export const updateUser = asyncHandler(async (req, res) => {
     if (email !== undefined) {
         const normalizedEmail = email.toLowerCase().trim();
 
+        // Email remains globally unique in the current User model.
         const existingUser = await User.findOne({
             email: normalizedEmail,
             _id: { $ne: user._id }
@@ -228,7 +268,10 @@ export const updateUser = asyncHandler(async (req, res) => {
             user.isActive &&
             role !== "Manager"
         ) {
-            await ensureAnotherActiveManager(user._id);
+            await ensureAnotherActiveManager(
+                user._id,
+                restaurantId
+            );
         }
 
         user.role = role;
@@ -255,7 +298,10 @@ export const updateUser = asyncHandler(async (req, res) => {
             user.isActive &&
             !isActive
         ) {
-            await ensureAnotherActiveManager(user._id);
+            await ensureAnotherActiveManager(
+                user._id,
+                restaurantId
+            );
         }
 
         user.isActive = isActive;
@@ -263,8 +309,10 @@ export const updateUser = asyncHandler(async (req, res) => {
 
     await user.save();
 
-    const updatedUser = await User.findById(user._id)
-        .select("-password");
+    const updatedUser = await User.findOne({
+        _id: user._id,
+        restaurant: restaurantId
+    }).select("-password");
 
     res.status(200).json({
         success: true,
@@ -275,6 +323,8 @@ export const updateUser = asyncHandler(async (req, res) => {
 
 // Activate or deactivate user
 export const updateUserStatus = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     validateUserId(req.params.id);
 
     const { isActive } = req.body;
@@ -284,7 +334,10 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
         throw new Error("Please provide a valid account status");
     }
 
-    const user = await User.findById(req.params.id);
+    const user = await User.findOne({
+        _id: req.params.id,
+        restaurant: restaurantId
+    });
 
     if (!user) {
         res.status(404);
@@ -302,7 +355,10 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
     }
 
     if (user.role === "Manager" && user.isActive && !isActive) {
-        await ensureAnotherActiveManager(user._id);
+        await ensureAnotherActiveManager(
+            user._id,
+            restaurantId
+        );
     }
 
     user.isActive = isActive;
@@ -321,7 +377,7 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
 });
 
 // Check historical references before deletion
-const hasHistoricalRecords = async (userId) => {
+const hasHistoricalRecords = async (userId, restaurantId) => {
     const [
         orders,
         payments,
@@ -330,12 +386,35 @@ const hasHistoricalRecords = async (userId) => {
         waitingListEntries,
         createdUsers
     ] = await Promise.all([
-        Order.exists({ employee: userId }),
-        Payment.exists({ receivedBy: userId }),
-        Invoice.exists({ generatedBy: userId }),
-        Notification.exists({ recipient: userId }),
-        WaitingList.exists({ addedBy: userId }),
-        User.exists({ createdBy: userId })
+        Order.exists({
+            restaurant: restaurantId,
+            employee: userId
+        }),
+
+        Payment.exists({
+            restaurant: restaurantId,
+            receivedBy: userId
+        }),
+
+        Invoice.exists({
+            restaurant: restaurantId,
+            generatedBy: userId
+        }),
+
+        Notification.exists({
+            restaurant: restaurantId,
+            recipient: userId
+        }),
+
+        WaitingList.exists({
+            restaurant: restaurantId,
+            addedBy: userId
+        }),
+
+        User.exists({
+            restaurant: restaurantId,
+            createdBy: userId
+        })
     ]);
 
     return Boolean(
@@ -350,9 +429,14 @@ const hasHistoricalRecords = async (userId) => {
 
 // Delete user only when no historical references exist
 export const deleteUser = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     validateUserId(req.params.id);
 
-    const user = await User.findById(req.params.id);
+    const user = await User.findOne({
+        _id: req.params.id,
+        restaurant: restaurantId
+    });
 
     if (!user) {
         res.status(404);
@@ -370,10 +454,16 @@ export const deleteUser = asyncHandler(async (req, res) => {
     }
 
     if (user.role === "Manager" && user.isActive) {
-        await ensureAnotherActiveManager(user._id);
+        await ensureAnotherActiveManager(
+            user._id,
+            restaurantId
+        );
     }
 
-    const hasRecords = await hasHistoricalRecords(user._id);
+    const hasRecords = await hasHistoricalRecords(
+        user._id,
+        restaurantId
+    );
 
     if (hasRecords) {
         res.status(409);

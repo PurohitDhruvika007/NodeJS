@@ -83,10 +83,16 @@ const kitchenItemSchema = new mongoose.Schema(
 
 const orderSchema = new mongoose.Schema(
     {
+        restaurant: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Restaurant",
+            required: true,
+            index: true
+        },
+
         orderId: {
             type: String,
             required: true,
-            unique: true,
             trim: true
         },
 
@@ -252,13 +258,19 @@ const orderSchema = new mongoose.Schema(
     }
 );
 
-orderSchema.index({ employee: 1, createdAt: -1 });
-orderSchema.index({ table: 1, status: 1 });
-orderSchema.index({ orderType: 1, status: 1, createdAt: -1 });
-orderSchema.index({ paymentStatus: 1, status: 1 });
-orderSchema.index({ "kitchenItems.status": 1, createdAt: -1 });
+orderSchema.index(
+    { restaurant: 1, orderId: 1 },
+    { unique: true }
+);
+
+orderSchema.index({ restaurant: 1, employee: 1, createdAt: -1 });
+orderSchema.index({ restaurant: 1, table: 1, status: 1 });
+orderSchema.index({ restaurant: 1, orderType: 1, status: 1, createdAt: -1 });
+orderSchema.index({ restaurant: 1, paymentStatus: 1, status: 1 });
+orderSchema.index({ restaurant: 1, "kitchenItems.status": 1, createdAt: -1 });
 
 orderSchema.index({
+    restaurant: 1,
     isPublicOrder: 1,
     employee: 1,
     status: 1,
@@ -266,12 +278,14 @@ orderSchema.index({
 });
 
 orderSchema.index({
+    restaurant: 1,
     orderSource: 1,
     onlineOrderStatus: 1,
     createdAt: -1
 });
 
 orderSchema.index({
+    restaurant: 1,
     orderType: 1,
     orderSource: 1,
     createdAt: -1

@@ -7,14 +7,35 @@ import Payment from "../models/Payment.js";
 import Order from "../models/Order.js";
 import Table from "../models/Table.js";
 import WaitingList from "../models/WaitingList.js";
+import User from "../models/User.js";
+import Notification from "../models/Notification.js";
 
-import { notifyManagers } from "../services/notificationService.js";
 import { createInvoiceForOrder } from "./invoiceController.js";
+
+const getRestaurantId = (req) => {
+    const id = req.user?.restaurant?._id || req.user?.restaurant;
+
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+        const error = new Error(
+            "Your account is not linked to a valid restaurant."
+        );
+        error.statusCode = 403;
+        throw error;
+    }
+
+    return id;
+};
 
 const generatePaymentId = () =>
     `PAY-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
 
-const checkEmployeeOrderAccess = (order, user) => {
+const checkEmployeeOrderAccess = (order, user, restaurantId) => {
+    if (String(order.restaurant) !== String(restaurantId)) {
+        const error = new Error("You are not allowed to access this order.");
+        error.statusCode = 403;
+        throw error;
+    }
+
     // Online order payment is handled by Manager only.
     if (
         order.orderType === "Online" &&
@@ -50,20 +71,41 @@ const checkEmployeeOrderAccess = (order, user) => {
     }
 };
 
-const notifyPayment = async (title, message, relatedId) => {
+const notifyPayment = async (
+    restaurantId,
+    title,
+    message,
+    relatedId
+) => {
     try {
-        await notifyManagers({
-            title,
-            message,
-            type: "Payment",
-            relatedId
-        });
+        const managers = await User.find({
+            restaurant: restaurantId,
+            role: "Manager",
+            isActive: true
+        }).select("_id");
+
+        if (!managers.length) return;
+
+        await Notification.insertMany(
+            managers.map((manager) => ({
+                restaurant: restaurantId,
+                recipient: manager._id,
+                title,
+                message,
+                type: "Payment",
+                relatedId
+            }))
+        );
     } catch (error) {
         console.error("Payment notification error:", error.message);
     }
 };
 
-const releaseTableAfterPayment = async (tableId, session) => {
+const releaseTableAfterPayment = async (
+    tableId,
+    session,
+    restaurantId
+) => {
     if (!tableId) {
         return {
             released: false,
@@ -72,6 +114,7 @@ const releaseTableAfterPayment = async (tableId, session) => {
     }
 
     const activeOrders = await Order.find({
+        restaurant: restaurantId,
         table: tableId,
         status: { $ne: "Cancelled" },
         $or: [
@@ -87,7 +130,10 @@ const releaseTableAfterPayment = async (tableId, session) => {
         };
     }
 
-    const table = await Table.findById(tableId).session(session);
+    const table = await Table.findOne({
+        _id: tableId,
+        restaurant: restaurantId
+    }).session(session);
 
     if (!table || !table.isActive || table.status === "Cleaning") {
         return {
@@ -97,6 +143,7 @@ const releaseTableAfterPayment = async (tableId, session) => {
     }
 
     const waitingCustomers = await WaitingList.find({
+        restaurant: restaurantId,
         status: "Waiting",
         customerCount: { $lte: table.capacity }
     })
@@ -132,7 +179,8 @@ const releaseTableAfterPayment = async (tableId, session) => {
 const getExistingPaymentResponse = async (
     payment,
     requestedOrderId,
-    user
+    user,
+    restaurantId
 ) => {
     if (String(payment.order) !== String(requestedOrderId)) {
         const error = new Error(
@@ -142,7 +190,10 @@ const getExistingPaymentResponse = async (
         throw error;
     }
 
-    const order = await Order.findById(payment.order);
+    const order = await Order.findOne({
+        _id: payment.order,
+        restaurant: restaurantId
+    });
 
     if (!order) {
         const error = new Error("Payment order not found.");
@@ -150,7 +201,7 @@ const getExistingPaymentResponse = async (
         throw error;
     }
 
-    checkEmployeeOrderAccess(order, user);
+    checkEmployeeOrderAccess(order, user, restaurantId);
 
     const invoice = await createInvoiceForOrder({
         orderId: order._id,
@@ -158,11 +209,17 @@ const getExistingPaymentResponse = async (
         generatedBy: payment.receivedBy
     });
 
-    const populatedPayment = await Payment.findById(payment._id)
+    const populatedPayment = await Payment.findOne({
+        _id: payment._id,
+        restaurant: restaurantId
+    })
         .populate("order")
         .populate("receivedBy", "name email");
 
-    const freshOrder = await Order.findById(order._id)
+    const freshOrder = await Order.findOne({
+        _id: order._id,
+        restaurant: restaurantId
+    })
         .populate("employee", "name email")
         .populate("table");
 
@@ -174,6 +231,8 @@ const getExistingPaymentResponse = async (
 };
 
 export const createPayment = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const {
         orderId,
         amount,
@@ -215,6 +274,7 @@ export const createPayment = asyncHandler(async (req, res) => {
     }
 
     const existingPayment = await Payment.findOne({
+        restaurant: restaurantId,
         idempotencyKey: normalizedKey
     });
 
@@ -222,7 +282,8 @@ export const createPayment = asyncHandler(async (req, res) => {
         const result = await getExistingPaymentResponse(
             existingPayment,
             orderId,
-            req.user
+            req.user,
+            restaurantId
         );
 
         return res.status(200).json({
@@ -247,6 +308,7 @@ export const createPayment = asyncHandler(async (req, res) => {
     try {
         await mongoSession.withTransaction(async () => {
             const duplicate = await Payment.findOne({
+                restaurant: restaurantId,
                 idempotencyKey: normalizedKey
             }).session(mongoSession);
 
@@ -261,15 +323,18 @@ export const createPayment = asyncHandler(async (req, res) => {
 
                 createdPayment = duplicate;
 
-                updatedOrder = await Order.findById(
-                    duplicate.order
-                ).session(mongoSession);
+                updatedOrder = await Order.findOne({
+                    _id: duplicate.order,
+                    restaurant: restaurantId
+                }).session(mongoSession);
 
                 return;
             }
 
-            const order = await Order.findById(orderId)
-                .session(mongoSession);
+            const order = await Order.findOne({
+                _id: orderId,
+                restaurant: restaurantId
+            }).session(mongoSession);
 
             if (!order) {
                 const error = new Error("Order not found.");
@@ -277,7 +342,7 @@ export const createPayment = asyncHandler(async (req, res) => {
                 throw error;
             }
 
-            checkEmployeeOrderAccess(order, req.user);
+            checkEmployeeOrderAccess(order, req.user, restaurantId);
 
             if (order.status === "Cancelled") {
                 const error = new Error(
@@ -296,6 +361,7 @@ export const createPayment = asyncHandler(async (req, res) => {
             }
 
             const existingOrderPayment = await Payment.findOne({
+                restaurant: restaurantId,
                 order: order._id
             }).session(mongoSession);
 
@@ -332,6 +398,7 @@ export const createPayment = asyncHandler(async (req, res) => {
             }
 
             const payment = new Payment({
+                restaurant: restaurantId,
                 paymentId: generatePaymentId(),
                 idempotencyKey: normalizedKey,
                 order: order._id,
@@ -353,7 +420,8 @@ export const createPayment = asyncHandler(async (req, res) => {
             if (order.orderType === "Dine-in" && order.table) {
                 tableResult = await releaseTableAfterPayment(
                     order.table,
-                    mongoSession
+                    mongoSession,
+                    restaurantId
                 );
             }
 
@@ -374,19 +442,24 @@ export const createPayment = asyncHandler(async (req, res) => {
 
         if (paymentCreatedNow) {
             await notifyPayment(
+                restaurantId,
                 "Payment Received",
                 `Full payment of Rs. ${Number(createdPayment.amount).toFixed(2)} received for order ${updatedOrder.orderId}.`,
                 updatedOrder._id
             );
         }
 
-        const populatedPayment = await Payment.findById(
-            createdPayment._id
-        )
+        const populatedPayment = await Payment.findOne({
+            _id: createdPayment._id,
+            restaurant: restaurantId
+        })
             .populate("order")
             .populate("receivedBy", "name email");
 
-        const freshOrder = await Order.findById(updatedOrder._id)
+        const freshOrder = await Order.findOne({
+            _id: updatedOrder._id,
+            restaurant: restaurantId
+        })
             .populate("employee", "name email")
             .populate("table");
 
@@ -408,6 +481,7 @@ export const createPayment = asyncHandler(async (req, res) => {
     } catch (error) {
         if (error.code === 11000) {
             const duplicateByKey = await Payment.findOne({
+                restaurant: restaurantId,
                 idempotencyKey: normalizedKey
             });
 
@@ -415,7 +489,8 @@ export const createPayment = asyncHandler(async (req, res) => {
                 const result = await getExistingPaymentResponse(
                     duplicateByKey,
                     orderId,
-                    req.user
+                    req.user,
+                    restaurantId
                 );
 
                 return res.status(200).json({
@@ -426,6 +501,7 @@ export const createPayment = asyncHandler(async (req, res) => {
             }
 
             const duplicateByOrder = await Payment.findOne({
+                restaurant: restaurantId,
                 order: orderId
             });
 

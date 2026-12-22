@@ -1,4 +1,3 @@
-// backend/controllers/dashboardController.js
 
 import asyncHandler from "express-async-handler";
 import mongoose from "mongoose";
@@ -25,6 +24,23 @@ const round = (value) => Number((value || 0).toFixed(2));
 
 const isValidObjectId = (value) =>
     mongoose.Types.ObjectId.isValid(value);
+
+const getRestaurantId = (req) => {
+    const restaurantId =
+        req.user?.restaurant?._id ||
+        req.user?.restaurant ||
+        null;
+
+    if (!restaurantId || !isValidObjectId(restaurantId)) {
+        const error = new Error(
+            "Your account is not linked to a valid restaurant."
+        );
+        error.statusCode = 403;
+        throw error;
+    }
+
+    return new mongoose.Types.ObjectId(restaurantId);
+};
 
 const getISTDate = () => {
     const now = new Date();
@@ -125,8 +141,14 @@ const getDateFilter = (query) => {
     return { startDate, endDate };
 };
 
-const buildOrderMatch = (query, employeeId = null) => {
-    const match = {};
+const buildOrderMatch = (
+    query,
+    restaurantId,
+    employeeId = null
+) => {
+    const match = {
+        restaurant: restaurantId
+    };
 
     if (employeeId) {
         match.employee = employeeId;
@@ -211,7 +233,11 @@ const buildOrderMatch = (query, employeeId = null) => {
     return match;
 };
 
-const getDashboardOrders = async (match, paymentMethod = null) => {
+const getDashboardOrders = async (
+    match,
+    restaurantId,
+    paymentMethod = null
+) => {
     const orders = await Order.find(match)
         .populate("employee", "name email")
         .populate("table", "tableNumber name capacity section")
@@ -225,6 +251,7 @@ const getDashboardOrders = async (match, paymentMethod = null) => {
     const orderIds = orders.map((order) => order._id);
 
     const payments = await Payment.find({
+        restaurant: restaurantId,
         order: { $in: orderIds },
         status: "Success"
     }).lean();
@@ -456,8 +483,17 @@ const getOrderStatistics = (orders) => ({
     unpaid: orders.filter((o) => o.paymentStatus === "Unpaid").length
 });
 
-const getDashboardResult = async (query, employeeId = null) => {
-    const match = buildOrderMatch(query, employeeId);
+const getDashboardResult = async (
+    query,
+    restaurantId,
+    employeeId = null
+) => {
+    const match = buildOrderMatch(
+        query,
+        restaurantId,
+        employeeId
+    );
+
     const paymentMethod = getPaymentMethodFilter(query);
 
     const [
@@ -471,11 +507,16 @@ const getDashboardResult = async (query, employeeId = null) => {
         reservedTables,
         cleaningTables
     ] = await Promise.all([
-        getDashboardOrders(match, paymentMethod),
+        getDashboardOrders(
+            match,
+            restaurantId,
+            paymentMethod
+        ),
 
         employeeId
             ? Promise.resolve(0)
             : User.countDocuments({
+                restaurant: restaurantId,
                 role: "Employee",
                 isActive: true
             }),
@@ -483,21 +524,28 @@ const getDashboardResult = async (query, employeeId = null) => {
         employeeId
             ? Promise.resolve(0)
             : User.countDocuments({
+                restaurant: restaurantId,
                 role: "Manager",
                 isActive: true
             }),
 
         employeeId
             ? Promise.resolve(0)
-            : Dish.countDocuments(),
-
-        employeeId
-            ? Promise.resolve(0)
-            : Table.countDocuments({ isActive: true }),
+            : Dish.countDocuments({
+                restaurant: restaurantId
+            }),
 
         employeeId
             ? Promise.resolve(0)
             : Table.countDocuments({
+                restaurant: restaurantId,
+                isActive: true
+            }),
+
+        employeeId
+            ? Promise.resolve(0)
+            : Table.countDocuments({
+                restaurant: restaurantId,
                 isActive: true,
                 status: "Available"
             }),
@@ -505,6 +553,7 @@ const getDashboardResult = async (query, employeeId = null) => {
         employeeId
             ? Promise.resolve(0)
             : Table.countDocuments({
+                restaurant: restaurantId,
                 isActive: true,
                 status: "Occupied"
             }),
@@ -512,6 +561,7 @@ const getDashboardResult = async (query, employeeId = null) => {
         employeeId
             ? Promise.resolve(0)
             : Table.countDocuments({
+                restaurant: restaurantId,
                 isActive: true,
                 status: "Reserved"
             }),
@@ -519,6 +569,7 @@ const getDashboardResult = async (query, employeeId = null) => {
         employeeId
             ? Promise.resolve(0)
             : Table.countDocuments({
+                restaurant: restaurantId,
                 isActive: true,
                 status: "Cleaning"
             })
@@ -611,15 +662,18 @@ const getDashboardResult = async (query, employeeId = null) => {
 
 export const getManagerDashboard = asyncHandler(
     async (req, res) => {
+        const restaurantId = getRestaurantId(req);
+
         const [
             dashboard,
             employees,
             dishes,
             tables
         ] = await Promise.all([
-            getDashboardResult(req.query),
+            getDashboardResult(req.query, restaurantId),
 
             User.find({
+                restaurant: restaurantId,
                 role: "Employee",
                 isActive: true
             })
@@ -627,12 +681,17 @@ export const getManagerDashboard = asyncHandler(
                 .sort({ name: 1 })
                 .lean(),
 
-            Dish.find()
+            Dish.find({
+                restaurant: restaurantId
+            })
                 .select("name")
                 .sort({ name: 1 })
                 .lean(),
 
-            Table.find({ isActive: true })
+            Table.find({
+                restaurant: restaurantId,
+                isActive: true
+            })
                 .select("tableNumber name capacity status")
                 .sort({ tableNumber: 1 })
                 .lean()
@@ -654,8 +713,11 @@ export const getManagerDashboard = asyncHandler(
 
 export const getEmployeeDashboard = asyncHandler(
     async (req, res) => {
+        const restaurantId = getRestaurantId(req);
+
         const dashboard = await getDashboardResult(
             req.query,
+            restaurantId,
             req.user._id
         );
 

@@ -1,3 +1,4 @@
+
 import asyncHandler from "express-async-handler";
 import mongoose from "mongoose";
 import crypto from "crypto";
@@ -10,24 +11,40 @@ import WaitingList from "../models/WaitingList.js";
 import User from "../models/User.js";
 import Notification from "../models/Notification.js";
 
-import {
-    notifyManagers,
-    notifyEmployees
-} from "../services/notificationService.js";
+const getRestaurantId = (req) => {
+    const id = req.user?.restaurant?._id || req.user?.restaurant;
+
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+        const error = new Error("Your account is not linked to a valid restaurant.");
+        error.statusCode = 403;
+        throw error;
+    }
+
+    return id;
+};
 
 const generateOrderId = () => {
     return `ORD-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 };
 
-const getPopulatedOrder = async (id) => {
-    return Order.findById(id)
+const getPopulatedOrder = async (id, restaurantId) => {
+    return Order.findOne({
+        _id: id,
+        restaurant: restaurantId
+    })
         .populate("employee", "name email")
         .populate("table")
         .populate("items.dish")
         .populate("kitchenItems.dish");
 };
 
-const checkOrderAccess = (order, user) => {
+const checkOrderAccess = (order, user, restaurantId) => {
+    if (String(order.restaurant) !== String(restaurantId)) {
+        const error = new Error("You are not allowed to access this order.");
+        error.statusCode = 403;
+        throw error;
+    }
+
     const employeeId = order.employee?._id || order.employee;
 
     if (
@@ -43,22 +60,18 @@ const checkOrderAccess = (order, user) => {
         const isOnlineOrder = order.orderType === "Online";
 
         const isAccepted = isOnlineOrder
-            ? ["Accepted", "Preparing", "Ready"].includes(
-                order.onlineOrderStatus
-            )
+            ? ["Accepted", "Preparing", "Ready"].includes(order.onlineOrderStatus)
             : Boolean(employeeId);
 
         if (!isAccepted) {
-            const error = new Error(
-                "This public order has not been accepted yet."
-            );
+            const error = new Error("This public order has not been accepted yet.");
             error.statusCode = 403;
             throw error;
         }
     }
 };
 
-const checkOrderEditable = async (order, mongoSession) => {
+const checkOrderEditable = async (order, mongoSession, restaurantId) => {
     if (["Completed", "Cancelled"].includes(order.status)) {
         const error = new Error("This order can no longer be modified.");
         error.statusCode = 400;
@@ -66,6 +79,7 @@ const checkOrderEditable = async (order, mongoSession) => {
     }
 
     const paymentExists = await Payment.exists({
+        restaurant: restaurantId,
         order: order._id,
         status: "Success"
     }).session(mongoSession);
@@ -81,7 +95,7 @@ const checkOrderEditable = async (order, mongoSession) => {
     }
 };
 
-const calculateOrderItems = async (items, mongoSession) => {
+const calculateOrderItems = async (items, mongoSession, restaurantId) => {
     if (!Array.isArray(items) || items.length === 0) {
         const error = new Error("At least one dish is required.");
         error.statusCode = 400;
@@ -106,6 +120,7 @@ const calculateOrderItems = async (items, mongoSession) => {
 
     const dishes = await Dish.find({
         _id: { $in: dishIds },
+        restaurant: restaurantId,
         isAvailable: true
     }).session(mongoSession);
 
@@ -162,6 +177,7 @@ const calculateOrderItems = async (items, mongoSession) => {
 };
 
 const sendNotification = async ({
+    restaurantId,
     recipients,
     title,
     message,
@@ -172,6 +188,7 @@ const sendNotification = async ({
         if (!title || !message || !type) return;
 
         const users = await User.find({
+            restaurant: restaurantId,
             role: { $in: recipients },
             isActive: true
         }).select("_id");
@@ -180,6 +197,7 @@ const sendNotification = async ({
 
         await Notification.insertMany(
             users.map((user) => ({
+                restaurant: restaurantId,
                 recipient: user._id,
                 title,
                 message,
@@ -192,25 +210,20 @@ const sendNotification = async ({
     }
 };
 
-const notifyOrder = async (title, message, relatedId) => {
-    await Promise.all([
-        notifyManagers({
-            title,
-            message,
-            type: "New Order",
-            relatedId
-        }).catch((error) =>
-            console.error("Manager notification error:", error.message)
-        ),
-
-        sendNotification({
-            recipients: ["Kitchen"],
-            title,
-            message,
-            type: "New Order",
-            relatedId
-        })
-    ]);
+const notifyOrder = async (
+    restaurantId,
+    title,
+    message,
+    relatedId
+) => {
+    await sendNotification({
+        restaurantId,
+        recipients: ["Manager", "Kitchen"],
+        title,
+        message,
+        type: "New Order",
+        relatedId
+    });
 };
 
 const reconcileKitchenItems = (order, newItems) => {
@@ -269,9 +282,7 @@ const reconcileKitchenItems = (order, newItems) => {
                         continue;
                     }
 
-                    const availableQuantity = Number(
-                        kitchenItem.quantity || 0
-                    );
+                    const availableQuantity = Number(kitchenItem.quantity || 0);
 
                     const removeQuantity = Math.min(
                         availableQuantity,
@@ -324,10 +335,15 @@ const syncOrderStatusFromKitchenItems = (order) => {
     return nextStatus;
 };
 
-const releaseTableIfNoActiveOrders = async (tableId, mongoSession) => {
+const releaseTableIfNoActiveOrders = async (
+    tableId,
+    mongoSession,
+    restaurantId
+) => {
     if (!tableId) return;
 
     const activeOrder = await Order.exists({
+        restaurant: restaurantId,
         table: tableId,
         status: { $ne: "Cancelled" },
         $or: [
@@ -340,6 +356,7 @@ const releaseTableIfNoActiveOrders = async (tableId, mongoSession) => {
 
     const table = await Table.findOne({
         _id: tableId,
+        restaurant: restaurantId,
         isActive: true,
         status: { $in: ["Occupied", "Reserved"] }
     }).session(mongoSession);
@@ -347,6 +364,7 @@ const releaseTableIfNoActiveOrders = async (tableId, mongoSession) => {
     if (!table) return;
 
     const nextCustomer = await WaitingList.findOne({
+        restaurant: restaurantId,
         status: "Waiting",
         customerCount: { $lte: table.capacity }
     })
@@ -366,7 +384,10 @@ const releaseTableIfNoActiveOrders = async (tableId, mongoSession) => {
     await table.save({ session: mongoSession });
 };
 
+// Create order
 export const createOrder = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const {
         tableId,
         items,
@@ -408,6 +429,7 @@ export const createOrder = asyncHandler(async (req, res) => {
             if (orderType === "Dine-in") {
                 table = await Table.findOne({
                     _id: tableId,
+                    restaurant: restaurantId,
                     isActive: true,
                     status: { $in: ["Available", "Reserved", "Occupied"] }
                 }).session(mongoSession);
@@ -432,6 +454,7 @@ export const createOrder = asyncHandler(async (req, res) => {
 
                 if (table.status === "Reserved") {
                     const waitingEntry = await WaitingList.findOne({
+                        restaurant: restaurantId,
                         table: table._id,
                         status: "Called"
                     }).session(mongoSession);
@@ -448,22 +471,16 @@ export const createOrder = asyncHandler(async (req, res) => {
 
                     await waitingEntry.save({ session: mongoSession });
                 }
-            } else {
-                if (
-                    !Number.isInteger(count) ||
-                    count < 1
-                ) {
-                    const error = new Error(
-                        "Customer count must be at least 1."
-                    );
-                    error.statusCode = 400;
-                    throw error;
-                }
+            } else if (!Number.isInteger(count) || count < 1) {
+                const error = new Error("Customer count must be at least 1.");
+                error.statusCode = 400;
+                throw error;
             }
 
             const calculated = await calculateOrderItems(
                 items,
-                mongoSession
+                mongoSession,
+                restaurantId
             );
 
             const kitchenItems = calculated.items.map((item) => ({
@@ -476,6 +493,7 @@ export const createOrder = asyncHandler(async (req, res) => {
 
             const [order] = await Order.create(
                 [{
+                    restaurant: restaurantId,
                     orderId: generateOrderId(),
                     employee: req.user._id,
                     orderType,
@@ -501,12 +519,16 @@ export const createOrder = asyncHandler(async (req, res) => {
         });
 
         await notifyOrder(
+            restaurantId,
             "New Order",
             `New ${createdOrder.orderType} order ${createdOrder.orderId} has been placed.`,
             createdOrder._id
         );
 
-        const populatedOrder = await getPopulatedOrder(createdOrder._id);
+        const populatedOrder = await getPopulatedOrder(
+            createdOrder._id,
+            restaurantId
+        );
 
         res.status(201).json({
             success: true,
@@ -518,10 +540,15 @@ export const createOrder = asyncHandler(async (req, res) => {
     }
 });
 
+// Get orders
 export const getOrders = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const { status, paymentStatus, tableId, activeOnly, orderType } = req.query;
 
-    const filter = {};
+    const filter = {
+        restaurant: restaurantId
+    };
 
     if (req.user.role === "Kitchen") {
         filter.$or = [
@@ -590,20 +617,23 @@ export const getOrders = asyncHandler(async (req, res) => {
     });
 });
 
+// Get single order
 export const getOrderById = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         res.status(400);
         throw new Error("Invalid order ID.");
     }
 
-    const order = await getPopulatedOrder(req.params.id);
+    const order = await getPopulatedOrder(req.params.id, restaurantId);
 
     if (!order) {
         res.status(404);
         throw new Error("Order not found.");
     }
 
-    checkOrderAccess(order, req.user);
+    checkOrderAccess(order, req.user, restaurantId);
 
     res.status(200).json({
         success: true,
@@ -611,7 +641,9 @@ export const getOrderById = asyncHandler(async (req, res) => {
     });
 });
 
+// Update order items
 export const updateOrder = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
     const { items } = req.body;
 
     const mongoSession = await mongoose.startSession();
@@ -621,8 +653,10 @@ export const updateOrder = asyncHandler(async (req, res) => {
 
     try {
         await mongoSession.withTransaction(async () => {
-            const order = await Order.findById(req.params.id)
-                .session(mongoSession);
+            const order = await Order.findOne({
+                _id: req.params.id,
+                restaurant: restaurantId
+            }).session(mongoSession);
 
             if (!order) {
                 const error = new Error("Order not found.");
@@ -630,15 +664,15 @@ export const updateOrder = asyncHandler(async (req, res) => {
                 throw error;
             }
 
-            checkOrderAccess(order, req.user);
-            await checkOrderEditable(order, mongoSession);
+            checkOrderAccess(order, req.user, restaurantId);
+            await checkOrderEditable(order, mongoSession, restaurantId);
 
             const calculated = await calculateOrderItems(
                 items,
-                mongoSession
+                mongoSession,
+                restaurantId
             );
 
-            // Compare quantities per dish, not only the total order quantity.
             const previousKitchenQuantities = new Map();
 
             for (const kitchenItem of order.kitchenItems || []) {
@@ -674,6 +708,7 @@ export const updateOrder = asyncHandler(async (req, res) => {
 
         if (hasNewKitchenItems) {
             await sendNotification({
+                restaurantId,
                 recipients: ["Kitchen"],
                 title: "Order Updated",
                 message: `New items have been added to order ${updatedOrder.orderId}.`,
@@ -682,7 +717,10 @@ export const updateOrder = asyncHandler(async (req, res) => {
             });
         }
 
-        const populatedOrder = await getPopulatedOrder(updatedOrder._id);
+        const populatedOrder = await getPopulatedOrder(
+            updatedOrder._id,
+            restaurantId
+        );
 
         res.status(200).json({
             success: true,
@@ -694,15 +732,19 @@ export const updateOrder = asyncHandler(async (req, res) => {
     }
 });
 
+// Cancel order
 export const cancelOrder = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
     const mongoSession = await mongoose.startSession();
 
     let cancelledOrder;
 
     try {
         await mongoSession.withTransaction(async () => {
-            const order = await Order.findById(req.params.id)
-                .session(mongoSession);
+            const order = await Order.findOne({
+                _id: req.params.id,
+                restaurant: restaurantId
+            }).session(mongoSession);
 
             if (!order) {
                 const error = new Error("Order not found.");
@@ -710,8 +752,8 @@ export const cancelOrder = asyncHandler(async (req, res) => {
                 throw error;
             }
 
-            checkOrderAccess(order, req.user);
-            await checkOrderEditable(order, mongoSession);
+            checkOrderAccess(order, req.user, restaurantId);
+            await checkOrderEditable(order, mongoSession, restaurantId);
 
             order.status = "Cancelled";
 
@@ -720,7 +762,8 @@ export const cancelOrder = asyncHandler(async (req, res) => {
             if (order.orderType === "Dine-in" && order.table) {
                 await releaseTableIfNoActiveOrders(
                     order.table,
-                    mongoSession
+                    mongoSession,
+                    restaurantId
                 );
             }
 
@@ -728,12 +771,16 @@ export const cancelOrder = asyncHandler(async (req, res) => {
         });
 
         await notifyOrder(
+            restaurantId,
             "Order Cancelled",
             `Order ${cancelledOrder.orderId} has been cancelled.`,
             cancelledOrder._id
         );
 
-        const populatedOrder = await getPopulatedOrder(cancelledOrder._id);
+        const populatedOrder = await getPopulatedOrder(
+            cancelledOrder._id,
+            restaurantId
+        );
 
         res.status(200).json({
             success: true,
@@ -745,7 +792,9 @@ export const cancelOrder = asyncHandler(async (req, res) => {
     }
 });
 
+// Update order status
 export const updateOrderStatus = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
     const { status } = req.body;
 
     const allowedTransitions = {
@@ -765,8 +814,10 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
 
     try {
         await mongoSession.withTransaction(async () => {
-            const order = await Order.findById(req.params.id)
-                .session(mongoSession);
+            const order = await Order.findOne({
+                _id: req.params.id,
+                restaurant: restaurantId
+            }).session(mongoSession);
 
             if (!order) {
                 const error = new Error("Order not found.");
@@ -774,7 +825,7 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
                 throw error;
             }
 
-            checkOrderAccess(order, req.user);
+            checkOrderAccess(order, req.user, restaurantId);
 
             if (!allowedTransitions[order.status]?.includes(status)) {
                 const error = new Error(
@@ -792,12 +843,16 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
         });
 
         await notifyOrder(
+            restaurantId,
             "Order Status Updated",
             `Order ${updatedOrder.orderId} is now ${updatedOrder.status}.`,
             updatedOrder._id
         );
 
-        const populatedOrder = await getPopulatedOrder(updatedOrder._id);
+        const populatedOrder = await getPopulatedOrder(
+            updatedOrder._id,
+            restaurantId
+        );
 
         res.status(200).json({
             success: true,
@@ -809,7 +864,9 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
     }
 });
 
+// Update kitchen item status
 export const updateKitchenItemStatus = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
     const { itemId } = req.params;
     const { status } = req.body;
 
@@ -840,8 +897,10 @@ export const updateKitchenItemStatus = asyncHandler(async (req, res) => {
 
     try {
         await mongoSession.withTransaction(async () => {
-            const order = await Order.findById(req.params.id)
-                .session(mongoSession);
+            const order = await Order.findOne({
+                _id: req.params.id,
+                restaurant: restaurantId
+            }).session(mongoSession);
 
             if (!order) {
                 const error = new Error("Order not found.");
@@ -849,7 +908,7 @@ export const updateKitchenItemStatus = asyncHandler(async (req, res) => {
                 throw error;
             }
 
-            checkOrderAccess(order, req.user);
+            checkOrderAccess(order, req.user, restaurantId);
 
             if (["Cancelled", "Completed"].includes(order.status)) {
                 const error = new Error(
@@ -885,7 +944,6 @@ export const updateKitchenItemStatus = asyncHandler(async (req, res) => {
 
             const syncedStatus = syncOrderStatusFromKitchenItems(order);
 
-            // Keep the online order status synchronized with Kitchen.
             if (order.orderType === "Online") {
                 if (syncedStatus === "Preparing") {
                     order.onlineOrderStatus = "Preparing";
@@ -905,7 +963,10 @@ export const updateKitchenItemStatus = asyncHandler(async (req, res) => {
                 !["Completed", "Cancelled"].includes(order.status)
             ) {
                 await Order.updateOne(
-                    { _id: order._id },
+                    {
+                        _id: order._id,
+                        restaurant: restaurantId
+                    },
                     { $set: { status: syncedStatus } },
                     { session: mongoSession }
                 );
@@ -915,20 +976,20 @@ export const updateKitchenItemStatus = asyncHandler(async (req, res) => {
         });
 
         if (status === "Ready") {
-            await notifyEmployees({
+            await sendNotification({
+                restaurantId,
+                recipients: ["Employee", "Manager"],
                 title: "Order Item Ready",
                 message: `${updatedItemName} is ready for order ${updatedOrder.orderId}.`,
                 type: "Order Status",
                 relatedId: updatedOrder._id
-            }).catch((error) => {
-                console.error(
-                    "Employee notification error:",
-                    error.message
-                );
             });
         }
 
-        const populatedOrder = await getPopulatedOrder(updatedOrder._id);
+        const populatedOrder = await getPopulatedOrder(
+            updatedOrder._id,
+            restaurantId
+        );
 
         res.status(200).json({
             success: true,

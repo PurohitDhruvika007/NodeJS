@@ -9,7 +9,28 @@ const escapeRegex = (value) => {
     return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 };
 
+const getRestaurantId = (req) => {
+    const restaurantId =
+        req.user?.restaurant?._id ||
+        req.user?.restaurant;
+
+    if (
+        !restaurantId ||
+        !mongoose.Types.ObjectId.isValid(restaurantId)
+    ) {
+        const error = new Error(
+            "Your account is not linked to a valid restaurant."
+        );
+        error.statusCode = 403;
+        throw error;
+    }
+
+    return restaurantId;
+};
+
 export const createDish = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const {
         name,
         category,
@@ -45,6 +66,7 @@ export const createDish = asyncHandler(async (req, res) => {
 
     const categoryExists = await Category.findOne({
         _id: category,
+        restaurant: restaurantId,
         isActive: true
     });
 
@@ -67,6 +89,7 @@ export const createDish = asyncHandler(async (req, res) => {
     }
 
     const dish = await Dish.create({
+        restaurant: restaurantId,
         name,
         category,
         description,
@@ -80,8 +103,10 @@ export const createDish = asyncHandler(async (req, res) => {
         imagePublicId
     });
 
-    const createdDish = await Dish.findById(dish._id)
-        .populate("category", "name");
+    const createdDish = await Dish.findOne({
+        _id: dish._id,
+        restaurant: restaurantId
+    }).populate("category", "name");
 
     res.status(201).json({
         success: true,
@@ -91,9 +116,13 @@ export const createDish = asyncHandler(async (req, res) => {
 });
 
 export const getDishes = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const { category, search, availability } = req.query;
 
-    const filter = {};
+    const filter = {
+        restaurant: restaurantId
+    };
 
     if (category) {
         if (!mongoose.Types.ObjectId.isValid(category)) {
@@ -139,13 +168,17 @@ export const getDishes = asyncHandler(async (req, res) => {
 });
 
 export const getDishById = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         res.status(400);
         throw new Error("Invalid dish ID");
     }
 
-    const dish = await Dish.findById(req.params.id)
-        .populate("category", "name");
+    const dish = await Dish.findOne({
+        _id: req.params.id,
+        restaurant: restaurantId
+    }).populate("category", "name");
 
     if (!dish) {
         res.status(404);
@@ -159,12 +192,17 @@ export const getDishById = asyncHandler(async (req, res) => {
 });
 
 export const updateDish = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         res.status(400);
         throw new Error("Invalid dish ID");
     }
 
-    const dish = await Dish.findById(req.params.id);
+    const dish = await Dish.findOne({
+        _id: req.params.id,
+        restaurant: restaurantId
+    });
 
     if (!dish) {
         res.status(404);
@@ -197,6 +235,7 @@ export const updateDish = asyncHandler(async (req, res) => {
 
         const categoryExists = await Category.findOne({
             _id: category,
+            restaurant: restaurantId,
             isActive: true
         });
 
@@ -257,8 +296,10 @@ export const updateDish = asyncHandler(async (req, res) => {
         await deleteImage(oldImagePublicId);
     }
 
-    const updatedDish = await Dish.findById(dish._id)
-        .populate("category", "name");
+    const updatedDish = await Dish.findOne({
+        _id: dish._id,
+        restaurant: restaurantId
+    }).populate("category", "name");
 
     res.status(200).json({
         success: true,
@@ -268,6 +309,8 @@ export const updateDish = asyncHandler(async (req, res) => {
 });
 
 export const updateDishAvailability = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const { isAvailable } = req.body;
 
     if (typeof isAvailable !== "boolean") {
@@ -280,8 +323,11 @@ export const updateDishAvailability = asyncHandler(async (req, res) => {
         throw new Error("Invalid dish ID");
     }
 
-    const dish = await Dish.findByIdAndUpdate(
-        req.params.id,
+    const dish = await Dish.findOneAndUpdate(
+        {
+            _id: req.params.id,
+            restaurant: restaurantId
+        },
         { isAvailable },
         { new: true, runValidators: true }
     ).populate("category", "name");
@@ -299,12 +345,17 @@ export const updateDishAvailability = asyncHandler(async (req, res) => {
 });
 
 export const deleteDish = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
         res.status(400);
         throw new Error("Invalid dish ID");
     }
 
-    const dish = await Dish.findById(req.params.id);
+    const dish = await Dish.findOne({
+        _id: req.params.id,
+        restaurant: restaurantId
+    });
 
     if (!dish) {
         res.status(404);

@@ -39,25 +39,29 @@ const invoiceItemSchema = new mongoose.Schema(
 
 const invoiceSchema = new mongoose.Schema(
     {
+        restaurant: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "Restaurant",
+            default: null,
+            index: true
+        },
+
         invoiceNumber: {
             type: String,
             required: true,
-            unique: true,
             trim: true
         },
 
         order: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Order",
-            required: true,
-            unique: true
+            required: true
         },
 
         payment: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "Payment",
-            required: true,
-            unique: true
+            required: true
         },
 
         customerName: {
@@ -148,7 +152,22 @@ const invoiceSchema = new mongoose.Schema(
     }
 );
 
-invoiceSchema.index({ createdAt: -1 });
+invoiceSchema.index(
+    { restaurant: 1, invoiceNumber: 1 },
+    { unique: true }
+);
+
+invoiceSchema.index(
+    { restaurant: 1, order: 1 },
+    { unique: true }
+);
+
+invoiceSchema.index(
+    { restaurant: 1, payment: 1 },
+    { unique: true }
+);
+
+invoiceSchema.index({ restaurant: 1, createdAt: -1 });
 
 const Invoice = mongoose.model("Invoice", invoiceSchema);
 

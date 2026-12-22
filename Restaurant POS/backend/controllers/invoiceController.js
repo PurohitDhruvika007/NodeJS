@@ -11,11 +11,41 @@ import RestaurantSettings from "../models/RestaurantSettings.js";
 import generateInvoiceId from "../utils/generateInvoiceId.js";
 
 // --------------------------------------------------
+// GET RESTAURANT ID
+// --------------------------------------------------
+
+const getRestaurantId = (req) => {
+    const restaurantId =
+        req.user?.restaurant?._id ||
+        req.user?.restaurant;
+
+    if (
+        !restaurantId ||
+        !mongoose.Types.ObjectId.isValid(restaurantId)
+    ) {
+        const error = new Error(
+            "Your account is not linked to a valid restaurant."
+        );
+        error.statusCode = 403;
+        throw error;
+    }
+
+    return restaurantId;
+};
+
+// --------------------------------------------------
 // CHECK INVOICE ACCESS
 // --------------------------------------------------
 
-const checkInvoiceAccess = (invoice, user) => {
+const checkInvoiceAccess = (invoice, user, restaurantId) => {
     if (!invoice || !user) return false;
+
+    if (
+        invoice.restaurant?.toString() !==
+        restaurantId.toString()
+    ) {
+        return false;
+    }
 
     if (user.role === "Manager") {
         return true;
@@ -81,6 +111,16 @@ export const createInvoiceForOrder = async ({
         throw new Error("Order not found.");
     }
 
+    const restaurantId =
+        order.restaurant?._id ||
+        order.restaurant;
+
+    if (!restaurantId) {
+        throw new Error(
+            "Order is not linked to a restaurant."
+        );
+    }
+
     if (
         order.status !== "Completed" ||
         order.paymentStatus !== "Paid"
@@ -91,6 +131,7 @@ export const createInvoiceForOrder = async ({
     }
 
     const existingInvoice = await Invoice.findOne({
+        restaurant: restaurantId,
         order: order._id
     });
 
@@ -100,6 +141,7 @@ export const createInvoiceForOrder = async ({
 
     const payment = await Payment.findOne({
         _id: paymentId,
+        restaurant: restaurantId,
         order: order._id,
         status: "Success"
     });
@@ -131,6 +173,8 @@ export const createInvoiceForOrder = async ({
     }
 
     const invoice = await Invoice.create({
+        restaurant: restaurantId,
+
         invoiceNumber: generateInvoiceId(),
 
         order: order._id,
@@ -176,6 +220,8 @@ export const createInvoiceForOrder = async ({
 
 export const createInvoice = asyncHandler(
     async (req, res) => {
+        const restaurantId = getRestaurantId(req);
+
         const { orderId } = req.body;
 
         if (!mongoose.Types.ObjectId.isValid(orderId)) {
@@ -183,7 +229,10 @@ export const createInvoice = asyncHandler(
             throw new Error("Invalid order ID.");
         }
 
-        const order = await Order.findById(orderId);
+        const order = await Order.findOne({
+            _id: orderId,
+            restaurant: restaurantId
+        });
 
         if (!order) {
             res.status(404);
@@ -202,6 +251,7 @@ export const createInvoice = asyncHandler(
         }
 
         const payment = await Payment.findOne({
+            restaurant: restaurantId,
             order: order._id,
             status: "Success"
         });
@@ -219,9 +269,10 @@ export const createInvoice = asyncHandler(
             generatedBy: req.user._id
         });
 
-        const populatedInvoice = await Invoice.findById(
-            invoice._id
-        )
+        const populatedInvoice = await Invoice.findOne({
+            _id: invoice._id,
+            restaurant: restaurantId
+        })
             .populate({
                 path: "order",
                 select: "orderId employee status totalAmount createdAt"
@@ -244,10 +295,15 @@ export const createInvoice = asyncHandler(
 
 export const getInvoices = asyncHandler(
     async (req, res) => {
-        let filter = {};
+        const restaurantId = getRestaurantId(req);
+
+        let filter = {
+            restaurant: restaurantId
+        };
 
         if (req.user.role === "Employee") {
             const employeeOrders = await Order.find({
+                restaurant: restaurantId,
                 employee: req.user._id
             }).distinct("_id");
 
@@ -280,6 +336,8 @@ export const getInvoices = asyncHandler(
 
 export const getInvoiceById = asyncHandler(
     async (req, res) => {
+        const restaurantId = getRestaurantId(req);
+
         const { id } = req.params;
 
         if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -287,7 +345,10 @@ export const getInvoiceById = asyncHandler(
             throw new Error("Invalid invoice ID.");
         }
 
-        const invoice = await Invoice.findById(id)
+        const invoice = await Invoice.findOne({
+            _id: id,
+            restaurant: restaurantId
+        })
             .populate({
                 path: "order",
                 select:
@@ -306,7 +367,13 @@ export const getInvoiceById = asyncHandler(
             throw new Error("Invoice not found.");
         }
 
-        if (!checkInvoiceAccess(invoice, req.user)) {
+        if (
+            !checkInvoiceAccess(
+                invoice,
+                req.user,
+                restaurantId
+            )
+        ) {
             res.status(403);
             throw new Error(
                 "You are not authorized to view this invoice."
@@ -314,7 +381,9 @@ export const getInvoiceById = asyncHandler(
         }
 
         const restaurantSettings =
-            await RestaurantSettings.findOne().select(
+            await RestaurantSettings.findOne({
+                restaurant: restaurantId
+            }).select(
                 "name logo address phone email gstin timezone"
             );
 
@@ -340,6 +409,8 @@ export const getInvoiceById = asyncHandler(
 
 export const downloadInvoicePDF = asyncHandler(
     async (req, res) => {
+        const restaurantId = getRestaurantId(req);
+
         const { id } = req.params;
 
         if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -347,7 +418,10 @@ export const downloadInvoicePDF = asyncHandler(
             throw new Error("Invalid invoice ID.");
         }
 
-        const invoice = await Invoice.findById(id)
+        const invoice = await Invoice.findOne({
+            _id: id,
+            restaurant: restaurantId
+        })
             .populate({
                 path: "order",
                 select:
@@ -366,14 +440,22 @@ export const downloadInvoicePDF = asyncHandler(
             throw new Error("Invoice not found.");
         }
 
-        if (!checkInvoiceAccess(invoice, req.user)) {
+        if (
+            !checkInvoiceAccess(
+                invoice,
+                req.user,
+                restaurantId
+            )
+        ) {
             res.status(403);
             throw new Error(
                 "You are not authorized to download this invoice."
             );
         }
 
-        const settings = await RestaurantSettings.findOne();
+        const settings = await RestaurantSettings.findOne({
+            restaurant: restaurantId
+        });
 
         const restaurantName =
             settings?.name || "Restaurant";
@@ -692,6 +774,7 @@ export const downloadInvoicePDF = asyncHandler(
             .fontSize(10);
 
         doc.text("Subtotal:", totalsX, rowY);
+
         doc.text(
             formatCurrency(invoice.subtotal),
             totalsValueX,
@@ -705,6 +788,7 @@ export const downloadInvoicePDF = asyncHandler(
         rowY += 20;
 
         doc.text("GST:", totalsX, rowY);
+
         doc.text(
             formatCurrency(invoice.gstAmount),
             totalsValueX,
@@ -718,6 +802,7 @@ export const downloadInvoicePDF = asyncHandler(
         rowY += 20;
 
         doc.text("Discount:", totalsX, rowY);
+
         doc.text(
             formatCurrency(invoice.discountAmount),
             totalsValueX,

@@ -1,13 +1,34 @@
 
 import asyncHandler from "express-async-handler";
+import mongoose from "mongoose";
 
 import Table from "../models/Table.js";
 import Order from "../models/Order.js";
 import WaitingList from "../models/WaitingList.js";
 import { createNotification } from "../services/notificationService.js";
 
-const hasActiveOrders = async (tableId) => {
+const getRestaurantId = (req) => {
+    const restaurantId =
+        req.user?.restaurant?._id ||
+        req.user?.restaurant;
+
+    if (
+        !restaurantId ||
+        !mongoose.Types.ObjectId.isValid(restaurantId)
+    ) {
+        const error = new Error(
+            "Your account is not linked to a valid restaurant."
+        );
+        error.statusCode = 403;
+        throw error;
+    }
+
+    return restaurantId;
+};
+
+const hasActiveOrders = async (tableId, restaurantId) => {
     return Order.exists({
+        restaurant: restaurantId,
         table: tableId,
         status: { $ne: "Cancelled" },
         $or: [
@@ -17,8 +38,9 @@ const hasActiveOrders = async (tableId) => {
     });
 };
 
-const assignWaitingCustomer = async (table) => {
+const assignWaitingCustomer = async (table, restaurantId) => {
     const nextCustomer = await WaitingList.findOne({
+        restaurant: restaurantId,
         status: "Waiting",
         customerCount: { $lte: table.capacity }
     }).sort({
@@ -31,6 +53,7 @@ const assignWaitingCustomer = async (table) => {
     const calledCustomer = await WaitingList.findOneAndUpdate(
         {
             _id: nextCustomer._id,
+            restaurant: restaurantId,
             status: "Waiting",
             customerCount: { $lte: table.capacity }
         },
@@ -51,6 +74,7 @@ const assignWaitingCustomer = async (table) => {
     const reservedTable = await Table.findOneAndUpdate(
         {
             _id: table._id,
+            restaurant: restaurantId,
             status: "Available",
             isActive: true
         },
@@ -61,10 +85,16 @@ const assignWaitingCustomer = async (table) => {
     );
 
     if (!reservedTable) {
-        await WaitingList.findByIdAndUpdate(calledCustomer._id, {
-            $set: { status: "Waiting" },
-            $unset: { table: 1 }
-        });
+        await WaitingList.findOneAndUpdate(
+            {
+                _id: calledCustomer._id,
+                restaurant: restaurantId
+            },
+            {
+                $set: { status: "Waiting" },
+                $unset: { table: 1 }
+            }
+        );
 
         return null;
     }
@@ -79,7 +109,10 @@ const assignWaitingCustomer = async (table) => {
                 relatedId: calledCustomer._id
             });
         } catch (error) {
-            console.error("Waiting-list notification failed:", error.message);
+            console.error(
+                "Waiting-list notification failed:",
+                error.message
+            );
         }
     }
 
@@ -87,6 +120,8 @@ const assignWaitingCustomer = async (table) => {
 };
 
 export const createTable = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const { tableNumber, name, capacity, section } = req.body;
 
     if (!tableNumber || capacity === undefined) {
@@ -102,6 +137,7 @@ export const createTable = asyncHandler(async (req, res) => {
     }
 
     const existingTable = await Table.findOne({
+        restaurant: restaurantId,
         tableNumber: tableNumber.trim()
     });
 
@@ -111,6 +147,7 @@ export const createTable = asyncHandler(async (req, res) => {
     }
 
     const table = await Table.create({
+        restaurant: restaurantId,
         tableNumber: tableNumber.trim(),
         name,
         capacity: numericCapacity,
@@ -125,9 +162,14 @@ export const createTable = asyncHandler(async (req, res) => {
 });
 
 export const getTables = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const { status, section } = req.query;
 
-    const filter = { isActive: true };
+    const filter = {
+        restaurant: restaurantId,
+        isActive: true
+    };
 
     if (status) filter.status = status;
     if (section) filter.section = section;
@@ -144,8 +186,16 @@ export const getTables = asyncHandler(async (req, res) => {
 });
 
 export const getTableById = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        res.status(400);
+        throw new Error("Invalid table ID");
+    }
+
     const table = await Table.findOne({
         _id: req.params.id,
+        restaurant: restaurantId,
         isActive: true
     });
 
@@ -161,8 +211,16 @@ export const getTableById = asyncHandler(async (req, res) => {
 });
 
 export const updateTable = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+        res.status(400);
+        throw new Error("Invalid table ID");
+    }
+
     const table = await Table.findOne({
         _id: req.params.id,
+        restaurant: restaurantId,
         isActive: true
     });
 
@@ -182,6 +240,7 @@ export const updateTable = asyncHandler(async (req, res) => {
         }
 
         const duplicate = await Table.findOne({
+            restaurant: restaurantId,
             tableNumber: normalizedNumber,
             _id: { $ne: table._id }
         });
@@ -202,19 +261,24 @@ export const updateTable = asyncHandler(async (req, res) => {
             throw new Error("Capacity must be a positive whole number");
         }
 
-        if (await hasActiveOrders(table._id)) {
+        if (await hasActiveOrders(table._id, restaurantId)) {
             res.status(400);
-            throw new Error("Cannot change capacity while this table has an active order");
+            throw new Error(
+                "Cannot change capacity while this table has an active order"
+            );
         }
 
         const assignedCustomer = await WaitingList.exists({
+            restaurant: restaurantId,
             status: "Called",
             table: table._id
         });
 
         if (assignedCustomer) {
             res.status(400);
-            throw new Error("Cannot change capacity while a waiting-list customer is assigned to this table");
+            throw new Error(
+                "Cannot change capacity while a waiting-list customer is assigned to this table"
+            );
         }
 
         table.capacity = numericCapacity;
@@ -233,6 +297,8 @@ export const updateTable = asyncHandler(async (req, res) => {
 });
 
 export const updateTableStatus = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const { status } = req.body;
 
     const allowedStatuses = [
@@ -251,11 +317,14 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
 
     if (!isManager && !["Available", "Cleaning"].includes(status)) {
         res.status(403);
-        throw new Error("Employees can only mark tables as Available or Cleaning");
+        throw new Error(
+            "Employees can only mark tables as Available or Cleaning"
+        );
     }
 
     const table = await Table.findOne({
         _id: req.params.id,
+        restaurant: restaurantId,
         isActive: true
     });
 
@@ -265,25 +334,32 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
     }
 
     if (status === "Available" || status === "Cleaning") {
-        if (await hasActiveOrders(table._id)) {
+        if (await hasActiveOrders(table._id, restaurantId)) {
             res.status(400);
-            throw new Error("This table has an active unpaid order and cannot be changed to this status");
+            throw new Error(
+                "This table has an active unpaid order and cannot be changed to this status"
+            );
         }
 
         const assignedCustomer = await WaitingList.exists({
+            restaurant: restaurantId,
             status: "Called",
             table: table._id
         });
 
         if (assignedCustomer) {
             res.status(400);
-            throw new Error("This table is reserved for a waiting-list customer. Seat or cancel that customer first.");
+            throw new Error(
+                "This table is reserved for a waiting-list customer. Seat or cancel that customer first."
+            );
         }
     }
 
     if (status === "Reserved") {
         res.status(400);
-        throw new Error("Tables are reserved automatically when a waiting-list customer is assigned");
+        throw new Error(
+            "Tables are reserved automatically when a waiting-list customer is assigned"
+        );
     }
 
     const previousStatus = table.status;
@@ -294,10 +370,16 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
     let waitingCustomerCalled = null;
 
     if (status === "Available" && previousStatus !== "Available") {
-        waitingCustomerCalled = await assignWaitingCustomer(table);
+        waitingCustomerCalled = await assignWaitingCustomer(
+            table,
+            restaurantId
+        );
     }
 
-    const updatedTable = await Table.findById(table._id);
+    const updatedTable = await Table.findOne({
+        _id: table._id,
+        restaurant: restaurantId
+    });
 
     res.status(200).json({
         success: true,
@@ -308,8 +390,11 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
 });
 
 export const deleteTable = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const table = await Table.findOne({
         _id: req.params.id,
+        restaurant: restaurantId,
         isActive: true
     });
 
@@ -323,19 +408,22 @@ export const deleteTable = asyncHandler(async (req, res) => {
         throw new Error("Only available tables can be deleted");
     }
 
-    if (await hasActiveOrders(table._id)) {
+    if (await hasActiveOrders(table._id, restaurantId)) {
         res.status(400);
         throw new Error("Cannot delete a table with an active order");
     }
 
     const assignedCustomer = await WaitingList.exists({
+        restaurant: restaurantId,
         status: "Called",
         table: table._id
     });
 
     if (assignedCustomer) {
         res.status(400);
-        throw new Error("Cannot delete a table assigned to a waiting-list customer");
+        throw new Error(
+            "Cannot delete a table assigned to a waiting-list customer"
+        );
     }
 
     table.isActive = false;
