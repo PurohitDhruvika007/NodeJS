@@ -1,6 +1,7 @@
 
 import asyncHandler from "express-async-handler";
 import crypto from "crypto";
+import mongoose from "mongoose";
 
 import Order from "../models/Order.js";
 import Dish from "../models/Dish.js";
@@ -13,6 +14,48 @@ import {
     notifyManagers
 } from "../services/notificationService.js";
 
+// --------------------------------------------------
+// RESTAURANT HELPERS
+// --------------------------------------------------
+
+const getRestaurantId = (req) => {
+    const restaurantId =
+        req.user?.restaurant?._id ||
+        req.user?.restaurant;
+
+    if (
+        !restaurantId ||
+        !mongoose.Types.ObjectId.isValid(restaurantId)
+    ) {
+        const error = new Error(
+            "Your account is not linked to a valid restaurant."
+        );
+        error.statusCode = 403;
+        throw error;
+    }
+
+    return restaurantId;
+};
+
+const getPublicRestaurantId = (req) => {
+    const restaurantId =
+        req.restaurant?._id ||
+        req.restaurant;
+
+    if (
+        !restaurantId ||
+        !mongoose.Types.ObjectId.isValid(restaurantId)
+    ) {
+        const error = new Error(
+            "Restaurant could not be identified."
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+
+    return restaurantId;
+};
+
 const roundAmount = (amount) => {
     return Math.round((amount + Number.EPSILON) * 100) / 100;
 };
@@ -21,8 +64,15 @@ const generateOrderId = () => {
     return `PUB-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 };
 
+// --------------------------------------------------
+// KITCHEN NOTIFICATION
+// --------------------------------------------------
+
 const notifyKitchen = async (order) => {
+    const restaurantId = order.restaurant;
+
     const kitchenUsers = await User.find({
+        restaurant: restaurantId,
         role: "Kitchen",
         isActive: true
     }).select("_id");
@@ -31,6 +81,7 @@ const notifyKitchen = async (order) => {
 
     await Notification.insertMany(
         kitchenUsers.map((user) => ({
+            restaurant: restaurantId,
             recipient: user._id,
             title: "New Online Order",
             message: `Order ${order.orderId} has been accepted and is ready for preparation.`,
@@ -39,6 +90,10 @@ const notifyKitchen = async (order) => {
         }))
     );
 };
+
+// --------------------------------------------------
+// KITCHEN ITEMS
+// --------------------------------------------------
 
 const createKitchenItems = (order) => {
     order.kitchenItems = order.items.map((item) => ({
@@ -51,7 +106,13 @@ const createKitchenItems = (order) => {
     }));
 };
 
+// --------------------------------------------------
+// CREATE PUBLIC ORDER
+// --------------------------------------------------
+
 export const createPublicOrder = asyncHandler(async (req, res) => {
+    const restaurantId = getPublicRestaurantId(req);
+
     const {
         orderType,
         orderSource = "Direct",
@@ -150,6 +211,7 @@ export const createPublicOrder = asyncHandler(async (req, res) => {
 
         table = await Table.findOne({
             _id: tableId,
+            restaurant: restaurantId,
             isActive: true,
             status: "Available"
         });
@@ -181,6 +243,7 @@ export const createPublicOrder = asyncHandler(async (req, res) => {
 
     const dishes = await Dish.find({
         _id: { $in: dishIds },
+        restaurant: restaurantId,
         isAvailable: true
     });
 
@@ -248,6 +311,7 @@ export const createPublicOrder = asyncHandler(async (req, res) => {
             reservedTable = await Table.findOneAndUpdate(
                 {
                     _id: table._id,
+                    restaurant: restaurantId,
                     isActive: true,
                     status: "Available",
                     capacity: { $gte: Number(customerCount) }
@@ -269,6 +333,7 @@ export const createPublicOrder = asyncHandler(async (req, res) => {
         const isOnlineOrder = orderType === "Online";
 
         const order = await Order.create({
+            restaurant: restaurantId,
             orderId: generateOrderId(),
             employee: null,
             table: reservedTable?._id || null,
@@ -311,6 +376,7 @@ export const createPublicOrder = asyncHandler(async (req, res) => {
 
         if (isOnlineOrder) {
             await notifyManagers({
+                restaurantId,
                 title: "New Online Order",
                 message: `New ${orderSource} online order ${order.orderId} has been placed.`,
                 type: "New Order",
@@ -319,12 +385,14 @@ export const createPublicOrder = asyncHandler(async (req, res) => {
         } else {
             await Promise.allSettled([
                 notifyEmployees({
+                    restaurantId,
                     title: "New Public Order",
                     message: `A new ${orderType} order ${order.orderId} is waiting for an employee.`,
                     type: "New Order",
                     relatedId: order._id
                 }),
                 notifyManagers({
+                    restaurantId,
                     title: "New Public Order",
                     message: `A new ${orderType} order ${order.orderId} has been placed.`,
                     type: "New Order",
@@ -364,6 +432,7 @@ export const createPublicOrder = asyncHandler(async (req, res) => {
             await Table.updateOne(
                 {
                     _id: reservedTable._id,
+                    restaurant: restaurantId,
                     status: "Reserved"
                 },
                 {
@@ -376,8 +445,15 @@ export const createPublicOrder = asyncHandler(async (req, res) => {
     }
 });
 
+// --------------------------------------------------
+// GET PUBLIC ORDER QUEUE
+// --------------------------------------------------
+
 export const getPublicOrderQueue = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const orders = await Order.find({
+        restaurant: restaurantId,
         isPublicOrder: true,
         orderType: { $in: ["Dine-in", "Takeaway"] },
         employee: null,
@@ -396,10 +472,17 @@ export const getPublicOrderQueue = asyncHandler(async (req, res) => {
     });
 });
 
+// --------------------------------------------------
+// ACCEPT PUBLIC ORDER
+// --------------------------------------------------
+
 export const acceptPublicOrder = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const order = await Order.findOneAndUpdate(
         {
             _id: req.params.id,
+            restaurant: restaurantId,
             isPublicOrder: true,
             orderType: { $in: ["Dine-in", "Takeaway"] },
             employee: null,
@@ -430,6 +513,7 @@ export const acceptPublicOrder = asyncHandler(async (req, res) => {
             const occupiedTable = await Table.findOneAndUpdate(
                 {
                     _id: order.table,
+                    restaurant: restaurantId,
                     status: "Reserved"
                 },
                 {
@@ -442,6 +526,7 @@ export const acceptPublicOrder = asyncHandler(async (req, res) => {
                 await Order.updateOne(
                     {
                         _id: order._id,
+                        restaurant: restaurantId,
                         employee: req.user._id,
                         acceptedAt: order.acceptedAt
                     },
@@ -466,6 +551,7 @@ export const acceptPublicOrder = asyncHandler(async (req, res) => {
         await Order.updateOne(
             {
                 _id: order._id,
+                restaurant: restaurantId,
                 employee: req.user._id,
                 acceptedAt: order.acceptedAt
             },
@@ -483,6 +569,7 @@ export const acceptPublicOrder = asyncHandler(async (req, res) => {
     await Promise.allSettled([
         notifyKitchen(order),
         notifyManagers({
+            restaurantId,
             title: "Public Order Accepted",
             message: `Employee accepted public order ${order.orderId}.`,
             type: "Order Status",
@@ -490,7 +577,10 @@ export const acceptPublicOrder = asyncHandler(async (req, res) => {
         })
     ]);
 
-    const populatedOrder = await Order.findById(order._id)
+    const populatedOrder = await Order.findOne({
+        _id: order._id,
+        restaurant: restaurantId
+    })
         .populate("employee", "name email")
         .populate("table", "tableNumber name capacity section")
         .populate("items.dish", "name image")
@@ -503,8 +593,15 @@ export const acceptPublicOrder = asyncHandler(async (req, res) => {
     });
 });
 
+// --------------------------------------------------
+// GET MANAGER ONLINE ORDERS
+// --------------------------------------------------
+
 export const getManagerOnlineOrders = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const orders = await Order.find({
+        restaurant: restaurantId,
         orderType: "Online",
         isPublicOrder: true
     })
@@ -520,10 +617,17 @@ export const getManagerOnlineOrders = asyncHandler(async (req, res) => {
     });
 });
 
+// --------------------------------------------------
+// ACCEPT MANAGER ONLINE ORDER
+// --------------------------------------------------
+
 export const acceptManagerOnlineOrder = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const order = await Order.findOneAndUpdate(
         {
             _id: req.params.id,
+            restaurant: restaurantId,
             orderType: "Online",
             isPublicOrder: true,
             onlineOrderStatus: "New",
@@ -556,6 +660,7 @@ export const acceptManagerOnlineOrder = asyncHandler(async (req, res) => {
         await Order.updateOne(
             {
                 _id: order._id,
+                restaurant: restaurantId,
                 onlineOrderStatus: "Accepted"
             },
             {
@@ -573,6 +678,7 @@ export const acceptManagerOnlineOrder = asyncHandler(async (req, res) => {
     await Promise.allSettled([
         notifyKitchen(order),
         notifyEmployees({
+            restaurantId,
             title: "Online Order Accepted",
             message: `Online order ${order.orderId} has been accepted by the manager.`,
             type: "New Order",
@@ -580,7 +686,10 @@ export const acceptManagerOnlineOrder = asyncHandler(async (req, res) => {
         })
     ]);
 
-    const populatedOrder = await Order.findById(order._id)
+    const populatedOrder = await Order.findOne({
+        _id: order._id,
+        restaurant: restaurantId
+    })
         .populate("employee", "name email")
         .populate("items.dish", "name image")
         .populate("kitchenItems.dish", "name image");
@@ -592,10 +701,17 @@ export const acceptManagerOnlineOrder = asyncHandler(async (req, res) => {
     });
 });
 
+// --------------------------------------------------
+// REJECT MANAGER ONLINE ORDER
+// --------------------------------------------------
+
 export const rejectManagerOnlineOrder = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const order = await Order.findOneAndUpdate(
         {
             _id: req.params.id,
+            restaurant: restaurantId,
             orderType: "Online",
             isPublicOrder: true,
             onlineOrderStatus: "New",
@@ -622,6 +738,7 @@ export const rejectManagerOnlineOrder = asyncHandler(async (req, res) => {
     }
 
     await notifyEmployees({
+        restaurantId,
         title: "Online Order Rejected",
         message: `Online order ${order.orderId} was rejected by the manager.`,
         type: "Order Status",

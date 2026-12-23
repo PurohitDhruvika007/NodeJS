@@ -57,7 +57,36 @@ export const createSubscriptionPlan = asyncHandler(
             isActive
         } = req.body;
 
-        const trimmedName = name?.trim();
+        const trimmedName =
+            typeof name === "string" ? name.trim() : "";
+
+        if (!trimmedName) {
+            return res.status(400).json({
+                success: false,
+                message: "Plan name is required."
+            });
+        }
+
+        const duration = Number(durationMonths);
+        const planPrice = Number(price);
+
+        if (
+            !Number.isInteger(duration) ||
+            duration < 0 ||
+            duration > 12
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Duration must be between 0 and 12 months."
+            });
+        }
+
+        if (!Number.isFinite(planPrice) || planPrice < 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Plan price must be a valid non-negative number."
+            });
+        }
 
         const existingPlan = await SubscriptionPlan.findOne({
             name: trimmedName
@@ -73,9 +102,9 @@ export const createSubscriptionPlan = asyncHandler(
         const plan = await SubscriptionPlan.create({
             name: trimmedName,
             description,
-            durationMonths,
+            durationMonths: duration,
             trialDays,
-            price,
+            price: planPrice,
             currency,
             features,
             maxUsers,
@@ -166,30 +195,30 @@ export const updateSubscriptionPlan = asyncHandler(
             }
         }
 
-        if (
-            updates.price !== undefined &&
-            (
-                !Number.isFinite(Number(updates.price)) ||
-                Number(updates.price) < 0
-            )
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Plan price must be a valid non-negative number."
-            });
-        }
-
         if (updates.price !== undefined) {
-            updates.price = Number(updates.price);
+            const price = Number(updates.price);
+
+            if (!Number.isFinite(price) || price < 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Plan price must be a valid non-negative number."
+                });
+            }
+
+            updates.price = price;
         }
 
         if (updates.durationMonths !== undefined) {
             const duration = Number(updates.durationMonths);
 
-            if (![0, 3, 6, 12].includes(duration)) {
+            if (
+                !Number.isInteger(duration) ||
+                duration < 0 ||
+                duration > 12
+            ) {
                 return res.status(400).json({
                     success: false,
-                    message: "Invalid subscription duration."
+                    message: "Duration must be between 0 and 12 months."
                 });
             }
 

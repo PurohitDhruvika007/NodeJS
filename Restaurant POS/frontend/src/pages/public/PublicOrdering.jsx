@@ -6,6 +6,14 @@ const API_URL = (
     import.meta.env.VITE_API_URL || "http://localhost:5000/api"
 ).replace(/\/$/, "");
 
+const restaurantId = new URLSearchParams(
+    window.location.search
+).get("restaurantId");
+
+const publicQuery = restaurantId
+    ? `?restaurantId=${encodeURIComponent(restaurantId)}`
+    : "";
+
 const formatPrice = (price) =>
     `₹${Number(price || 0).toFixed(2)}`;
 
@@ -44,13 +52,22 @@ const PublicOrdering = () => {
     const [showCheckout, setShowCheckout] = useState(false);
     const [successMessage, setSuccessMessage] = useState("");
 
+    // LOAD PUBLIC MENU
     useEffect(() => {
         const controller = new AbortController();
 
         const loadMenu = async () => {
+            if (!restaurantId) {
+                setError(
+                    "Restaurant link is invalid. Please scan the restaurant QR code again."
+                );
+                setIsLoading(false);
+                return;
+            }
+
             try {
                 const response = await fetch(
-                    `${API_URL}/public/menu`,
+                    `${API_URL}/public/menu${publicQuery}`,
                     { signal: controller.signal }
                 );
 
@@ -60,7 +77,9 @@ const PublicOrdering = () => {
                     throw new Error(getErrorMessage(data));
                 }
 
-                setDishes(Array.isArray(data.dishes) ? data.dishes : []);
+                setDishes(
+                    Array.isArray(data.dishes) ? data.dishes : []
+                );
             } catch (err) {
                 if (err.name !== "AbortError") {
                     setError(err.message || "Unable to load menu.");
@@ -77,13 +96,16 @@ const PublicOrdering = () => {
         return () => controller.abort();
     }, []);
 
+    // LOAD RESTAURANT LOGO
     useEffect(() => {
+        if (!restaurantId) return;
+
         const controller = new AbortController();
 
         const loadRestaurantLogo = async () => {
             try {
                 const response = await fetch(
-                    `${API_URL}/settings`,
+                    `${API_URL}/restaurant-settings${publicQuery}`,
                     { signal: controller.signal }
                 );
 
@@ -91,14 +113,18 @@ const PublicOrdering = () => {
 
                 if (!response.ok || !data.success) return;
 
-                const settings = data.settings || data.restaurantSettings || {};
+                const settings =
+                    data.settings || data.restaurantSettings || {};
 
                 setRestaurantLogo(
                     settings.logo || settings.logoUrl || ""
                 );
             } catch (err) {
                 if (err.name !== "AbortError") {
-                    console.error("Unable to load restaurant logo:", err);
+                    console.error(
+                        "Unable to load restaurant logo:",
+                        err
+                    );
                 }
             }
         };
@@ -108,6 +134,7 @@ const PublicOrdering = () => {
         return () => controller.abort();
     }, []);
 
+    // SUCCESS MESSAGE TIMEOUT
     useEffect(() => {
         if (!successMessage) return;
 
@@ -118,18 +145,32 @@ const PublicOrdering = () => {
         return () => clearTimeout(timer);
     }, [successMessage]);
 
+    // LOAD AVAILABLE TABLES
     const loadTables = async () => {
+        if (!restaurantId) {
+            setCheckoutError(
+                "Restaurant link is invalid. Please scan the restaurant QR code again."
+            );
+            setTablesLoading(false);
+            return;
+        }
+
         setTablesLoading(true);
 
         try {
-            const response = await fetch(`${API_URL}/public/tables`);
+            const response = await fetch(
+                `${API_URL}/public/tables${publicQuery}`
+            );
+
             const data = await response.json();
 
             if (!response.ok || !data.success) {
                 throw new Error(getErrorMessage(data));
             }
 
-            setTables(Array.isArray(data.tables) ? data.tables : []);
+            setTables(
+                Array.isArray(data.tables) ? data.tables : []
+            );
         } catch (err) {
             setCheckoutError(
                 err.message || "Unable to load available tables."
@@ -139,6 +180,7 @@ const PublicOrdering = () => {
         }
     };
 
+    // CATEGORIES
     const categories = useMemo(() => {
         const categoryMap = new Map();
 
@@ -154,6 +196,7 @@ const PublicOrdering = () => {
         return Array.from(categoryMap.values());
     }, [dishes]);
 
+    // FILTER DISHES
     const filteredDishes = useMemo(() => {
         const searchValue = search.trim().toLowerCase();
 
@@ -176,6 +219,7 @@ const PublicOrdering = () => {
         });
     }, [dishes, search, selectedCategory]);
 
+    // AVAILABLE TABLES
     const availableTables = useMemo(() => {
         return tables.filter(
             (table) =>
@@ -189,17 +233,20 @@ const PublicOrdering = () => {
         (table) => table._id === selectedTable
     );
 
+    // CART COUNT
     const cartCount = cart.reduce(
         (total, item) => total + item.quantity,
         0
     );
 
+    // SUBTOTAL
     const subtotal = cart.reduce(
         (total, item) =>
             total + Number(item.dish.price) * item.quantity,
         0
     );
 
+    // GST
     const gstAmount = cart.reduce(
         (total, item) =>
             total +
@@ -213,6 +260,7 @@ const PublicOrdering = () => {
 
     const totalAmount = subtotal + gstAmount;
 
+    // ADD TO CART
     const addToCart = (dish) => {
         setSuccessMessage("");
 
@@ -224,7 +272,10 @@ const PublicOrdering = () => {
             if (existing) {
                 return previous.map((item) =>
                     item.dish._id === dish._id
-                        ? { ...item, quantity: item.quantity + 1 }
+                        ? {
+                            ...item,
+                            quantity: item.quantity + 1
+                        }
                         : item
                 );
             }
@@ -233,6 +284,7 @@ const PublicOrdering = () => {
         });
     };
 
+    // UPDATE QUANTITY
     const updateQuantity = (dishId, change) => {
         setCart((previous) =>
             previous
@@ -248,7 +300,15 @@ const PublicOrdering = () => {
         );
     };
 
+    // OPEN CHECKOUT
     const openCheckout = async () => {
+        if (!restaurantId) {
+            setCheckoutError(
+                "Restaurant link is invalid. Please scan the restaurant QR code again."
+            );
+            return;
+        }
+
         if (!cart.length) {
             window.alert("Please add at least one item.");
             return;
@@ -262,6 +322,7 @@ const PublicOrdering = () => {
         }
     };
 
+    // CUSTOMER COUNT
     const handleCustomerCountChange = (value) => {
         const count = Number(value);
 
@@ -272,6 +333,7 @@ const PublicOrdering = () => {
             count > Number(selectedTableDetails.capacity)
         ) {
             setSelectedTable("");
+
             setCheckoutError(
                 `This table has only ${selectedTableDetails.capacity} seats. Please select another table.`
             );
@@ -280,6 +342,7 @@ const PublicOrdering = () => {
         }
     };
 
+    // ORDER TYPE
     const handleOrderTypeChange = async (type) => {
         setOrderType(type);
         setCheckoutError("");
@@ -292,7 +355,12 @@ const PublicOrdering = () => {
         }
     };
 
+    // CHECKOUT VALIDATION
     const validateCheckout = () => {
+        if (!restaurantId) {
+            return "Restaurant link is invalid. Please scan the restaurant QR code again.";
+        }
+
         if (!cart.length) {
             return "Please add at least one item.";
         }
@@ -347,6 +415,7 @@ const PublicOrdering = () => {
         return "";
     };
 
+    // RESET AFTER SUCCESSFUL ORDER
     const resetAfterOrder = () => {
         setCart([]);
         setSearch("");
@@ -377,6 +446,7 @@ const PublicOrdering = () => {
         }
     };
 
+    // PLACE ORDER
     const handlePlaceOrder = async (event) => {
         event.preventDefault();
 
@@ -394,7 +464,12 @@ const PublicOrdering = () => {
         try {
             const payload = {
                 orderType,
-                orderSource: orderType === "Online" ? orderSource : "Direct",
+
+                orderSource:
+                    orderType === "Online"
+                        ? orderSource
+                        : "Direct",
+
                 customerName: customerName.trim(),
                 customerPhone: customerPhone.trim(),
 
@@ -431,13 +506,16 @@ const PublicOrdering = () => {
                 }))
             };
 
-            const response = await fetch(`${API_URL}/public/orders`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(payload)
-            });
+            const response = await fetch(
+                `${API_URL}/public/orders${publicQuery}`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                }
+            );
 
             const data = await response.json();
 
@@ -466,7 +544,9 @@ const PublicOrdering = () => {
                         <span className="public-eyebrow">
                             FRESHLY PREPARED
                         </span>
+
                         <h1>Explore Our Menu</h1>
+
                         <p>
                             Choose your favourites and add them to your cart.
                         </p>
@@ -479,7 +559,9 @@ const PublicOrdering = () => {
                             if (cart.length) {
                                 document
                                     .getElementById("public-right-cart")
-                                    ?.scrollIntoView({ behavior: "smooth" });
+                                    ?.scrollIntoView({
+                                        behavior: "smooth"
+                                    });
                             }
                         }}
                     >
@@ -544,7 +626,9 @@ const PublicOrdering = () => {
                     <input
                         type="search"
                         value={search}
-                        onChange={(event) => setSearch(event.target.value)}
+                        onChange={(event) =>
+                            setSearch(event.target.value)
+                        }
                         placeholder="Search dishes..."
                         aria-label="Search dishes"
                     />
@@ -553,7 +637,9 @@ const PublicOrdering = () => {
                 <div className="public-category-list">
                     <button
                         type="button"
-                        className={selectedCategory === "all" ? "active" : ""}
+                        className={
+                            selectedCategory === "all" ? "active" : ""
+                        }
                         onClick={() => setSelectedCategory("all")}
                     >
                         All Items
@@ -578,12 +664,15 @@ const PublicOrdering = () => {
                 </div>
 
                 {isLoading && (
-                    <div className="public-state">Loading menu...</div>
+                    <div className="public-state">
+                        Loading menu...
+                    </div>
                 )}
 
                 {!isLoading && error && (
                     <div className="public-state public-error">
                         {error}
+
                         <button
                             type="button"
                             onClick={() => window.location.reload()}
@@ -729,6 +818,7 @@ const PublicOrdering = () => {
                                 <span className="public-eyebrow">
                                     YOUR SELECTION
                                 </span>
+
                                 <h2>Your Cart</h2>
                             </div>
 
@@ -743,6 +833,7 @@ const PublicOrdering = () => {
                                 >
                                     <div>
                                         <strong>{item.dish.name}</strong>
+
                                         <span>
                                             {formatPrice(item.dish.price)}
                                         </span>
@@ -847,7 +938,9 @@ const PublicOrdering = () => {
                                 className={
                                     orderType === "Dine-in" ? "active" : ""
                                 }
-                                onClick={() => handleOrderTypeChange("Dine-in")}
+                                onClick={() =>
+                                    handleOrderTypeChange("Dine-in")
+                                }
                             >
                                 Dine-in
                             </button>
@@ -857,7 +950,9 @@ const PublicOrdering = () => {
                                 className={
                                     orderType === "Takeaway" ? "active" : ""
                                 }
-                                onClick={() => handleOrderTypeChange("Takeaway")}
+                                onClick={() =>
+                                    handleOrderTypeChange("Takeaway")
+                                }
                             >
                                 Takeaway
                             </button>
@@ -867,7 +962,9 @@ const PublicOrdering = () => {
                                 className={
                                     orderType === "Online" ? "active" : ""
                                 }
-                                onClick={() => handleOrderTypeChange("Online")}
+                                onClick={() =>
+                                    handleOrderTypeChange("Online")
+                                }
                             >
                                 Online Delivery
                             </button>
@@ -876,6 +973,7 @@ const PublicOrdering = () => {
                         <form onSubmit={handlePlaceOrder}>
                             <label>
                                 Customer Name
+
                                 <input
                                     type="text"
                                     value={customerName}
@@ -890,6 +988,7 @@ const PublicOrdering = () => {
 
                             <label>
                                 Mobile Number
+
                                 <input
                                     type="tel"
                                     inputMode="numeric"
@@ -911,6 +1010,7 @@ const PublicOrdering = () => {
                                 <>
                                     <label>
                                         Number of Customers
+
                                         <input
                                             type="number"
                                             min="1"
@@ -927,12 +1027,16 @@ const PublicOrdering = () => {
 
                                     <label>
                                         Select Table
+
                                         <select
                                             value={selectedTable}
                                             onChange={(event) => {
-                                                const tableId = event.target.value;
+                                                const tableId =
+                                                    event.target.value;
+
                                                 const table = tables.find(
-                                                    (item) => item._id === tableId
+                                                    (item) =>
+                                                        item._id === tableId
                                                 );
 
                                                 if (
@@ -984,10 +1088,13 @@ const PublicOrdering = () => {
                                 <>
                                     <label>
                                         Delivery Address
+
                                         <textarea
                                             value={deliveryAddress}
                                             onChange={(event) =>
-                                                setDeliveryAddress(event.target.value)
+                                                setDeliveryAddress(
+                                                    event.target.value
+                                                )
                                             }
                                             placeholder="House number, street, area, city and pincode"
                                             rows="3"
@@ -998,6 +1105,7 @@ const PublicOrdering = () => {
 
                                     <label>
                                         Delivery Instructions (Optional)
+
                                         <textarea
                                             value={deliveryInstructions}
                                             onChange={(event) =>
@@ -1013,18 +1121,23 @@ const PublicOrdering = () => {
 
                                     <label>
                                         Order Source
+
                                         <select
                                             value={orderSource}
                                             onChange={(event) =>
-                                                setOrderSource(event.target.value)
+                                                setOrderSource(
+                                                    event.target.value
+                                                )
                                             }
                                         >
                                             <option value="Direct">
                                                 Direct Website
                                             </option>
+
                                             <option value="Zomato">
                                                 Zomato-style (Demo)
                                             </option>
+
                                             <option value="Swiggy">
                                                 Swiggy-style (Demo)
                                             </option>
@@ -1033,18 +1146,23 @@ const PublicOrdering = () => {
 
                                     <label>
                                         Preferred Payment Method
+
                                         <select
                                             value={paymentMethod}
                                             onChange={(event) =>
-                                                setPaymentMethod(event.target.value)
+                                                setPaymentMethod(
+                                                    event.target.value
+                                                )
                                             }
                                         >
                                             <option value="Cash">
                                                 Cash on Delivery
                                             </option>
+
                                             <option value="UPI">
                                                 UPI
                                             </option>
+
                                             <option value="Card">
                                                 Card
                                             </option>

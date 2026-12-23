@@ -1,29 +1,46 @@
+
 import asyncHandler from "express-async-handler";
+import mongoose from "mongoose";
 
 import Category from "../models/Category.js";
 import Dish from "../models/Dish.js";
 
+// --------------------------------------------------
+// HELPERS
+// --------------------------------------------------
+
 const getRestaurantId = (req) =>
     req.user?.restaurant?._id || req.user?.restaurant || null;
-
-const escapeRegex = (value) =>
-    value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const requireRestaurant = (req) => {
     const restaurantId = getRestaurantId(req);
 
-    if (!restaurantId) {
+    if (!restaurantId || !mongoose.Types.ObjectId.isValid(restaurantId)) {
         const error = new Error(
-            "Your account is not linked to a restaurant."
+            "Your account is not linked to a valid restaurant."
         );
-        error.statusCode = 400;
+        error.statusCode = 403;
         throw error;
     }
 
     return restaurantId;
 };
 
-// Create Category - Manager only
+const escapeRegex = (value) =>
+    value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const validateCategoryId = (id) => {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+        const error = new Error("Invalid category ID.");
+        error.statusCode = 400;
+        throw error;
+    }
+};
+
+// --------------------------------------------------
+// CREATE CATEGORY
+// --------------------------------------------------
+
 export const createCategory = asyncHandler(async (req, res) => {
     const restaurantId = requireRestaurant(req);
 
@@ -65,7 +82,10 @@ export const createCategory = asyncHandler(async (req, res) => {
     });
 });
 
-// Get Categories
+// --------------------------------------------------
+// GET CATEGORIES
+// --------------------------------------------------
+
 export const getCategories = asyncHandler(async (req, res) => {
     const restaurantId = requireRestaurant(req);
 
@@ -88,9 +108,14 @@ export const getCategories = asyncHandler(async (req, res) => {
     });
 });
 
-// Get Single Category - Manager only
+// --------------------------------------------------
+// GET SINGLE CATEGORY
+// --------------------------------------------------
+
 export const getCategoryById = asyncHandler(async (req, res) => {
     const restaurantId = requireRestaurant(req);
+
+    validateCategoryId(req.params.id);
 
     const category = await Category.findOne({
         _id: req.params.id,
@@ -108,9 +133,14 @@ export const getCategoryById = asyncHandler(async (req, res) => {
     });
 });
 
-// Update Category - Manager only
+// --------------------------------------------------
+// UPDATE CATEGORY
+// --------------------------------------------------
+
 export const updateCategory = asyncHandler(async (req, res) => {
     const restaurantId = requireRestaurant(req);
+
+    validateCategoryId(req.params.id);
 
     const { name, description, isActive } = req.body;
 
@@ -176,9 +206,14 @@ export const updateCategory = asyncHandler(async (req, res) => {
     });
 });
 
-// Delete Category - Manager only
+// --------------------------------------------------
+// DELETE CATEGORY
+// --------------------------------------------------
+
 export const deleteCategory = asyncHandler(async (req, res) => {
     const restaurantId = requireRestaurant(req);
+
+    validateCategoryId(req.params.id);
 
     const category = await Category.findOne({
         _id: req.params.id,
@@ -190,8 +225,10 @@ export const deleteCategory = asyncHandler(async (req, res) => {
         throw new Error("Category not found.");
     }
 
+    // Check dishes belonging to the same restaurant only.
     const dishes = await Dish.countDocuments({
-        category: category._id
+        category: category._id,
+        restaurant: restaurantId
     });
 
     if (dishes > 0) {

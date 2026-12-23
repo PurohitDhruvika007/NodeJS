@@ -5,9 +5,15 @@ import {
     createPublicOrder
 } from "../controllers/publicOrderController.js";
 
-import createPublicOrderValidator from "../validators/publicOrderValidator.js";
+import {
+    createPublicOrderValidator
+} from "../validators/publicOrderValidator.js";
+
+import publicRestaurant from "../middleware/publicRestaurantMiddleware.js";
 
 const router = express.Router();
+
+router.use(publicRestaurant);
 
 router.post(
     "/",

@@ -9,6 +9,33 @@ import {
     deleteMedia
 } from "../config/cloudinary.js";
 
+// --------------------------------------------------
+// GET AUTHENTICATED RESTAURANT ID
+// --------------------------------------------------
+
+const getRestaurantId = (req) => {
+    const restaurantId =
+        req.user?.restaurant?._id ||
+        req.user?.restaurant;
+
+    if (
+        !restaurantId ||
+        !mongoose.Types.ObjectId.isValid(restaurantId)
+    ) {
+        const error = new Error(
+            "Your account is not linked to a valid restaurant."
+        );
+        error.statusCode = 403;
+        throw error;
+    }
+
+    return restaurantId;
+};
+
+// --------------------------------------------------
+// HELPERS
+// --------------------------------------------------
+
 const getMediaType = (mimeType = "") => {
     return mimeType.startsWith("video/") ? "video" : "image";
 };
@@ -49,7 +76,10 @@ const validateDates = (startDate, endDate) => {
     return { start, end };
 };
 
+// --------------------------------------------------
 // GET INDIA'S CURRENT DAY RANGE
+// --------------------------------------------------
+
 const getIndiaDayRange = () => {
     const now = new Date();
 
@@ -74,12 +104,30 @@ const getIndiaDayRange = () => {
     return { dayStart, dayEnd };
 };
 
+// --------------------------------------------------
 // GET PUBLIC ACTIVE ADVERTISEMENTS
+// --------------------------------------------------
+
 export const getPublicAdvertisements = asyncHandler(
     async (req, res) => {
+        const restaurantId = req.user?.restaurant?._id ||
+            req.user?.restaurant;
+
+        if (
+            !restaurantId ||
+            !mongoose.Types.ObjectId.isValid(restaurantId)
+        ) {
+            return res.status(200).json({
+                success: true,
+                count: 0,
+                advertisements: []
+            });
+        }
+
         const { dayStart, dayEnd } = getIndiaDayRange();
 
         const advertisements = await Advertisement.find({
+            restaurant: restaurantId,
             isActive: true,
 
             $and: [
@@ -114,10 +162,17 @@ export const getPublicAdvertisements = asyncHandler(
     }
 );
 
+// --------------------------------------------------
 // GET ALL ADVERTISEMENTS - MANAGER
+// --------------------------------------------------
+
 export const getAdvertisements = asyncHandler(
     async (req, res) => {
-        const advertisements = await Advertisement.find()
+        const restaurantId = getRestaurantId(req);
+
+        const advertisements = await Advertisement.find({
+            restaurant: restaurantId
+        })
             .populate("createdBy", "name")
             .sort({
                 createdAt: -1
@@ -131,9 +186,14 @@ export const getAdvertisements = asyncHandler(
     }
 );
 
+// --------------------------------------------------
 // CREATE ADVERTISEMENT
+// --------------------------------------------------
+
 export const createAdvertisement = asyncHandler(
     async (req, res) => {
+        const restaurantId = getRestaurantId(req);
+
         const {
             title,
             description,
@@ -161,6 +221,7 @@ export const createAdvertisement = asyncHandler(
 
         try {
             const advertisement = await Advertisement.create({
+                restaurant: restaurantId,
                 title: title.trim(),
                 description: description?.trim() || "",
                 mediaUrl: uploadedMedia.secure_url,
@@ -173,8 +234,10 @@ export const createAdvertisement = asyncHandler(
             });
 
             const populatedAdvertisement =
-                await Advertisement.findById(advertisement._id)
-                    .populate("createdBy", "name");
+                await Advertisement.findOne({
+                    _id: advertisement._id,
+                    restaurant: restaurantId
+                }).populate("createdBy", "name");
 
             return res.status(201).json({
                 success: true,
@@ -192,17 +255,23 @@ export const createAdvertisement = asyncHandler(
     }
 );
 
+// --------------------------------------------------
 // UPDATE ADVERTISEMENT
+// --------------------------------------------------
+
 export const updateAdvertisement = asyncHandler(
     async (req, res) => {
+        const restaurantId = getRestaurantId(req);
+
         if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
             res.status(400);
             throw new Error("Invalid advertisement ID.");
         }
 
-        const advertisement = await Advertisement.findById(
-            req.params.id
-        );
+        const advertisement = await Advertisement.findOne({
+            _id: req.params.id,
+            restaurant: restaurantId
+        });
 
         if (!advertisement) {
             res.status(404);
@@ -291,8 +360,10 @@ export const updateAdvertisement = asyncHandler(
         }
 
         const updatedAdvertisement =
-            await Advertisement.findById(advertisement._id)
-                .populate("createdBy", "name");
+            await Advertisement.findOne({
+                _id: advertisement._id,
+                restaurant: restaurantId
+            }).populate("createdBy", "name");
 
         return res.status(200).json({
             success: true,
@@ -302,17 +373,23 @@ export const updateAdvertisement = asyncHandler(
     }
 );
 
+// --------------------------------------------------
 // DELETE ADVERTISEMENT
+// --------------------------------------------------
+
 export const deleteAdvertisement = asyncHandler(
     async (req, res) => {
+        const restaurantId = getRestaurantId(req);
+
         if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
             res.status(400);
             throw new Error("Invalid advertisement ID.");
         }
 
-        const advertisement = await Advertisement.findById(
-            req.params.id
-        );
+        const advertisement = await Advertisement.findOne({
+            _id: req.params.id,
+            restaurant: restaurantId
+        });
 
         if (!advertisement) {
             res.status(404);

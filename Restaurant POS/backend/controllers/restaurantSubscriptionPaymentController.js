@@ -8,11 +8,37 @@ import Subscription from "../models/Subscription.js";
 import SubscriptionPlan from "../models/SubscriptionPlan.js";
 import SubscriptionPayment from "../models/SubscriptionPayment.js";
 
-// @desc    Submit restaurant subscription payment
-// @route   POST /api/subscription-payments
-// @access  Manager
+// --------------------------------------------------
+// HELPERS
+// --------------------------------------------------
+
+const getRestaurantId = (req) => {
+    const restaurantId =
+        req.user?.restaurant?._id ||
+        req.user?.restaurant;
+
+    if (
+        !restaurantId ||
+        !mongoose.isValidObjectId(restaurantId)
+    ) {
+        const error = new Error("Restaurant account not found.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    return restaurantId;
+};
+
+// --------------------------------------------------
+// SUBMIT RESTAURANT SUBSCRIPTION PAYMENT
+// POST /api/subscription-payments
+// MANAGER
+// --------------------------------------------------
+
 export const submitRestaurantSubscriptionPayment = asyncHandler(
     async (req, res) => {
+        const restaurantId = getRestaurantId(req);
+
         const {
             subscriptionId,
             paymentMethod,
@@ -47,14 +73,7 @@ export const submitRestaurantSubscriptionPayment = asyncHandler(
             throw new Error("Notes cannot exceed 500 characters.");
         }
 
-        if (!req.user.restaurant) {
-            res.status(400);
-            throw new Error("Restaurant account not found.");
-        }
-
-        const restaurant = await Restaurant.findById(
-            req.user.restaurant
-        );
+        const restaurant = await Restaurant.findById(restaurantId);
 
         if (!restaurant) {
             res.status(404);
@@ -130,11 +149,11 @@ export const submitRestaurantSubscriptionPayment = asyncHandler(
             throw new Error("Invalid subscription plan price.");
         }
 
-        // Prevent duplicate pending payment requests
+        // Prevent duplicate pending payment requests for this restaurant.
         const existingPendingPayment =
             await SubscriptionPayment.findOne({
-                subscription: subscription._id,
                 restaurant: restaurant._id,
+                subscription: subscription._id,
                 status: "Pending"
             });
 
@@ -145,7 +164,6 @@ export const submitRestaurantSubscriptionPayment = asyncHandler(
             );
         }
 
-        // Create payment request
         const payment = await SubscriptionPayment.create({
             paymentId: `SUBPAY-${crypto.randomUUID()}`,
             restaurant: restaurant._id,
@@ -162,7 +180,7 @@ export const submitRestaurantSubscriptionPayment = asyncHandler(
             createdBy: null
         });
 
-        // Keep subscription expired until Super Admin verifies payment
+        // Keep subscription expired until Super Admin verifies payment.
         subscription.status = "Expired";
         subscription.paymentStatus = "Pending";
         subscription.amount = amount;
@@ -170,9 +188,10 @@ export const submitRestaurantSubscriptionPayment = asyncHandler(
 
         await subscription.save();
 
-        const populatedPayment = await SubscriptionPayment.findById(
-            payment._id
-        )
+        const populatedPayment = await SubscriptionPayment.findOne({
+            _id: payment._id,
+            restaurant: restaurant._id
+        })
             .populate(
                 "restaurant",
                 "restaurantName ownerName email"
@@ -192,18 +211,18 @@ export const submitRestaurantSubscriptionPayment = asyncHandler(
     }
 );
 
-// @desc    Get logged-in restaurant subscription payments
-// @route   GET /api/subscription-payments
-// @access  Manager
+// --------------------------------------------------
+// GET LOGGED-IN RESTAURANT SUBSCRIPTION PAYMENTS
+// GET /api/subscription-payments
+// MANAGER
+// --------------------------------------------------
+
 export const getMySubscriptionPayments = asyncHandler(
     async (req, res) => {
-        if (!req.user.restaurant) {
-            res.status(400);
-            throw new Error("Restaurant account not found.");
-        }
+        const restaurantId = getRestaurantId(req);
 
         const payments = await SubscriptionPayment.find({
-            restaurant: req.user.restaurant
+            restaurant: restaurantId
         })
             .populate(
                 "subscription",

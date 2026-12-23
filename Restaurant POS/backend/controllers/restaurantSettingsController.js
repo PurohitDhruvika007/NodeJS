@@ -1,5 +1,6 @@
 
 import asyncHandler from "express-async-handler";
+import mongoose from "mongoose";
 
 import RestaurantSettings from "../models/RestaurantSettings.js";
 import Restaurant from "../models/Restaurant.js";
@@ -50,38 +51,42 @@ const parseOperatingDays = (value) => {
     return null;
 };
 
-const getRestaurantId = (req) =>
-    req.user?.restaurant?._id ||
-    req.user?.restaurant ||
-    req.query.restaurantId ||
-    req.query.restaurant ||
-    null;
+// Authenticated requests use the logged-in user's restaurant.
+// Public requests must receive restaurant context from trusted middleware.
+const getRestaurantId = (req) => {
+    const restaurantId =
+        req.user?.restaurant?._id ||
+        req.user?.restaurant ||
+        req.restaurant?._id ||
+        req.restaurant;
 
-// PUBLIC / AUTHENTICATED: Get restaurant details
+    if (
+        !restaurantId ||
+        !mongoose.Types.ObjectId.isValid(restaurantId)
+    ) {
+        return null;
+    }
+
+    return restaurantId;
+};
+
+// --------------------------------------------------
+// GET RESTAURANT SETTINGS
+// --------------------------------------------------
+
 export const getRestaurantSettings = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
 
-    let settings = null;
-
-    if (restaurantId) {
-        settings = await RestaurantSettings.findOne({
-            restaurant: restaurantId
-        }).select("-logoPublicId -superAdminRestaurantId");
-    } else {
-        // Legacy single-restaurant public access.
-        // Never return an arbitrary restaurant's settings in a multi-tenant setup.
-        const settingsCount = await RestaurantSettings.countDocuments();
-
-        if (settingsCount === 1) {
-            settings = await RestaurantSettings.findOne()
-                .select("-logoPublicId -superAdminRestaurantId");
-        } else if (settingsCount > 1) {
-            return res.status(400).json({
-                success: false,
-                message: "Restaurant ID is required."
-            });
-        }
+    if (!restaurantId) {
+        res.status(400);
+        throw new Error(
+            "Restaurant context is required."
+        );
     }
+
+    const settings = await RestaurantSettings.findOne({
+        restaurant: restaurantId
+    }).select("-logoPublicId -superAdminRestaurantId");
 
     return res.status(200).json({
         success: true,
@@ -89,7 +94,10 @@ export const getRestaurantSettings = asyncHandler(async (req, res) => {
     });
 });
 
-// Sync POS settings with the already-linked Super Admin Restaurant.
+// --------------------------------------------------
+// SYNC POS SETTINGS WITH SUPER ADMIN RESTAURANT
+// --------------------------------------------------
+
 const syncSuperAdminRestaurant = async (settings, manager) => {
     if (!manager || manager.role !== "Manager") {
         const error = new Error(
@@ -99,7 +107,11 @@ const syncSuperAdminRestaurant = async (settings, manager) => {
         throw error;
     }
 
-    if (!manager.restaurant) {
+    const restaurantId =
+        manager.restaurant?._id ||
+        manager.restaurant;
+
+    if (!restaurantId) {
         const error = new Error(
             "This Manager account is not linked to a restaurant."
         );
@@ -107,7 +119,7 @@ const syncSuperAdminRestaurant = async (settings, manager) => {
         throw error;
     }
 
-    const restaurant = await Restaurant.findById(manager.restaurant);
+    const restaurant = await Restaurant.findById(restaurantId);
 
     if (!restaurant) {
         const error = new Error(
@@ -135,7 +147,6 @@ const syncSuperAdminRestaurant = async (settings, manager) => {
         throw error;
     }
 
-    // Do not link or update a different restaurant using email matching.
     if (
         restaurant.email &&
         restaurant.email.toLowerCase() !== restaurantEmail &&
@@ -167,18 +178,28 @@ const syncSuperAdminRestaurant = async (settings, manager) => {
     return restaurant;
 };
 
-// MANAGER: Create or update restaurant details
+// --------------------------------------------------
+// UPDATE RESTAURANT SETTINGS
+// --------------------------------------------------
+
 export const updateRestaurantSettings = asyncHandler(async (req, res) => {
     if (!req.user || req.user.role !== "Manager") {
         res.status(403);
         throw new Error("Only Managers can update restaurant settings.");
     }
 
-    const restaurantId = req.user.restaurant?._id || req.user.restaurant;
+    const restaurantId =
+        req.user.restaurant?._id ||
+        req.user.restaurant;
 
-    if (!restaurantId) {
-        res.status(400);
-        throw new Error("Your Manager account is not linked to a restaurant.");
+    if (
+        !restaurantId ||
+        !mongoose.Types.ObjectId.isValid(restaurantId)
+    ) {
+        res.status(403);
+        throw new Error(
+            "Your Manager account is not linked to a valid restaurant."
+        );
     }
 
     const name = req.body.name?.trim();
@@ -323,43 +344,38 @@ export const updateRestaurantSettings = asyncHandler(async (req, res) => {
         throw error;
     }
 
-    try {
-        const superAdminRestaurant = await syncSuperAdminRestaurant(
-            settings,
-            req.user
-        );
+    const superAdminRestaurant = await syncSuperAdminRestaurant(
+        settings,
+        req.user
+    );
 
-        if (
-            uploadedPublicId &&
-            oldLogoPublicId &&
-            oldLogoPublicId !== uploadedPublicId
-        ) {
-            try {
-                await cloudinary.uploader.destroy(oldLogoPublicId);
-            } catch (cleanupError) {
-                console.error(
-                    "Old logo deletion failed:",
-                    cleanupError.message
-                );
-            }
+    if (
+        uploadedPublicId &&
+        oldLogoPublicId &&
+        oldLogoPublicId !== uploadedPublicId
+    ) {
+        try {
+            await cloudinary.uploader.destroy(oldLogoPublicId);
+        } catch (cleanupError) {
+            console.error(
+                "Old logo deletion failed:",
+                cleanupError.message
+            );
         }
-
-        const responseSettings = settings.toObject();
-
-        delete responseSettings.logoPublicId;
-        delete responseSettings.superAdminRestaurantId;
-
-        return res.status(200).json({
-            success: true,
-            message: "Restaurant settings saved and synced successfully.",
-            settings: responseSettings,
-            superAdminSync: {
-                success: true,
-                restaurantId: superAdminRestaurant._id
-            }
-        });
-    } catch (error) {
-        // Keep the uploaded logo if settings have already been saved.
-        throw error;
     }
+
+    const responseSettings = settings.toObject();
+
+    delete responseSettings.logoPublicId;
+    delete responseSettings.superAdminRestaurantId;
+
+    return res.status(200).json({
+        success: true,
+        message: "Restaurant settings saved and synced successfully.",
+        settings: responseSettings,
+        superAdminSync: {
+            success: true,
+            restaurantId: superAdminRestaurant._id
+        }
+    });
 });

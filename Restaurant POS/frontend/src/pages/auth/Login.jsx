@@ -105,20 +105,23 @@ function Login() {
     return (
         <div className="login-page">
             <div className="login-container">
+
                 <div className="login-brand">
-                    <h1>Signature</h1>
-                    <p>Where Taste Becomes Art</p>
+                    <h1>RestroPro</h1>
+                    <p>Restaurant Management System</p>
                 </div>
 
                 <div className="login-card">
                     <div className="login-heading">
                         <h2>Welcome Back</h2>
-                        <p>Sign in to access your account</p>
+                        <p>Sign in to manage your restaurant</p>
                     </div>
 
                     <form onSubmit={handleSubmit}>
                         <div className="login-form-group">
-                            <label htmlFor="email">Email Address</label>
+                            <label htmlFor="email">
+                                Email Address
+                            </label>
 
                             <input
                                 type="email"
@@ -134,7 +137,9 @@ function Login() {
                         </div>
 
                         <div className="login-form-group">
-                            <label htmlFor="password">Password</label>
+                            <label htmlFor="password">
+                                Password
+                            </label>
 
                             <input
                                 type="password"
@@ -150,8 +155,13 @@ function Login() {
                         </div>
 
                         {(validationError || isError) && (
-                            <div className="login-error" role="alert">
-                                {validationError || message || "Unable to sign in. Please try again."}
+                            <div
+                                className="login-error"
+                                role="alert"
+                            >
+                                {validationError ||
+                                    message ||
+                                    "Unable to sign in. Please try again."}
                             </div>
                         )}
 
@@ -160,15 +170,18 @@ function Login() {
                             className="login-submit"
                             disabled={isLoading}
                         >
-                            {isLoading ? "Signing In..." : "Sign In"}
+                            {isLoading
+                                ? "Signing In..."
+                                : "Sign In"}
                         </button>
                     </form>
                 </div>
 
                 <p className="login-footer">
-                    © {new Date().getFullYear()} Signature.
+                    © {new Date().getFullYear()} RestroPro.
                     All rights reserved.
                 </p>
+
             </div>
         </div>
     );

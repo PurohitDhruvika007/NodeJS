@@ -19,7 +19,8 @@ const subscriptionPlanSchema = new mongoose.Schema(
 
         durationMonths: {
             type: Number,
-            enum: [0, 3, 6, 12],
+            min: 0,
+            max: 12,
             default: 0
         },
 

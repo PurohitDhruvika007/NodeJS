@@ -8,7 +8,9 @@ import {
     changePassword
 } from "../controllers/authController.js";
 
-import protect from "../middleware/authMiddleware.js";
+import protect, {
+    optionalProtect
+} from "../middleware/authMiddleware.js";
 
 import {
     loginValidator,
@@ -19,7 +21,10 @@ const router = express.Router();
 
 router.post("/login", loginValidator, loginUser);
 router.post("/logout", logoutUser);
-router.get("/me", protect, getMe);
+
+// No session is a valid state for this endpoint.
+router.get("/me", optionalProtect, getMe);
+
 router.put(
     "/change-password",
     protect,

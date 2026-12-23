@@ -20,16 +20,19 @@
 
 .login-brand h1 {
     color: #1c0770;
-    font-size: 34px;
+    font-size: 35px;
     font-weight: 700;
     margin: 0;
-    letter-spacing: 1px;
+    letter-spacing: 0.5px;
 }
 
 .login-brand p {
     color: #77716b;
-    font-size: 13px;
-    margin-top: 5px;
+    font-size: 12px;
+    font-weight: 500;
+    margin: 7px 0 0;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
 }
 
 .login-card {
@@ -70,6 +73,7 @@
 }
 
 .login-form-group input {
+    display: block;
     width: 100%;
     height: 48px;
     padding: 0 14px;
@@ -78,8 +82,9 @@
     outline: none;
     background: #ffffff;
     color: #292536;
+    font-family: inherit;
     font-size: 13px;
-    transition: border-color 0.2s ease;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .login-form-group input:focus {
@@ -113,14 +118,19 @@
     border-radius: 7px;
     background: #1c0770;
     color: #ffffff;
+    font-family: inherit;
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.2s ease;
+    transition: background 0.2s ease, transform 0.2s ease;
 }
 
 .login-submit:hover:not(:disabled) {
     background: #2b1590;
+}
+
+.login-submit:active:not(:disabled) {
+    transform: scale(0.99);
 }
 
 .login-submit:disabled {
@@ -136,15 +146,25 @@
 }
 
 @media (max-width: 480px) {
+    .login-page {
+        padding: 24px 16px;
+    }
+
     .login-card {
         padding: 26px 20px;
     }
 
     .login-brand h1 {
-        font-size: 29px;
+        font-size: 30px;
     }
 
     .login-heading h2 {
         font-size: 22px;
+    }
+}
+
+@media (max-width: 360px) {
+    .login-card {
+        padding: 24px 16px;
     }
 }

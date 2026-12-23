@@ -5,6 +5,25 @@ import Payment from "../models/Payment.js";
 import ExcelJS from "exceljs";
 import PDFDocument from "pdfkit";
 
+// Get authenticated restaurant ID
+const getRestaurantId = (req) => {
+    const restaurant = req.user?.restaurant;
+
+    return restaurant?._id || restaurant || null;
+};
+
+const requireRestaurantId = (req) => {
+    const restaurantId = getRestaurantId(req);
+
+    if (!restaurantId) {
+        const error = new Error("Restaurant access not found.");
+        error.statusCode = 403;
+        throw error;
+    }
+
+    return restaurantId;
+};
+
 // Create and validate an IST date range
 const getDateRange = (startDate, endDate) => {
     if (!startDate && !endDate) {
@@ -68,16 +87,6 @@ const getDateFieldFilter = (field, startDate, endDate) => {
 
     if (!range) return {};
 
-    const filter = {};
-
-    if (range.start) {
-        filter[`${field}.$gte`] = range.start;
-    }
-
-    if (range.end) {
-        filter[`${field}.$lte`] = range.end;
-    }
-
     const result = {};
 
     if (range.start || range.end) {
@@ -96,8 +105,13 @@ const getDateFieldFilter = (field, startDate, endDate) => {
 };
 
 // Get orders by order creation date
-const getOrderReport = async (startDate, endDate) => {
+const getOrderReport = async (
+    restaurantId,
+    startDate,
+    endDate
+) => {
     return Order.find({
+        restaurant: restaurantId,
         ...getDateFieldFilter("createdAt", startDate, endDate)
     })
         .populate("employee", "name email")
@@ -106,13 +120,19 @@ const getOrderReport = async (startDate, endDate) => {
 };
 
 // Get payment collection and refund summary
-const getPaymentSummary = async (startDate, endDate) => {
+const getPaymentSummary = async (
+    restaurantId,
+    startDate,
+    endDate
+) => {
     const collectionFilter = {
+        restaurant: restaurantId,
         ...getDateFieldFilter("createdAt", startDate, endDate),
         status: { $in: ["Success", "Refunded"] }
     };
 
     const refundFilter = {
+        restaurant: restaurantId,
         ...getDateFieldFilter("refundAt", startDate, endDate),
         status: "Refunded"
     };
@@ -166,11 +186,17 @@ const getPaymentSummary = async (startDate, endDate) => {
 
 // Sales Report
 export const getSalesReport = asyncHandler(async (req, res) => {
+    const restaurantId = requireRestaurantId(req);
     const { startDate, endDate } = req.query;
 
-    const orders = await getOrderReport(startDate, endDate);
+    const orders = await getOrderReport(
+        restaurantId,
+        startDate,
+        endDate
+    );
 
     const paymentSummary = await getPaymentSummary(
+        restaurantId,
         startDate,
         endDate
     );
@@ -202,11 +228,13 @@ export const getSalesReport = asyncHandler(async (req, res) => {
 
 // Dish-wise Sales and Profit Report
 export const getDishReport = asyncHandler(async (req, res) => {
+    const restaurantId = requireRestaurantId(req);
     const { startDate, endDate } = req.query;
 
     const report = await Order.aggregate([
         {
             $match: {
+                restaurant: restaurantId,
                 ...getDateFieldFilter("createdAt", startDate, endDate),
                 status: { $ne: "Cancelled" },
                 paymentStatus: "Paid"
@@ -288,6 +316,7 @@ export const getDishReport = asyncHandler(async (req, res) => {
 
 // Employee-wise Sales and Profit Report
 export const getEmployeeReport = asyncHandler(async (req, res) => {
+    const restaurantId = requireRestaurantId(req);
     const { startDate, endDate } = req.query;
 
     const orderDateFilter = getDateFieldFilter(
@@ -317,7 +346,10 @@ export const getEmployeeReport = asyncHandler(async (req, res) => {
 
     const report = await Order.aggregate([
         {
-            $match: orderDateFilter
+            $match: {
+                restaurant: restaurantId,
+                ...orderDateFilter
+            }
         },
         {
             $group: {
@@ -419,8 +451,22 @@ export const getEmployeeReport = asyncHandler(async (req, res) => {
         {
             $lookup: {
                 from: "users",
-                localField: "_id",
-                foreignField: "_id",
+                let: {
+                    employeeId: "$_id",
+                    restaurantId: restaurantId
+                },
+                pipeline: [
+                    {
+                        $match: {
+                            $expr: {
+                                $and: [
+                                    { $eq: ["$_id", "$$employeeId"] },
+                                    { $eq: ["$restaurant", "$$restaurantId"] }
+                                ]
+                            }
+                        }
+                    }
+                ],
                 as: "employee"
             }
         },
@@ -436,7 +482,8 @@ export const getEmployeeReport = asyncHandler(async (req, res) => {
             $lookup: {
                 from: "payments",
                 let: {
-                    employeeId: "$_id"
+                    employeeId: "$_id",
+                    restaurantId: restaurantId
                 },
                 pipeline: [
                     {
@@ -444,6 +491,9 @@ export const getEmployeeReport = asyncHandler(async (req, res) => {
                             ...collectionDateFilter,
                             status: {
                                 $in: ["Success", "Refunded"]
+                            },
+                            $expr: {
+                                $eq: ["$restaurant", "$$restaurantId"]
                             }
                         }
                     },
@@ -452,7 +502,8 @@ export const getEmployeeReport = asyncHandler(async (req, res) => {
                             from: "orders",
                             let: {
                                 orderId: "$order",
-                                employeeId: "$$employeeId"
+                                employeeId: "$$employeeId",
+                                restaurantId: "$$restaurantId"
                             },
                             pipeline: [
                                 {
@@ -469,6 +520,12 @@ export const getEmployeeReport = asyncHandler(async (req, res) => {
                                                     $eq: [
                                                         "$employee",
                                                         "$$employeeId"
+                                                    ]
+                                                },
+                                                {
+                                                    $eq: [
+                                                        "$restaurant",
+                                                        "$$restaurantId"
                                                     ]
                                                 }
                                             ]
@@ -509,7 +566,8 @@ export const getEmployeeReport = asyncHandler(async (req, res) => {
             $lookup: {
                 from: "payments",
                 let: {
-                    employeeId: "$_id"
+                    employeeId: "$_id",
+                    restaurantId: restaurantId
                 },
                 pipeline: [
                     {
@@ -518,6 +576,9 @@ export const getEmployeeReport = asyncHandler(async (req, res) => {
                             status: "Refunded",
                             refundAt: {
                                 $ne: null
+                            },
+                            $expr: {
+                                $eq: ["$restaurant", "$$restaurantId"]
                             }
                         }
                     },
@@ -526,7 +587,8 @@ export const getEmployeeReport = asyncHandler(async (req, res) => {
                             from: "orders",
                             let: {
                                 orderId: "$order",
-                                employeeId: "$$employeeId"
+                                employeeId: "$$employeeId",
+                                restaurantId: "$$restaurantId"
                             },
                             pipeline: [
                                 {
@@ -543,6 +605,12 @@ export const getEmployeeReport = asyncHandler(async (req, res) => {
                                                     $eq: [
                                                         "$employee",
                                                         "$$employeeId"
+                                                    ]
+                                                },
+                                                {
+                                                    $eq: [
+                                                        "$restaurant",
+                                                        "$$restaurantId"
                                                     ]
                                                 }
                                             ]
@@ -680,11 +748,13 @@ export const getEmployeeReport = asyncHandler(async (req, res) => {
 
 // GST Report
 export const getGSTReport = asyncHandler(async (req, res) => {
+    const restaurantId = requireRestaurantId(req);
     const { startDate, endDate } = req.query;
 
     const report = await Order.aggregate([
         {
             $match: {
+                restaurant: restaurantId,
                 ...getDateFieldFilter("createdAt", startDate, endDate),
                 status: { $ne: "Cancelled" },
                 paymentStatus: "Paid"
@@ -745,11 +815,13 @@ export const getGSTReport = asyncHandler(async (req, res) => {
 
 // Overall Profit Report
 export const getProfitReport = asyncHandler(async (req, res) => {
+    const restaurantId = requireRestaurantId(req);
     const { startDate, endDate } = req.query;
 
     const report = await Order.aggregate([
         {
             $match: {
+                restaurant: restaurantId,
                 ...getDateFieldFilter("createdAt", startDate, endDate),
                 status: { $ne: "Cancelled" },
                 paymentStatus: "Paid"
@@ -831,11 +903,17 @@ export const getProfitReport = asyncHandler(async (req, res) => {
 
 // Export Excel Report
 export const exportExcelReport = asyncHandler(async (req, res) => {
+    const restaurantId = requireRestaurantId(req);
     const { startDate, endDate } = req.query;
 
-    const orders = await getOrderReport(startDate, endDate);
+    const orders = await getOrderReport(
+        restaurantId,
+        startDate,
+        endDate
+    );
 
     const paymentSummary = await getPaymentSummary(
+        restaurantId,
         startDate,
         endDate
     );
@@ -904,11 +982,17 @@ export const exportExcelReport = asyncHandler(async (req, res) => {
 
 // Export PDF Report
 export const exportPDFReport = asyncHandler(async (req, res) => {
+    const restaurantId = requireRestaurantId(req);
     const { startDate, endDate } = req.query;
 
-    const orders = await getOrderReport(startDate, endDate);
+    const orders = await getOrderReport(
+        restaurantId,
+        startDate,
+        endDate
+    );
 
     const paymentSummary = await getPaymentSummary(
+        restaurantId,
         startDate,
         endDate
     );

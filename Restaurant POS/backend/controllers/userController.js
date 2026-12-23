@@ -11,6 +11,10 @@ import WaitingList from "../models/WaitingList.js";
 
 const VALID_ROLES = ["Manager", "Employee", "Kitchen"];
 
+// --------------------------------------------------
+// HELPERS
+// --------------------------------------------------
+
 const getRestaurantId = (req) => {
     const restaurantId =
         req.user?.restaurant?._id ||
@@ -38,10 +42,7 @@ const validateUserId = (id) => {
     }
 };
 
-const ensureAnotherActiveManager = async (
-    userId,
-    restaurantId
-) => {
+const ensureAnotherActiveManager = async (userId, restaurantId) => {
     const anotherManager = await User.findOne({
         restaurant: restaurantId,
         role: "Manager",
@@ -62,7 +63,10 @@ const escapeRegex = (value) => {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 };
 
-// Create Manager, Employee or Kitchen
+// --------------------------------------------------
+// CREATE USER
+// --------------------------------------------------
+
 export const createUser = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
 
@@ -90,6 +94,7 @@ export const createUser = asyncHandler(async (req, res) => {
 
     const normalizedEmail = email.toLowerCase().trim();
 
+    // Email remains globally unique for email-based login.
     const existingUser = await User.findOne({
         email: normalizedEmail
     });
@@ -124,13 +129,19 @@ export const createUser = asyncHandler(async (req, res) => {
     });
 });
 
-// Get all users with pagination and search
+// --------------------------------------------------
+// GET ALL USERS
+// --------------------------------------------------
+
 export const getAllUsers = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
 
     const { role, search } = req.query;
 
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const page = Math.max(
+        1,
+        parseInt(req.query.page, 10) || 1
+    );
 
     const limit = Math.min(
         100,
@@ -182,7 +193,10 @@ export const getAllUsers = asyncHandler(async (req, res) => {
     });
 });
 
-// Get single user
+// --------------------------------------------------
+// GET SINGLE USER
+// --------------------------------------------------
+
 export const getUserById = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
 
@@ -204,7 +218,10 @@ export const getUserById = asyncHandler(async (req, res) => {
     });
 });
 
-// Update user
+// --------------------------------------------------
+// UPDATE USER
+// --------------------------------------------------
+
 export const updateUser = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
 
@@ -230,7 +247,6 @@ export const updateUser = asyncHandler(async (req, res) => {
     if (email !== undefined) {
         const normalizedEmail = email.toLowerCase().trim();
 
-        // Email remains globally unique in the current User model.
         const existingUser = await User.findOne({
             email: normalizedEmail,
             _id: { $ne: user._id }
@@ -321,7 +337,10 @@ export const updateUser = asyncHandler(async (req, res) => {
     });
 });
 
-// Activate or deactivate user
+// --------------------------------------------------
+// ACTIVATE / DEACTIVATE USER
+// --------------------------------------------------
+
 export const updateUserStatus = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
 
@@ -354,7 +373,11 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
         throw new Error("You cannot deactivate your own account");
     }
 
-    if (user.role === "Manager" && user.isActive && !isActive) {
+    if (
+        user.role === "Manager" &&
+        user.isActive &&
+        !isActive
+    ) {
         await ensureAnotherActiveManager(
             user._id,
             restaurantId
@@ -376,7 +399,10 @@ export const updateUserStatus = asyncHandler(async (req, res) => {
     });
 });
 
-// Check historical references before deletion
+// --------------------------------------------------
+// CHECK HISTORICAL REFERENCES
+// --------------------------------------------------
+
 const hasHistoricalRecords = async (userId, restaurantId) => {
     const [
         orders,
@@ -427,7 +453,10 @@ const hasHistoricalRecords = async (userId, restaurantId) => {
     );
 };
 
-// Delete user only when no historical references exist
+// --------------------------------------------------
+// DELETE USER
+// --------------------------------------------------
+
 export const deleteUser = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
 

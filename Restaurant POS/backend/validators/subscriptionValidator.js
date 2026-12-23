@@ -1,6 +1,10 @@
 
 import { body, param } from "express-validator";
 
+// ==========================================
+// SUBSCRIPTION PLAN VALIDATORS
+// ==========================================
+
 export const createSubscriptionPlanValidator = [
     body("name")
         .trim()
@@ -119,7 +123,9 @@ export const updateSubscriptionPlanValidator = [
         .withMessage("Active status must be true or false.")
 ];
 
-// Subscription validators
+// ==========================================
+// SUBSCRIPTION VALIDATORS
+// ==========================================
 
 export const createSubscriptionValidator = [
     body("restaurant")

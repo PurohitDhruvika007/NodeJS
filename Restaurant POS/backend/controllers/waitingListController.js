@@ -8,10 +8,41 @@ import Table from "../models/Table.js";
 import Order from "../models/Order.js";
 import { createNotification } from "../services/notificationService.js";
 
+// --------------------------------------------------
+// GET RESTAURANT ID
+// --------------------------------------------------
+
+const getRestaurantId = (req) => {
+    const restaurantId =
+        req.user?.restaurant?._id ||
+        req.user?.restaurant;
+
+    if (
+        !restaurantId ||
+        !mongoose.Types.ObjectId.isValid(restaurantId)
+    ) {
+        const error = new Error(
+            "Your account is not linked to a valid restaurant."
+        );
+        error.statusCode = 403;
+        throw error;
+    }
+
+    return restaurantId;
+};
+
+// --------------------------------------------------
+// GENERATE TOKEN NUMBER
+// --------------------------------------------------
+
 const generateTokenNumber = () => {
     const randomPart = crypto.randomBytes(4).toString("hex").toUpperCase();
     return `WAIT-${Date.now()}-${randomPart}`;
 };
+
+// --------------------------------------------------
+// NOTIFY CUSTOMER CALLED
+// --------------------------------------------------
 
 const notifyCustomerCalled = async (entry, table) => {
     if (!entry.addedBy) return;
@@ -22,15 +53,25 @@ const notifyCustomerCalled = async (entry, table) => {
             title: "Waiting Customer Called",
             message: `${entry.customerName} (Token ${entry.tokenNumber}) can now be seated at Table ${table.tableNumber}.`,
             type: "Waiting List",
-            relatedId: entry._id
+            relatedId: entry._id,
+            restaurantId: entry.restaurant
         });
     } catch (error) {
         console.error("Waiting-list notification failed:", error.message);
     }
 };
 
-const assignNextWaitingCustomer = async (table, session) => {
+// --------------------------------------------------
+// ASSIGN NEXT WAITING CUSTOMER
+// --------------------------------------------------
+
+const assignNextWaitingCustomer = async (
+    table,
+    restaurantId,
+    session
+) => {
     const nextCustomer = await WaitingList.findOne({
+        restaurant: restaurantId,
         status: "Waiting",
         customerCount: { $lte: table.capacity }
     })
@@ -42,6 +83,7 @@ const assignNextWaitingCustomer = async (table, session) => {
     const reservedTable = await Table.findOneAndUpdate(
         {
             _id: table._id,
+            restaurant: restaurantId,
             isActive: true,
             status: "Available"
         },
@@ -67,7 +109,13 @@ const assignNextWaitingCustomer = async (table, session) => {
     };
 };
 
+// --------------------------------------------------
+// ADD TO WAITING LIST
+// --------------------------------------------------
+
 export const addToWaitingList = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const { customerName, customerPhone, customerCount } = req.body;
 
     if (!customerName?.trim() || !customerPhone?.trim()) {
@@ -83,6 +131,7 @@ export const addToWaitingList = asyncHandler(async (req, res) => {
     }
 
     const suitableTable = await Table.findOne({
+        restaurant: restaurantId,
         isActive: true,
         status: "Available",
         capacity: { $gte: count }
@@ -96,6 +145,7 @@ export const addToWaitingList = asyncHandler(async (req, res) => {
     }
 
     const lastEntry = await WaitingList.findOne({
+        restaurant: restaurantId,
         status: { $in: ["Waiting", "Called"] }
     }).sort({ queuePosition: -1 });
 
@@ -104,6 +154,7 @@ export const addToWaitingList = asyncHandler(async (req, res) => {
         : 1;
 
     const entry = await WaitingList.create({
+        restaurant: restaurantId,
         tokenNumber: generateTokenNumber(),
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
@@ -119,8 +170,15 @@ export const addToWaitingList = asyncHandler(async (req, res) => {
     });
 });
 
+// --------------------------------------------------
+// GET WAITING LIST
+// --------------------------------------------------
+
 export const getWaitingList = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const waitingList = await WaitingList.find({
+        restaurant: restaurantId,
         status: { $in: ["Waiting", "Called"] }
     })
         .populate("addedBy", "name")
@@ -134,7 +192,13 @@ export const getWaitingList = asyncHandler(async (req, res) => {
     });
 });
 
+// --------------------------------------------------
+// UPDATE WAITING LIST STATUS
+// --------------------------------------------------
+
 export const updateWaitingListStatus = asyncHandler(async (req, res) => {
+    const restaurantId = getRestaurantId(req);
+
     const { status, tableId } = req.body;
 
     if (!["Called", "Seated", "Cancelled"].includes(status)) {
@@ -159,8 +223,10 @@ export const updateWaitingListStatus = asyncHandler(async (req, res) => {
 
     try {
         await dbSession.withTransaction(async () => {
-            const entry = await WaitingList.findById(req.params.id)
-                .session(dbSession);
+            const entry = await WaitingList.findOne({
+                _id: req.params.id,
+                restaurant: restaurantId
+            }).session(dbSession);
 
             if (!entry) {
                 res.status(404);
@@ -178,12 +244,14 @@ export const updateWaitingListStatus = asyncHandler(async (req, res) => {
                 if (tableId) {
                     table = await Table.findOne({
                         _id: tableId,
+                        restaurant: restaurantId,
                         isActive: true,
                         status: "Available",
                         capacity: { $gte: entry.customerCount }
                     }).session(dbSession);
                 } else {
                     table = await Table.findOne({
+                        restaurant: restaurantId,
                         isActive: true,
                         status: "Available",
                         capacity: { $gte: entry.customerCount }
@@ -200,6 +268,7 @@ export const updateWaitingListStatus = asyncHandler(async (req, res) => {
                 const reservedTable = await Table.findOneAndUpdate(
                     {
                         _id: table._id,
+                        restaurant: restaurantId,
                         isActive: true,
                         status: "Available",
                         capacity: { $gte: entry.customerCount }
@@ -234,6 +303,7 @@ export const updateWaitingListStatus = asyncHandler(async (req, res) => {
                 }
 
                 const activeOrder = await Order.exists({
+                    restaurant: restaurantId,
                     table: entry.table,
                     status: { $ne: "Cancelled" },
                     $or: [
@@ -250,6 +320,7 @@ export const updateWaitingListStatus = asyncHandler(async (req, res) => {
                 const occupiedTable = await Table.findOneAndUpdate(
                     {
                         _id: entry.table,
+                        restaurant: restaurantId,
                         isActive: true,
                         status: "Reserved"
                     },
@@ -281,6 +352,7 @@ export const updateWaitingListStatus = asyncHandler(async (req, res) => {
                     const releasedTable = await Table.findOneAndUpdate(
                         {
                             _id: entry.table,
+                            restaurant: restaurantId,
                             isActive: true,
                             status: "Reserved"
                         },
@@ -296,6 +368,7 @@ export const updateWaitingListStatus = asyncHandler(async (req, res) => {
                     if (releasedTable) {
                         const assigned = await assignNextWaitingCustomer(
                             releasedTable,
+                            restaurantId,
                             dbSession
                         );
 

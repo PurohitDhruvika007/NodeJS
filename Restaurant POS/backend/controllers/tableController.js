@@ -7,6 +7,10 @@ import Order from "../models/Order.js";
 import WaitingList from "../models/WaitingList.js";
 import { createNotification } from "../services/notificationService.js";
 
+// --------------------------------------------------
+// RESTAURANT ID
+// --------------------------------------------------
+
 const getRestaurantId = (req) => {
     const restaurantId =
         req.user?.restaurant?._id ||
@@ -26,10 +30,14 @@ const getRestaurantId = (req) => {
     return restaurantId;
 };
 
+// --------------------------------------------------
+// CHECK ACTIVE ORDERS
+// --------------------------------------------------
+
 const hasActiveOrders = async (tableId, restaurantId) => {
     return Order.exists({
-        restaurant: restaurantId,
         table: tableId,
+        restaurant: restaurantId,
         status: { $ne: "Cancelled" },
         $or: [
             { status: { $ne: "Completed" } },
@@ -37,6 +45,10 @@ const hasActiveOrders = async (tableId, restaurantId) => {
         ]
     });
 };
+
+// --------------------------------------------------
+// ASSIGN WAITING CUSTOMER
+// --------------------------------------------------
 
 const assignWaitingCustomer = async (table, restaurantId) => {
     const nextCustomer = await WaitingList.findOne({
@@ -102,6 +114,7 @@ const assignWaitingCustomer = async (table, restaurantId) => {
     if (calledCustomer.addedBy) {
         try {
             await createNotification({
+                restaurantId,
                 recipient: calledCustomer.addedBy,
                 title: "Waiting Customer Called",
                 message: `${calledCustomer.customerName} (Token ${calledCustomer.tokenNumber}) can now be seated at Table ${table.tableNumber}.`,
@@ -118,6 +131,10 @@ const assignWaitingCustomer = async (table, restaurantId) => {
 
     return calledCustomer;
 };
+
+// --------------------------------------------------
+// CREATE TABLE
+// --------------------------------------------------
 
 export const createTable = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
@@ -161,9 +178,12 @@ export const createTable = asyncHandler(async (req, res) => {
     });
 });
 
+// --------------------------------------------------
+// GET TABLES
+// --------------------------------------------------
+
 export const getTables = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
-
     const { status, section } = req.query;
 
     const filter = {
@@ -185,13 +205,12 @@ export const getTables = asyncHandler(async (req, res) => {
     });
 });
 
+// --------------------------------------------------
+// GET TABLE BY ID
+// --------------------------------------------------
+
 export const getTableById = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
-
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-        res.status(400);
-        throw new Error("Invalid table ID");
-    }
 
     const table = await Table.findOne({
         _id: req.params.id,
@@ -210,13 +229,12 @@ export const getTableById = asyncHandler(async (req, res) => {
     });
 });
 
+// --------------------------------------------------
+// UPDATE TABLE
+// --------------------------------------------------
+
 export const updateTable = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
-
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-        res.status(400);
-        throw new Error("Invalid table ID");
-    }
 
     const table = await Table.findOne({
         _id: req.params.id,
@@ -296,9 +314,12 @@ export const updateTable = asyncHandler(async (req, res) => {
     });
 });
 
+// --------------------------------------------------
+// UPDATE TABLE STATUS
+// --------------------------------------------------
+
 export const updateTableStatus = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
-
     const { status } = req.body;
 
     const allowedStatuses = [
@@ -388,6 +409,10 @@ export const updateTableStatus = asyncHandler(async (req, res) => {
         waitingCustomerCalled
     });
 });
+
+// --------------------------------------------------
+// DELETE TABLE
+// --------------------------------------------------
 
 export const deleteTable = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);

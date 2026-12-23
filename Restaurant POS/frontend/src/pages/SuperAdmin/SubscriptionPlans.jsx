@@ -29,16 +29,13 @@ const initialForm = {
     name: "",
     description: "",
     price: "",
-    duration: "Monthly",
+    durationMonths: "1",
+    trialDays: "0",
+    maxUsers: "0",
     features: "",
+    isTrialPlan: false,
     isActive: true
 };
-
-const pricing = [
-    { key: "3 months", price: 999, duration: "3 Months" },
-    { key: "6 months", price: 1799, duration: "6 Months" },
-    { key: "1 year", price: 2999, duration: "12 Months" }
-];
 
 const commonFeatures = [
     "Restaurant Dashboard",
@@ -75,43 +72,57 @@ const SubscriptionPlans = () => {
         dispatch(fetchSubscriptionPlans());
     }, [dispatch]);
 
-    const getPricing = (plan) => {
-        const name = (plan.name || "").toLowerCase();
-
-        if (name.includes("trial")) return null;
-
-        return pricing.find((item) => name.includes(item.key)) || null;
+    const formatPrice = (price, currency = "INR") => {
+        return new Intl.NumberFormat("en-IN", {
+            style: "currency",
+            currency,
+            maximumFractionDigits: 0
+        }).format(Number(price || 0));
     };
 
-    const visiblePlans = (Array.isArray(plans) ? plans : [])
-        .filter((plan) => !((plan.name || "").toLowerCase().includes("trial")))
-        .filter((plan) => getPricing(plan))
-        .sort((a, b) => {
-            const first = getPricing(a);
-            const second = getPricing(b);
-            return pricing.indexOf(first) - pricing.indexOf(second);
-        });
+    const getDurationLabel = (months) => {
+        const duration = Number(months || 0);
 
-    const filteredPlans = visiblePlans.filter((plan) =>
-        `${plan.name || ""} ${plan.description || ""}`
-            .toLowerCase()
-            .includes(search.toLowerCase())
-    );
+        if (duration === 0) return "Lifetime";
+        if (duration === 1) return "1 Month";
+        if (duration === 12) return "12 Months";
 
-    const getPlanLabel = (plan) => {
-        const item = getPricing(plan);
-        if (!item) return "";
-
-        if (item.key === "6 months") return "Most Popular";
-        if (item.key === "1 year") return "Best Value";
-
-        return "";
+        return `${duration} Months`;
     };
 
     const getFeatures = (plan) => {
         return Array.isArray(plan.features) && plan.features.length
             ? plan.features
             : commonFeatures;
+    };
+
+    const visiblePlans = (Array.isArray(plans) ? plans : [])
+        .filter((plan) => !plan.isTrialPlan)
+        .filter((plan) => !(plan.name || "").toLowerCase().includes("trial"))
+        .sort((a, b) => {
+            return (
+                Number(a.durationMonths || 0) -
+                Number(b.durationMonths || 0)
+            );
+        });
+
+    const filteredPlans = visiblePlans.filter((plan) => {
+        const searchText = search.toLowerCase();
+
+        return (
+            `${plan.name || ""} ${plan.description || ""}`
+                .toLowerCase()
+                .includes(searchText)
+        );
+    });
+
+    const getPlanLabel = (plan) => {
+        const duration = Number(plan.durationMonths || 0);
+
+        if (duration === 6) return "Most Popular";
+        if (duration === 12) return "Best Value";
+
+        return "";
     };
 
     const toggleFeatures = (id) => {
@@ -125,6 +136,7 @@ const SubscriptionPlans = () => {
     const openAddModal = () => {
         dispatch(clearSubscriptionError());
         dispatch(clearSubscriptionMessage());
+
         setEditingPlan(null);
         setForm(initialForm);
         setShowModal(true);
@@ -135,14 +147,18 @@ const SubscriptionPlans = () => {
         dispatch(clearSubscriptionMessage());
 
         setEditingPlan(plan);
+
         setForm({
             name: plan.name || "",
             description: plan.description || "",
             price: plan.price ?? "",
-            duration: plan.duration || "Monthly",
+            durationMonths: String(plan.durationMonths ?? 1),
+            trialDays: String(plan.trialDays ?? 0),
+            maxUsers: String(plan.maxUsers ?? 0),
             features: Array.isArray(plan.features)
                 ? plan.features.join("\n")
                 : "",
+            isTrialPlan: plan.isTrialPlan ?? false,
             isActive: plan.isActive ?? true
         });
 
@@ -153,6 +169,7 @@ const SubscriptionPlans = () => {
         setShowModal(false);
         setEditingPlan(null);
         setForm(initialForm);
+
         dispatch(clearSubscriptionError());
         dispatch(clearSubscriptionMessage());
     };
@@ -169,22 +186,32 @@ const SubscriptionPlans = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
+        dispatch(clearSubscriptionError());
+
+        if (!form.name.trim()) return;
+
+        if (form.price === "" || Number(form.price) < 0) return;
+
         const payload = {
             name: form.name.trim(),
             description: form.description.trim(),
             price: Number(form.price),
-            duration: form.duration,
+            durationMonths: Number(form.durationMonths),
+            trialDays: Number(form.trialDays || 0),
+            currency: "INR",
+            maxUsers: Number(form.maxUsers || 0),
             features: form.features
                 .split("\n")
                 .map((feature) => feature.trim())
                 .filter(Boolean),
+            isTrialPlan: form.isTrialPlan,
             isActive: form.isActive
         };
 
         const action = editingPlan
             ? updateSubscriptionPlan({
                 id: editingPlan._id,
-                data: payload
+                planData: payload
             })
             : createSubscriptionPlan(payload);
 
@@ -203,15 +230,14 @@ const SubscriptionPlans = () => {
 
         if (!confirmed) return;
 
-        const result = await dispatch(deleteSubscriptionPlan(plan._id));
+        const result = await dispatch(
+            deleteSubscriptionPlan(plan._id)
+        );
 
         if (result.meta.requestStatus === "fulfilled") {
             dispatch(fetchSubscriptionPlans());
         }
     };
-
-    const formatPrice = (price) =>
-        `₹${Number(price || 0).toLocaleString("en-IN")}`;
 
     return (
         <div className="sa-plans-page">
@@ -221,7 +247,11 @@ const SubscriptionPlans = () => {
                     <p>Manage pricing plans offered to restaurants.</p>
                 </div>
 
-                <button className="sa-primary-btn" onClick={openAddModal}>
+                <button
+                    type="button"
+                    className="sa-primary-btn"
+                    onClick={openAddModal}
+                >
                     <Plus size={18} />
                     Add New Plan
                 </button>
@@ -239,6 +269,7 @@ const SubscriptionPlans = () => {
                 </div>
 
                 <button
+                    type="button"
                     className="sa-refresh-btn"
                     onClick={() => dispatch(fetchSubscriptionPlans())}
                     disabled={isLoading}
@@ -274,36 +305,40 @@ const SubscriptionPlans = () => {
             ) : (
                 <div className="sa-plans-grid">
                     {filteredPlans.map((plan) => {
-                        const planPricing = getPricing(plan);
                         const features = getFeatures(plan);
                         const isExpanded = expandedPlans.includes(plan._id);
                         const label = getPlanLabel(plan);
 
                         return (
                             <div
-                                className={`sa-plan-card ${label ? "featured" : ""
-                                    }`}
+                                className={`sa-plan-card ${label ? "featured" : ""}`}
                                 key={plan._id}
                             >
                                 {label && (
-                                    <div className={`sa-plan-ribbon ${label === "Best Value"
-                                            ? "best-value"
-                                            : ""
-                                        }`}>
+                                    <div
+                                        className={`sa-plan-ribbon ${label === "Best Value"
+                                                ? "best-value"
+                                                : ""
+                                            }`}
+                                    >
                                         {label}
                                     </div>
                                 )}
 
                                 <div className="sa-plan-card-top">
                                     <div>
-                                        <span className="sa-plan-trial-badge">
-                                            14 DAYS FREE TRIAL
-                                        </span>
+                                        {Number(plan.trialDays) > 0 && (
+                                            <span className="sa-plan-trial-badge">
+                                                {plan.trialDays} DAYS FREE TRIAL
+                                            </span>
+                                        )}
+
                                         <h3>{plan.name}</h3>
                                     </div>
 
                                     <div className="sa-plan-actions">
                                         <button
+                                            type="button"
                                             title="Edit plan"
                                             onClick={() => openEditModal(plan)}
                                         >
@@ -311,6 +346,7 @@ const SubscriptionPlans = () => {
                                         </button>
 
                                         <button
+                                            type="button"
                                             title="Delete plan"
                                             className="delete"
                                             onClick={() => handleDelete(plan)}
@@ -321,11 +357,11 @@ const SubscriptionPlans = () => {
                                 </div>
 
                                 <div className="sa-plan-price">
-                                    {formatPrice(planPricing.price)}
+                                    {formatPrice(plan.price, plan.currency)}
                                 </div>
 
                                 <div className="sa-plan-duration">
-                                    for {planPricing.duration}
+                                    for {getDurationLabel(plan.durationMonths)}
                                 </div>
 
                                 <p className="sa-plan-description">
@@ -348,6 +384,7 @@ const SubscriptionPlans = () => {
                                 </div>
 
                                 <button
+                                    type="button"
                                     className="sa-plan-learn-btn"
                                     onClick={() => setSelectedPlan(plan)}
                                 >
@@ -356,10 +393,14 @@ const SubscriptionPlans = () => {
                                 </button>
 
                                 <button
+                                    type="button"
                                     className="sa-plan-see-features"
                                     onClick={() => toggleFeatures(plan._id)}
                                 >
-                                    {isExpanded ? "Hide Features" : "See All Features"}
+                                    {isExpanded
+                                        ? "Hide Features"
+                                        : "See All Features"}
+
                                     {isExpanded
                                         ? <ChevronUp size={16} />
                                         : <ChevronDown size={16} />}
@@ -383,7 +424,9 @@ const SubscriptionPlans = () => {
                                     <span className={
                                         plan.isActive ? "active" : "inactive"
                                     }>
-                                        {plan.isActive ? "Active Plan" : "Inactive Plan"}
+                                        {plan.isActive
+                                            ? "Active Plan"
+                                            : "Inactive Plan"}
                                     </span>
                                 </div>
                             </div>
@@ -404,10 +447,14 @@ const SubscriptionPlans = () => {
                     <div className="sa-plan-details-modal">
                         <div className="sa-plan-modal-header">
                             <div>
-                                <span className="sa-plan-trial-badge">
-                                    14 DAYS FREE TRIAL
-                                </span>
+                                {Number(selectedPlan.trialDays) > 0 && (
+                                    <span className="sa-plan-trial-badge">
+                                        {selectedPlan.trialDays} DAYS FREE TRIAL
+                                    </span>
+                                )}
+
                                 <h2>{selectedPlan.name}</h2>
+
                                 <p>
                                     {selectedPlan.description ||
                                         "Your complete restaurant management solution."}
@@ -415,6 +462,7 @@ const SubscriptionPlans = () => {
                             </div>
 
                             <button
+                                type="button"
                                 className="sa-plan-modal-close"
                                 onClick={() => setSelectedPlan(null)}
                                 aria-label="Close details"
@@ -424,25 +472,38 @@ const SubscriptionPlans = () => {
                         </div>
 
                         <div className="sa-plan-detail-price">
-                            <span>After your free trial</span>
+                            <span>Subscription Price</span>
+
                             <strong>
-                                {formatPrice(getPricing(selectedPlan)?.price)}
+                                {formatPrice(
+                                    selectedPlan.price,
+                                    selectedPlan.currency
+                                )}
                             </strong>
+
                             <small>
-                                for {getPricing(selectedPlan)?.duration}
+                                for {getDurationLabel(
+                                    selectedPlan.durationMonths
+                                )}
                             </small>
                         </div>
 
-                        <div className="sa-plan-trial-info">
-                            <Check size={17} />
-                            <div>
-                                <strong>14 days free to get started</strong>
-                                <p>
-                                    Enjoy the free trial first. The selected
-                                    subscription price applies after the trial.
-                                </p>
+                        {Number(selectedPlan.trialDays) > 0 && (
+                            <div className="sa-plan-trial-info">
+                                <Check size={17} />
+
+                                <div>
+                                    <strong>
+                                        {selectedPlan.trialDays} days free to get started
+                                    </strong>
+
+                                    <p>
+                                        The subscription price applies after
+                                        the free trial period.
+                                    </p>
+                                </div>
                             </div>
-                        </div>
+                        )}
 
                         <div className="sa-plan-detail-features">
                             <h3>Everything included in this plan</h3>
@@ -462,10 +523,13 @@ const SubscriptionPlans = () => {
                             <span className={
                                 selectedPlan.isActive ? "active" : "inactive"
                             }>
-                                {selectedPlan.isActive ? "Available Plan" : "Currently Inactive"}
+                                {selectedPlan.isActive
+                                    ? "Available Plan"
+                                    : "Currently Inactive"}
                             </span>
 
                             <button
+                                type="button"
                                 className="sa-primary-btn"
                                 onClick={() => setSelectedPlan(null)}
                             >
@@ -491,10 +555,12 @@ const SubscriptionPlans = () => {
                                         ? "Edit Subscription Plan"
                                         : "Create Subscription Plan"}
                                 </h2>
+
                                 <p>Enter the subscription plan details.</p>
                             </div>
 
                             <button
+                                type="button"
                                 className="sa-plan-modal-close"
                                 onClick={closeModal}
                             >
@@ -505,6 +571,7 @@ const SubscriptionPlans = () => {
                         <form onSubmit={handleSubmit}>
                             <div className="sa-plan-form-group">
                                 <label>Plan Name</label>
+
                                 <input
                                     type="text"
                                     name="name"
@@ -519,6 +586,7 @@ const SubscriptionPlans = () => {
 
                             <div className="sa-plan-form-group">
                                 <label>Description</label>
+
                                 <textarea
                                     name="description"
                                     value={form.description}
@@ -531,6 +599,7 @@ const SubscriptionPlans = () => {
                             <div className="sa-plan-form-row">
                                 <div className="sa-plan-form-group">
                                     <label>Price (₹)</label>
+
                                     <input
                                         type="number"
                                         name="price"
@@ -544,20 +613,51 @@ const SubscriptionPlans = () => {
 
                                 <div className="sa-plan-form-group">
                                     <label>Duration</label>
+
                                     <select
-                                        name="duration"
-                                        value={form.duration}
+                                        name="durationMonths"
+                                        value={form.durationMonths}
                                         onChange={handleChange}
+                                        required
                                     >
-                                        <option value="Monthly">Monthly</option>
-                                        <option value="Yearly">Yearly</option>
-                                        <option value="Lifetime">Lifetime</option>
+                                        <option value="1">1 Month</option>
+                                        <option value="3">3 Months</option>
+                                        <option value="6">6 Months</option>
+                                        <option value="12">12 Months</option>
+                                        <option value="0">Lifetime</option>
                                     </select>
+                                </div>
+                            </div>
+
+                            <div className="sa-plan-form-row">
+                                <div className="sa-plan-form-group">
+                                    <label>Free Trial Days</label>
+
+                                    <input
+                                        type="number"
+                                        name="trialDays"
+                                        value={form.trialDays}
+                                        onChange={handleChange}
+                                        min="0"
+                                    />
+                                </div>
+
+                                <div className="sa-plan-form-group">
+                                    <label>Maximum Users (0 = Unlimited)</label>
+
+                                    <input
+                                        type="number"
+                                        name="maxUsers"
+                                        value={form.maxUsers}
+                                        onChange={handleChange}
+                                        min="0"
+                                    />
                                 </div>
                             </div>
 
                             <div className="sa-plan-form-group">
                                 <label>Features</label>
+
                                 <textarea
                                     name="features"
                                     value={form.features}
@@ -565,8 +665,19 @@ const SubscriptionPlans = () => {
                                     placeholder="One feature per line"
                                     rows={5}
                                 />
+
                                 <small>Enter each feature on a new line.</small>
                             </div>
+
+                            <label className="sa-plan-checkbox">
+                                <input
+                                    type="checkbox"
+                                    name="isTrialPlan"
+                                    checked={form.isTrialPlan}
+                                    onChange={handleChange}
+                                />
+                                This is a free trial plan
+                            </label>
 
                             <label className="sa-plan-checkbox">
                                 <input
@@ -577,6 +688,14 @@ const SubscriptionPlans = () => {
                                 />
                                 Active Plan
                             </label>
+
+                            {error && (
+                                <div className="sa-plans-alert sa-plans-error">
+                                    {typeof error === "string"
+                                        ? error
+                                        : error.message || "Unable to save plan."}
+                                </div>
+                            )}
 
                             <div className="sa-plan-modal-footer">
                                 <button

@@ -1,10 +1,11 @@
 
 import asyncHandler from "express-async-handler";
+
 import User from "../models/User.js";
+import Restaurant from "../models/Restaurant.js";
 import generateToken from "../utils/generateToken.js";
 
-// @desc Login Manager, Employee or Kitchen
-// @route POST /api/auth/login
+// LOGIN
 export const loginUser = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
 
@@ -34,6 +35,24 @@ export const loginUser = asyncHandler(async (req, res) => {
         throw new Error("Your account role is not authorized");
     }
 
+    if (!user.restaurant) {
+        res.status(403);
+        throw new Error("Your account is not linked to a restaurant");
+    }
+
+    const restaurant = await Restaurant.findById(user.restaurant)
+        .select("_id status isActive");
+
+    if (!restaurant) {
+        res.status(403);
+        throw new Error("Your restaurant account was not found");
+    }
+
+    if (!restaurant.isActive) {
+        res.status(403);
+        throw new Error("Your restaurant account is inactive");
+    }
+
     generateToken(res, user._id);
 
     res.status(200).json({
@@ -45,13 +64,12 @@ export const loginUser = asyncHandler(async (req, res) => {
             email: user.email,
             phone: user.phone,
             role: user.role,
-            restaurant: user.restaurant || null
+            restaurant: user.restaurant
         }
     });
 });
 
-// @desc Logout user
-// @route POST /api/auth/logout
+// LOGOUT
 export const logoutUser = asyncHandler(async (req, res) => {
     res.cookie("token", "", {
         httpOnly: true,
@@ -66,9 +84,15 @@ export const logoutUser = asyncHandler(async (req, res) => {
     });
 });
 
-// @desc Get logged-in user profile
-// @route GET /api/auth/me
+// GET LOGGED-IN USER
 export const getMe = asyncHandler(async (req, res) => {
+    if (!req.user) {
+        return res.status(200).json({
+            success: true,
+            user: null
+        });
+    }
+
     res.status(200).json({
         success: true,
         user: {
@@ -82,8 +106,7 @@ export const getMe = asyncHandler(async (req, res) => {
     });
 });
 
-// @desc Change password
-// @route PUT /api/auth/change-password
+// CHANGE PASSWORD
 export const changePassword = asyncHandler(async (req, res) => {
     const { currentPassword, newPassword } = req.body;
 
@@ -92,16 +115,25 @@ export const changePassword = asyncHandler(async (req, res) => {
         throw new Error("Please enter current and new password");
     }
 
-    if (newPassword.length < 8) {
+    if (
+        typeof newPassword !== "string" ||
+        newPassword.length < 8
+    ) {
         res.status(400);
         throw new Error("New password must contain at least 8 characters");
     }
 
-    const user = await User.findById(req.user._id).select("+password");
+    const user = await User.findById(req.user._id)
+        .select("+password");
 
     if (!user) {
         res.status(404);
         throw new Error("User not found");
+    }
+
+    if (!user.restaurant) {
+        res.status(403);
+        throw new Error("Your account is not linked to a restaurant");
     }
 
     const isMatch = await user.comparePassword(currentPassword);

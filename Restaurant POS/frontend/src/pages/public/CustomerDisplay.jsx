@@ -1,5 +1,11 @@
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useState
+} from "react";
+
 import AdvertisementDisplay from "../../components/public/AdvertisementDisplay";
 import "./CustomerDisplay.css";
 
@@ -9,20 +15,35 @@ const API_URL = (
 
 const ACTIVE_STATUSES = ["Pending", "Preparing", "Ready"];
 
+const restaurantId = new URLSearchParams(
+    window.location.search
+).get("restaurantId");
+
 const CustomerDisplay = () => {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    const fetchOrders = useCallback(async () => {
+    const fetchOrders = useCallback(async (signal) => {
+        if (!restaurantId) {
+            setError(
+                "Restaurant link is invalid. Please check the display URL."
+            );
+            setLoading(false);
+            return;
+        }
+
         try {
             const response = await fetch(
-                `${API_URL}/public/customer-display/orders`
+                `${API_URL}/public/customer-display/orders?restaurantId=${encodeURIComponent(
+                    restaurantId
+                )}`,
+                { signal }
             );
 
             const data = await response.json();
 
-            if (!response.ok) {
+            if (!response.ok || !data.success) {
                 throw new Error(
                     data.message || "Unable to load current orders."
                 );
@@ -36,22 +57,31 @@ const CustomerDisplay = () => {
 
             setError("");
         } catch (err) {
-            setError(err.message || "Unable to load orders.");
+            if (err.name !== "AbortError") {
+                setError(err.message || "Unable to load orders.");
+            }
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) {
+                setLoading(false);
+            }
         }
     }, []);
 
     useEffect(() => {
+        const controller = new AbortController();
+
         const initialFetch = setTimeout(() => {
-            fetchOrders();
+            fetchOrders(controller.signal);
         }, 0);
 
-        const interval = setInterval(fetchOrders, 5000);
+        const interval = setInterval(() => {
+            fetchOrders(controller.signal);
+        }, 5000);
 
         return () => {
             clearTimeout(initialFetch);
             clearInterval(interval);
+            controller.abort();
         };
     }, [fetchOrders]);
 
@@ -66,10 +96,13 @@ const CustomerDisplay = () => {
         switch (status) {
             case "Pending":
                 return "customer-status-pending";
+
             case "Preparing":
                 return "customer-status-preparing";
+
             case "Ready":
                 return "customer-status-ready";
+
             default:
                 return "";
         }
