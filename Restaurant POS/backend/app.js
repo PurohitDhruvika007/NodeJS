@@ -22,6 +22,7 @@ import advertisementRoutes from "./routes/advertisementRoutes.js";
 import publicMenuRoutes from "./routes/publicMenuRoutes.js";
 import publicOrderRoutes from "./routes/publicOrderRoutes.js";
 import publicDisplayRoutes from "./routes/publicDisplayRoutes.js";
+import smsRoutes from "./routes/smsRoutes.js";
 
 // Public Registration
 import registrationRoutes from "./routes/registrationRoutes.js";
@@ -107,6 +108,8 @@ app.use("/api/waiting-list", waitingListRoutes);
 
 // Existing POS Invoices
 app.use("/api/invoices", invoiceRoutes);
+
+app.use("/api/sms", smsRoutes);
 
 // Existing POS Restaurant Settings
 app.use("/api/restaurant-settings", restaurantSettingsRoutes);

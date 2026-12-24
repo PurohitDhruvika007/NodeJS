@@ -27,6 +27,7 @@ import EditTable from "../pages/tables/EditTable";
 import Users from "../pages/users/Users";
 import AddUser from "../pages/users/AddUser";
 import EditUser from "../pages/users/EditUser";
+import SmsMessagePanel from "../pages/Manager/SmsMessagePanel";
 
 import Invoices from "../pages/invoices/Invoices";
 import InvoiceDetails from "../pages/invoices/InvoiceDetails";
@@ -178,6 +179,11 @@ function AppRoutes() {
                 <Route
                     path="/manager/subscription-payment"
                     element={<RestaurantSubscriptionPayment />}
+                />
+
+                <Route
+                    path="/manager/sms-messages"
+                    element={<SmsMessagePanel />}
                 />
 
                 <Route

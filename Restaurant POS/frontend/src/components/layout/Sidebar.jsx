@@ -14,7 +14,8 @@ import {
     FaBullhorn,
     FaUserCircle,
     FaBell,
-    FaClipboardList
+    FaClipboardList,
+    FaSms
 } from "react-icons/fa";
 
 import {
@@ -52,6 +53,11 @@ const managerMenu = [
         title: "Advertisements",
         path: "/manager/advertisements",
         icon: FaBullhorn
+    },
+    {
+        title: "SMS Message Panel",
+        path: "/manager/sms-messages",
+        icon: FaSms
     },
     {
         title: "Kitchen",

@@ -36,6 +36,8 @@ const PublicOrdering = () => {
 
     const [customerName, setCustomerName] = useState("");
     const [customerPhone, setCustomerPhone] = useState("");
+    const [smsMarketingConsent, setSmsMarketingConsent] = useState(false);
+
     const [selectedTable, setSelectedTable] = useState("");
     const [customerCount, setCustomerCount] = useState(1);
 
@@ -423,6 +425,8 @@ const PublicOrdering = () => {
 
         setCustomerName("");
         setCustomerPhone("");
+        setSmsMarketingConsent(false);
+
         setSelectedTable("");
         setCustomerCount(1);
 
@@ -521,6 +525,41 @@ const PublicOrdering = () => {
 
             if (!response.ok || !data.success) {
                 throw new Error(getErrorMessage(data));
+            }
+
+            // SAVE SMS CONSENT ONLY AFTER ORDER SUCCESS
+            // Consent failure must never cancel a successful order.
+            if (smsMarketingConsent) {
+                try {
+                    const consentResponse = await fetch(
+                        `${API_URL}/public/orders/sms-consent${publicQuery}`,
+                        {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json"
+                            },
+                            body: JSON.stringify({
+                                customerName: customerName.trim(),
+                                customerPhone: customerPhone.trim(),
+                                smsMarketingConsent: true
+                            })
+                        }
+                    );
+
+                    const consentData = await consentResponse.json();
+
+                    if (!consentResponse.ok || !consentData.success) {
+                        console.error(
+                            "SMS consent could not be saved:",
+                            consentData.message || "Consent API failed."
+                        );
+                    }
+                } catch (consentError) {
+                    console.error(
+                        "SMS consent request failed:",
+                        consentError
+                    );
+                }
             }
 
             resetAfterOrder();
@@ -1005,6 +1044,64 @@ const PublicOrdering = () => {
                                     required
                                 />
                             </label>
+
+                            {/* OPTIONAL SMS MARKETING CONSENT */}
+                            <div
+                                style={{
+                                    margin: "8px 0 18px",
+                                    padding: "14px",
+                                    border: "1px solid #e2e6e3",
+                                    borderRadius: "10px",
+                                    background: "#fafcfb"
+                                }}
+                            >
+                                <label
+                                    style={{
+                                        display: "flex",
+                                        alignItems: "flex-start",
+                                        gap: "10px",
+                                        cursor: "pointer",
+                                        fontSize: "13px",
+                                        lineHeight: 1.6,
+                                        color: "#45534b"
+                                    }}
+                                >
+                                    <input
+                                        type="checkbox"
+                                        checked={smsMarketingConsent}
+                                        onChange={(event) =>
+                                            setSmsMarketingConsent(
+                                                event.target.checked
+                                            )
+                                        }
+                                        style={{
+                                            width: "17px",
+                                            height: "17px",
+                                            minWidth: "17px",
+                                            marginTop: "2px",
+                                            cursor: "pointer"
+                                        }}
+                                    />
+
+                                    <span>
+                                        I agree to receive promotional SMS
+                                        messages from this restaurant. I can
+                                        opt out anytime.
+                                    </span>
+                                </label>
+
+                                <p
+                                    style={{
+                                        margin: "8px 0 0 27px",
+                                        fontSize: "11px",
+                                        lineHeight: 1.5,
+                                        color: "#7b8580"
+                                    }}
+                                >
+                                    This is optional. You can place your order
+                                    without selecting this checkbox.
+                                </p>
+                            </div>
 
                             {orderType === "Dine-in" && (
                                 <>

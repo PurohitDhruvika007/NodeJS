@@ -1,0 +1,347 @@
+.sms-panel {
+    padding: 26px;
+    font-family: "Poppins", sans-serif;
+    color: #25283b;
+}
+
+.sms-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+}
+
+.sms-panel-header h1 {
+    margin: 0 0 7px;
+    font-size: 25px;
+    font-weight: 600;
+}
+
+.sms-panel-header p,
+.sms-section-heading p {
+    margin: 0;
+    color: #85899b;
+    font-size: 13px;
+}
+
+.sms-tabs {
+    display: flex;
+    gap: 12px;
+    border-bottom: 1px solid #e9eaf0;
+    margin-bottom: 22px;
+}
+
+.sms-tabs button {
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    padding: 12px 18px;
+    color: #777b8d;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.sms-tabs button.active {
+    color: #4b4e9b;
+    border-bottom-color: #4b4e9b;
+    font-weight: 600;
+}
+
+.sms-alert {
+    padding: 13px 16px;
+    border-radius: 7px;
+    margin-bottom: 18px;
+    font-size: 13px;
+}
+
+.sms-alert-error {
+    background: #fff0f0;
+    color: #bd3434;
+    border: 1px solid #f5d0d0;
+}
+
+.sms-alert-success {
+    background: #edf8f0;
+    color: #287a43;
+    border: 1px solid #ccebd4;
+}
+
+.sms-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 22px;
+}
+
+.sms-stat-card {
+    background: #fff;
+    border: 1px solid #e9eaf0;
+    border-radius: 10px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.sms-stat-card span {
+    color: #85899b;
+    font-size: 12px;
+}
+
+.sms-stat-card strong {
+    font-size: 26px;
+    font-weight: 600;
+    color: #34375c;
+}
+
+.sms-section {
+    background: #fff;
+    border: 1px solid #e9eaf0;
+    border-radius: 10px;
+    padding: 22px;
+    margin-bottom: 22px;
+}
+
+.sms-section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 18px;
+    margin-bottom: 20px;
+}
+
+.sms-section-heading h2 {
+    font-size: 17px;
+    font-weight: 600;
+    margin: 0 0 6px;
+}
+
+.sms-search {
+    width: 290px;
+    max-width: 100%;
+    height: 40px;
+    padding: 0 13px;
+    border: 1px solid #dedfe8;
+    border-radius: 7px;
+    outline: none;
+    font-family: inherit;
+    font-size: 12px;
+}
+
+.sms-search:focus,
+.sms-compose-section textarea:focus {
+    border-color: #6265ad;
+    box-shadow: 0 0 0 2px rgba(98, 101, 173, 0.1);
+}
+
+.sms-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.sms-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 760px;
+}
+
+.sms-table th,
+.sms-table td {
+    text-align: left;
+    padding: 14px 12px;
+    border-bottom: 1px solid #eff0f4;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.sms-table th {
+    background: #f8f8fb;
+    color: #62667a;
+    font-weight: 600;
+}
+
+.sms-table td {
+    color: #55596b;
+}
+
+.sms-table input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: #5558a2;
+    cursor: pointer;
+}
+
+.sms-table input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+}
+
+.sms-consent {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.sms-consent-in {
+    background: #e9f6ed;
+    color: #287a43;
+}
+
+.sms-consent-out {
+    background: #f0f0f3;
+    color: #737687;
+}
+
+.sms-empty {
+    text-align: center !important;
+    padding: 30px !important;
+    color: #9295a3 !important;
+}
+
+.sms-pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-top: 18px;
+    color: #777b8d;
+    font-size: 12px;
+}
+
+.sms-pagination>div {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.sms-pagination button,
+.sms-refresh-button {
+    border: 1px solid #dedfe8;
+    background: #fff;
+    color: #5558a2;
+    border-radius: 6px;
+    padding: 8px 13px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.sms-pagination button:disabled,
+.sms-refresh-button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.sms-compose-section label {
+    display: block;
+    margin-bottom: 9px;
+    color: #55596b;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.sms-compose-section textarea {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    resize: vertical;
+    padding: 13px;
+    border: 1px solid #dedfe8;
+    border-radius: 7px;
+    outline: none;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.sms-compose-footer {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    color: #85899b;
+    font-size: 12px;
+}
+
+.sms-compose-footer strong {
+    color: #454879;
+}
+
+.sms-send-button {
+    margin-top: 20px;
+    min-width: 140px;
+    padding: 11px 20px;
+    border: none;
+    border-radius: 7px;
+    background: #4f5299;
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.sms-send-button:hover:not(:disabled) {
+    background: #3e417f;
+}
+
+.sms-send-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.sms-delivery-note {
+    margin: 12px 0 0;
+    color: #85899b;
+    font-size: 11px;
+}
+
+.sms-history-message {
+    max-width: 250px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 900px) {
+    .sms-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .sms-section-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .sms-search {
+        width: 100%;
+    }
+}
+
+@media (max-width: 600px) {
+    .sms-panel {
+        padding: 15px;
+    }
+
+    .sms-panel-header h1 {
+        font-size: 21px;
+    }
+
+    .sms-stats {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .sms-section {
+        padding: 15px;
+    }
+
+    .sms-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .sms-pagination>div {
+        flex-wrap: wrap;
+    }
+}

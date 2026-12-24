@@ -15,6 +15,8 @@ import {
 
 const getRestaurantId = (req) => {
     const restaurantId =
+        req.restaurant?._id ||
+        req.restaurant ||
         req.user?.restaurant?._id ||
         req.user?.restaurant;
 
@@ -25,6 +27,7 @@ const getRestaurantId = (req) => {
         const error = new Error(
             "Your account is not linked to a valid restaurant."
         );
+
         error.statusCode = 403;
         throw error;
     }
@@ -41,7 +44,7 @@ const getMediaType = (mimeType = "") => {
 };
 
 const parseBoolean = (value, fallback = true) => {
-    if (value === undefined) {
+    if (value === undefined || value === null || value === "") {
         return fallback;
     }
 
@@ -110,19 +113,7 @@ const getIndiaDayRange = () => {
 
 export const getPublicAdvertisements = asyncHandler(
     async (req, res) => {
-        const restaurantId = req.user?.restaurant?._id ||
-            req.user?.restaurant;
-
-        if (
-            !restaurantId ||
-            !mongoose.Types.ObjectId.isValid(restaurantId)
-        ) {
-            return res.status(200).json({
-                success: true,
-                count: 0,
-                advertisements: []
-            });
-        }
+        const restaurantId = getRestaurantId(req);
 
         const { dayStart, dayEnd } = getIndiaDayRange();
 
@@ -163,7 +154,7 @@ export const getPublicAdvertisements = asyncHandler(
 );
 
 // --------------------------------------------------
-// GET ALL ADVERTISEMENTS - MANAGER
+// GET ALL ADVERTISEMENTS - MANAGER (VIEW ONLY)
 // --------------------------------------------------
 
 export const getAdvertisements = asyncHandler(
@@ -174,6 +165,7 @@ export const getAdvertisements = asyncHandler(
             restaurant: restaurantId
         })
             .populate("createdBy", "name")
+            .populate("createdBySuperAdmin", "name")
             .sort({
                 createdAt: -1
             });
@@ -187,7 +179,8 @@ export const getAdvertisements = asyncHandler(
 );
 
 // --------------------------------------------------
-// CREATE ADVERTISEMENT
+// CREATE ADVERTISEMENT - LEGACY FUNCTION
+// Not exposed through Manager routes.
 // --------------------------------------------------
 
 export const createAdvertisement = asyncHandler(
@@ -237,7 +230,9 @@ export const createAdvertisement = asyncHandler(
                 await Advertisement.findOne({
                     _id: advertisement._id,
                     restaurant: restaurantId
-                }).populate("createdBy", "name");
+                })
+                    .populate("createdBy", "name")
+                    .populate("createdBySuperAdmin", "name");
 
             return res.status(201).json({
                 success: true,
@@ -256,7 +251,8 @@ export const createAdvertisement = asyncHandler(
 );
 
 // --------------------------------------------------
-// UPDATE ADVERTISEMENT
+// UPDATE ADVERTISEMENT - LEGACY FUNCTION
+// Not exposed through Manager routes.
 // --------------------------------------------------
 
 export const updateAdvertisement = asyncHandler(
@@ -287,18 +283,18 @@ export const updateAdvertisement = asyncHandler(
         } = req.body;
 
         if (title !== undefined) {
-            if (!title.trim()) {
+            if (!String(title).trim()) {
                 res.status(400);
                 throw new Error(
                     "Advertisement title cannot be empty."
                 );
             }
 
-            advertisement.title = title.trim();
+            advertisement.title = String(title).trim();
         }
 
         if (description !== undefined) {
-            advertisement.description = description.trim();
+            advertisement.description = String(description).trim();
         }
 
         if (
@@ -327,14 +323,9 @@ export const updateAdvertisement = asyncHandler(
         }
 
         let oldMedia = null;
+        let uploadedMedia = null;
 
         if (req.file) {
-            const uploadedMedia =
-                await uploadAdvertisementMedia(
-                    req.file.buffer,
-                    req.file.mimetype
-                );
-
             oldMedia = {
                 publicId: advertisement.mediaPublicId,
                 resourceType:
@@ -343,6 +334,11 @@ export const updateAdvertisement = asyncHandler(
                         : "image"
             };
 
+            uploadedMedia = await uploadAdvertisementMedia(
+                req.file.buffer,
+                req.file.mimetype
+            );
+
             advertisement.mediaUrl = uploadedMedia.secure_url;
             advertisement.mediaPublicId = uploadedMedia.public_id;
             advertisement.mediaType = getMediaType(
@@ -350,7 +346,18 @@ export const updateAdvertisement = asyncHandler(
             );
         }
 
-        await advertisement.save();
+        try {
+            await advertisement.save();
+        } catch (error) {
+            if (uploadedMedia) {
+                await deleteMedia(
+                    uploadedMedia.public_id,
+                    uploadedMedia.resource_type
+                );
+            }
+
+            throw error;
+        }
 
         if (oldMedia?.publicId) {
             await deleteMedia(
@@ -363,7 +370,9 @@ export const updateAdvertisement = asyncHandler(
             await Advertisement.findOne({
                 _id: advertisement._id,
                 restaurant: restaurantId
-            }).populate("createdBy", "name");
+            })
+                .populate("createdBy", "name")
+                .populate("createdBySuperAdmin", "name");
 
         return res.status(200).json({
             success: true,
@@ -374,7 +383,8 @@ export const updateAdvertisement = asyncHandler(
 );
 
 // --------------------------------------------------
-// DELETE ADVERTISEMENT
+// DELETE ADVERTISEMENT - LEGACY FUNCTION
+// Not exposed through Manager routes.
 // --------------------------------------------------
 
 export const deleteAdvertisement = asyncHandler(
@@ -396,14 +406,15 @@ export const deleteAdvertisement = asyncHandler(
             throw new Error("Advertisement not found.");
         }
 
+        const mediaPublicId = advertisement.mediaPublicId;
+        const mediaType = advertisement.mediaType;
+
         await advertisement.deleteOne();
 
-        if (advertisement.mediaPublicId) {
+        if (mediaPublicId) {
             await deleteMedia(
-                advertisement.mediaPublicId,
-                advertisement.mediaType === "video"
-                    ? "video"
-                    : "image"
+                mediaPublicId,
+                mediaType === "video" ? "video" : "image"
             );
         }
 

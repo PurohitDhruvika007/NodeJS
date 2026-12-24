@@ -15,14 +15,14 @@ const API_URL = (
 
 const ACTIVE_STATUSES = ["Pending", "Preparing", "Ready"];
 
-const restaurantId = new URLSearchParams(
-    window.location.search
-).get("restaurantId");
-
 const CustomerDisplay = () => {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
+    const restaurantId = new URLSearchParams(
+        window.location.search
+    ).get("restaurantId");
 
     const fetchOrders = useCallback(async (signal) => {
         if (!restaurantId) {
@@ -65,7 +65,7 @@ const CustomerDisplay = () => {
                 setLoading(false);
             }
         }
-    }, []);
+    }, [restaurantId]);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -111,7 +111,7 @@ const CustomerDisplay = () => {
     return (
         <main className="customer-display-page">
             <section className="customer-display-ad">
-                <AdvertisementDisplay />
+                <AdvertisementDisplay restaurantId={restaurantId} />
             </section>
 
             <section className="customer-display-orders">

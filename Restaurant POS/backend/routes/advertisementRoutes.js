@@ -1,3 +1,4 @@
+
 import express from "express";
 
 import {
@@ -5,14 +6,18 @@ import {
     getPublicAdvertisements
 } from "../controllers/advertisementController.js";
 
-import protect, {
-    authorizeRoles
-} from "../middleware/authMiddleware.js";
+import protect from "../middleware/authMiddleware.js";
+import authorizeRoles from "../middleware/roleMiddleware.js";
+import publicRestaurant from "../middleware/publicRestaurantMiddleware.js";
 
 const router = express.Router();
 
 // Public advertisements - Customer Display
-router.get("/public", getPublicAdvertisements);
+router.get(
+    "/public",
+    publicRestaurant,
+    getPublicAdvertisements
+);
 
 // Manager - View only advertisements
 router.get(

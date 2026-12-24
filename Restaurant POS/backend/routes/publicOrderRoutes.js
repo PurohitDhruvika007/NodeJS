@@ -6,6 +6,10 @@ import {
 } from "../controllers/publicOrderController.js";
 
 import {
+    savePublicSmsConsent
+} from "../controllers/publicSmsConsentController.js";
+
+import {
     createPublicOrderValidator
 } from "../validators/publicOrderValidator.js";
 
@@ -19,6 +23,11 @@ router.post(
     "/",
     createPublicOrderValidator,
     createPublicOrder
+);
+
+router.post(
+    "/sms-consent",
+    savePublicSmsConsent
 );
 
 export default router;

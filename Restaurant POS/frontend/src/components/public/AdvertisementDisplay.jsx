@@ -6,22 +6,37 @@ const API_URL = (
     import.meta.env.VITE_API_URL || "http://localhost:5000/api"
 ).replace(/\/$/, "");
 
-const AdvertisementDisplay = () => {
+const AdvertisementDisplay = ({ restaurantId }) => {
     const [advertisements, setAdvertisements] = useState([]);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
+        const controller = new AbortController();
+
         const fetchAdvertisements = async () => {
+            if (!restaurantId) {
+                setAdvertisements([]);
+                setLoading(false);
+                return;
+            }
+
             try {
+                setLoading(true);
+
                 const response = await fetch(
-                    `${API_URL}/advertisements/public`
+                    `${API_URL}/advertisements/public?restaurantId=${encodeURIComponent(
+                        restaurantId
+                    )}`,
+                    { signal: controller.signal }
                 );
 
                 const data = await response.json();
 
                 if (!response.ok) {
-                    throw new Error("Unable to load advertisements.");
+                    throw new Error(
+                        data.message || "Unable to load advertisements."
+                    );
                 }
 
                 const activeAds = (data.advertisements || []).filter(
@@ -29,15 +44,22 @@ const AdvertisementDisplay = () => {
                 );
 
                 setAdvertisements(activeAds);
+                setCurrentIndex(0);
             } catch (error) {
-                console.error("Advertisement error:", error);
+                if (error.name !== "AbortError") {
+                    console.error("Advertisement error:", error);
+                }
             } finally {
-                setLoading(false);
+                if (!controller.signal.aborted) {
+                    setLoading(false);
+                }
             }
         };
 
         fetchAdvertisements();
-    }, []);
+
+        return () => controller.abort();
+    }, [restaurantId]);
 
     useEffect(() => {
         if (advertisements.length <= 1) return;
