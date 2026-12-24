@@ -256,3 +256,44 @@
         padding: 15px;
     }
 }
+
+
+.sa-payments-verify-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 12px;
+    border: none;
+    border-radius: 6px;
+    background: #243b67;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.sa-payments-verify-btn:hover:not(:disabled) {
+    background: #182b50;
+}
+
+.sa-payments-verify-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.sa-payment-action-dash {
+    color: #999999;
+}
+
+.sa-payment-spin {
+    animation: sa-payment-rotation 1s linear infinite;
+}
+
+@keyframes sa-payment-rotation {
+    to {
+        transform: rotate(360deg);
+    }
+}

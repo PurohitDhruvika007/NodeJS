@@ -9,25 +9,21 @@ const notificationSchema = new mongoose.Schema(
             required: true,
             index: true
         },
-
         recipient: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             required: true
         },
-
         title: {
             type: String,
             required: true,
             trim: true
         },
-
         message: {
             type: String,
             required: true,
             trim: true
         },
-
         type: {
             type: String,
             enum: [
@@ -39,12 +35,14 @@ const notificationSchema = new mongoose.Schema(
             ],
             required: true
         },
-
         relatedId: {
             type: mongoose.Schema.Types.ObjectId,
             default: null
         },
-
+        dedupeKey: {
+            type: String,
+            default: undefined
+        },
         isRead: {
             type: Boolean,
             default: false
@@ -64,6 +62,14 @@ notificationSchema.index({
     restaurant: 1,
     createdAt: -1
 });
+
+notificationSchema.index(
+    { dedupeKey: 1 },
+    {
+        unique: true,
+        sparse: true
+    }
+);
 
 const Notification = mongoose.model(
     "Notification",

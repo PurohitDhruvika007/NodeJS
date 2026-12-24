@@ -350,3 +350,114 @@
         width: 100%;
     }
 }
+
+/* ==========================================
+   RENEWAL PLAN SELECTION
+========================================== */
+
+.subscription-plan-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.subscription-plan-option {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 150px;
+    padding: 20px;
+    border: 1px solid #e5e1eb;
+    border-radius: 11px;
+    background: #fff;
+    color: #342d49;
+    font-family: "Poppins", sans-serif;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.subscription-plan-option:hover {
+    border-color: #8875b7;
+}
+
+.subscription-plan-option.selected {
+    border: 2px solid #65518f;
+    background: #f8f6fc;
+    padding: 19px;
+}
+
+.subscription-plan-option-name {
+    color: #51466d;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.subscription-plan-option strong {
+    color: #302849;
+    font-size: 21px;
+    font-weight: 700;
+}
+
+.subscription-plan-option>span:not(.subscription-plan-option-name) {
+    color: #827b90;
+    font-size: 11px;
+}
+
+.subscription-plan-option small {
+    color: #918a9b;
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+.subscription-selected-plan-summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 25px;
+    padding: 16px 18px;
+    border: 1px solid #ebe5f5;
+    border-radius: 9px;
+    background: #f8f6fc;
+}
+
+.subscription-selected-plan-summary span {
+    color: #766795;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.subscription-selected-plan-summary strong {
+    color: #302849;
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.subscription-payment-submit-heading {
+    margin-top: 28px;
+}
+
+@media (max-width: 900px) {
+    .subscription-plan-options {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .subscription-plan-options {
+        grid-template-columns: 1fr;
+    }
+
+    .subscription-plan-option {
+        min-height: auto;
+    }
+
+    .subscription-selected-plan-summary {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+    }
+}

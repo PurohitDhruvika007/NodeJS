@@ -45,6 +45,11 @@ const superAdminNotificationSchema = new mongoose.Schema(
             default: null
         },
 
+        relatedId: {
+            type: mongoose.Schema.Types.ObjectId,
+            default: null
+        },
+
         createdBy: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "SuperAdmin",
@@ -56,10 +61,27 @@ const superAdminNotificationSchema = new mongoose.Schema(
     }
 );
 
+// Notification listing index
 superAdminNotificationSchema.index({
     isRead: 1,
     createdAt: -1
 });
+
+// Prevent repeated notifications for the same event.
+superAdminNotificationSchema.index(
+    {
+        restaurant: 1,
+        relatedId: 1,
+        type: 1,
+        title: 1
+    },
+    {
+        unique: true,
+        partialFilterExpression: {
+            relatedId: { $type: "objectId" }
+        }
+    }
+);
 
 const SuperAdminNotification = mongoose.model(
     "SuperAdminNotification",

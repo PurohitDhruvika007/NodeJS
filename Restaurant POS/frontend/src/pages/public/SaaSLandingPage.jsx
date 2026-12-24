@@ -1,7 +1,7 @@
-
 import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
+
 import {
     FaUtensils,
     FaChartLine,
@@ -102,8 +102,8 @@ function SaaSLandingPage() {
                     </span>
 
                     <span>
-                        <strong>Signature</strong>
-                        <small>Restaurant Management</small>
+                        <strong>RestroPro</strong>
+                        <small>Restaurant Management System</small>
                     </span>
                 </Link>
 
@@ -157,9 +157,11 @@ function SaaSLandingPage() {
                         <span>
                             <FaCheckCircle /> Easy to use
                         </span>
+
                         <span>
                             <FaClock /> 14 Days Free Trial
                         </span>
+
                         <span>
                             <FaCheckCircle /> All-in-one platform
                         </span>
@@ -174,6 +176,7 @@ function SaaSLandingPage() {
                                 <span className="saas-preview-dot"></span>
                                 <span className="saas-preview-dot"></span>
                             </div>
+
                             <span>Restaurant Overview</span>
                         </div>
 
@@ -198,6 +201,7 @@ function SaaSLandingPage() {
 
                             <div className="saas-preview-bottom">
                                 <FaChartLine />
+
                                 <div>
                                     <strong>Everything in one place</strong>
                                     <small>Simple restaurant operations</small>
@@ -206,6 +210,7 @@ function SaaSLandingPage() {
 
                             <div className="saas-preview-trial">
                                 <FaStar />
+
                                 <div>
                                     <strong>14 Days</strong>
                                     <small>Free Trial</small>
@@ -220,11 +225,13 @@ function SaaSLandingPage() {
             <section className="saas-features-section" id="features">
                 <div className="saas-section-heading">
                     <span>POWERFUL FEATURES</span>
+
                     <h2>
                         Everything Your Restaurant
                         <br />
                         Needs to Grow
                     </h2>
+
                     <p>
                         One platform to simplify restaurant operations
                         and help you manage your business efficiently.
@@ -249,11 +256,13 @@ function SaaSLandingPage() {
             <section className="saas-pricing-section" id="pricing">
                 <div className="saas-section-heading">
                     <span>SIMPLE & TRANSPARENT PRICING</span>
+
                     <h2>
                         Choose the Right Plan
                         <br />
                         for Your Restaurant
                     </h2>
+
                     <p>
                         Start with a 14-day free trial and choose a
                         subscription that works for your business.
@@ -321,6 +330,7 @@ function SaaSLandingPage() {
                                                 plan.currency
                                             )}
                                         </strong>
+
                                         <span>
                                             / {plan.durationMonths} months
                                         </span>
@@ -381,7 +391,7 @@ function SaaSLandingPage() {
 
                     <p>
                         From taking orders to managing your team,
-                        Signature brings your restaurant operations
+                        RestroPro brings your restaurant operations
                         together in a simple and organized workspace.
                     </p>
 
@@ -394,16 +404,20 @@ function SaaSLandingPage() {
                     <div className="saas-about-icon">
                         <FaShieldAlt />
                     </div>
+
                     <h3>Simple. Smart. Reliable.</h3>
-                    <p>Everything your restaurant needs in one place.</p>
+
+                    <p>
+                        Everything your restaurant needs in one place.
+                    </p>
                 </div>
             </section>
 
             {/* Footer */}
             <footer className="saas-footer">
                 <div className="saas-footer-brand">
-                    <strong>Signature</strong>
-                    <span>Restaurant Management</span>
+                    <strong>RestroPro</strong>
+                    <span>Restaurant Management System</span>
                 </div>
 
                 <div className="saas-footer-links">
@@ -412,7 +426,7 @@ function SaaSLandingPage() {
                     <Link to="/login">Sign In</Link>
                 </div>
 
-                <p>© 2026 Signature. All rights reserved.</p>
+                <p>© 2026 RestroPro. All rights reserved.</p>
             </footer>
 
             {/* Plan Details Modal */}
@@ -429,6 +443,7 @@ function SaaSLandingPage() {
                             type="button"
                             className="saas-modal-close"
                             onClick={() => setSelectedPlan(null)}
+                            aria-label="Close plan details"
                         >
                             <FaTimes />
                         </button>
@@ -446,6 +461,7 @@ function SaaSLandingPage() {
                                 selectedPlan.price,
                                 selectedPlan.currency
                             )}
+
                             <small>
                                 / {selectedPlan.durationMonths} months
                             </small>

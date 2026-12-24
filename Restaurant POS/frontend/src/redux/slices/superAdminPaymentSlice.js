@@ -7,6 +7,10 @@ const getErrorMessage = (error) =>
     error.message ||
     "Something went wrong.";
 
+// ==========================================
+// FETCH SUPER ADMIN PAYMENTS
+// ==========================================
+
 export const fetchSuperAdminPayments = createAsyncThunk(
     "superAdminPayments/fetchPayments",
     async (_, thunkAPI) => {
@@ -28,13 +32,51 @@ export const fetchSuperAdminPayments = createAsyncThunk(
     }
 );
 
+// ==========================================
+// VERIFY / UPDATE SUBSCRIPTION PAYMENT
+// ==========================================
+
+export const updateSuperAdminPaymentStatus = createAsyncThunk(
+    "superAdminPayments/updatePaymentStatus",
+    async ({ id, status }, thunkAPI) => {
+        try {
+            const response = await api.patch(
+                `/super-admin/payments/${id}/status`,
+                { status }
+            );
+
+            const data = response?.data?.data || response?.data || {};
+
+            return {
+                id,
+                status,
+                payment:
+                    data.payment ||
+                    data.subscriptionPayment ||
+                    data
+            };
+        } catch (error) {
+            return thunkAPI.rejectWithValue(getErrorMessage(error));
+        }
+    }
+);
+
+// ==========================================
+// INITIAL STATE
+// ==========================================
+
 const initialState = {
     payments: [],
     pagination: null,
     isLoading: false,
+    updatingPaymentId: null,
     error: null,
     message: ""
 };
+
+// ==========================================
+// SLICE
+// ==========================================
 
 const superAdminPaymentSlice = createSlice({
     name: "superAdminPayments",
@@ -54,6 +96,9 @@ const superAdminPaymentSlice = createSlice({
 
     extraReducers: (builder) => {
         builder
+
+            // FETCH PAYMENTS
+
             .addCase(fetchSuperAdminPayments.pending, (state) => {
                 state.isLoading = true;
                 state.error = null;
@@ -71,9 +116,52 @@ const superAdminPaymentSlice = createSlice({
                 state.isLoading = false;
                 state.error =
                     action.payload || "Unable to fetch payment records.";
+            })
+
+            // UPDATE PAYMENT STATUS
+
+            .addCase(updateSuperAdminPaymentStatus.pending, (state, action) => {
+                state.updatingPaymentId = action.meta.arg.id;
+                state.error = null;
+                state.message = "";
+            })
+
+            .addCase(updateSuperAdminPaymentStatus.fulfilled, (state, action) => {
+                state.updatingPaymentId = null;
+
+                const { id, status, payment } = action.payload;
+
+                const index = state.payments.findIndex(
+                    (item) => item._id === id
+                );
+
+                if (index !== -1) {
+                    state.payments[index] = {
+                        ...state.payments[index],
+                        ...(payment && typeof payment === "object"
+                            ? payment
+                            : {}),
+                        status
+                    };
+                }
+
+                state.message =
+                    status === "Success"
+                        ? "Payment verified successfully. Subscription access has been activated."
+                        : "Payment status updated successfully.";
+            })
+
+            .addCase(updateSuperAdminPaymentStatus.rejected, (state, action) => {
+                state.updatingPaymentId = null;
+                state.error =
+                    action.payload || "Unable to update payment status.";
             });
     }
 });
+
+// ==========================================
+// EXPORTS
+// ==========================================
 
 export const {
     clearSuperAdminPaymentError,

@@ -5,11 +5,14 @@ import {
     Search,
     RefreshCw,
     Receipt,
-    CreditCard
+    CreditCard,
+    CheckCircle2,
+    LoaderCircle
 } from "lucide-react";
 
 import {
     fetchSuperAdminPayments,
+    updateSuperAdminPaymentStatus,
     clearSuperAdminPaymentError,
     clearSuperAdminPaymentMessage
 } from "../../redux/slices/superAdminPaymentSlice";
@@ -22,6 +25,7 @@ const Payments = () => {
     const {
         payments,
         isLoading,
+        updatingPaymentId,
         error,
         message
     } = useSelector((state) => state.superAdminPayments);
@@ -43,11 +47,21 @@ const Payments = () => {
                 payment.restaurantName ||
                 "";
 
-            const paymentId = payment._id || "";
-            const method = payment.paymentMethod || payment.method || "";
+            const paymentId =
+                payment.paymentId ||
+                payment._id ||
+                "";
+
+            const method =
+                payment.paymentMethod ||
+                payment.method ||
+                "";
+
+            const transactionId = payment.transactionId || "";
 
             const searchText =
-                `${restaurantName} ${paymentId} ${method}`.toLowerCase();
+                `${restaurantName} ${paymentId} ${method} ${transactionId}`
+                    .toLowerCase();
 
             const matchesSearch = searchText.includes(
                 search.toLowerCase()
@@ -66,6 +80,49 @@ const Payments = () => {
         dispatch(clearSuperAdminPaymentError());
         dispatch(clearSuperAdminPaymentMessage());
         dispatch(fetchSuperAdminPayments());
+    };
+
+    const handleVerifyPayment = async (payment) => {
+        if (!payment?._id) {
+            return;
+        }
+
+        if (payment.status !== "Pending") {
+            return;
+        }
+
+        const restaurantName =
+            payment.restaurant?.restaurantName ||
+            payment.restaurant?.name ||
+            payment.restaurantName ||
+            "this restaurant";
+
+        const confirmed = window.confirm(
+            `Have you verified the actual payment for ${restaurantName}?\n\n` +
+            `Amount: ${formatAmount(payment.amount)}\n` +
+            `Transaction ID: ${payment.transactionId || "Not provided"}\n\n` +
+            `Confirming will activate the subscription if the backend verification succeeds.`
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        dispatch(clearSuperAdminPaymentError());
+        dispatch(clearSuperAdminPaymentMessage());
+
+        try {
+            await dispatch(
+                updateSuperAdminPaymentStatus({
+                    id: payment._id,
+                    status: "Success"
+                })
+            ).unwrap();
+
+            dispatch(fetchSuperAdminPayments());
+        } catch {
+            // Redux slice stores and displays the error.
+        }
     };
 
     const formatAmount = (amount) =>
@@ -94,7 +151,7 @@ const Payments = () => {
             return "success";
         }
 
-        if (["failed", "cancelled", "canceled"].includes(normalized)) {
+        if (["failed", "cancelled", "canceled", "refunded"].includes(normalized)) {
             return "failed";
         }
 
@@ -103,6 +160,9 @@ const Payments = () => {
 
     return (
         <div className="sa-payments-page">
+
+            {/* PAGE HEADING */}
+
             <div className="sa-payments-heading">
                 <div>
                     <h1>Payments</h1>
@@ -120,13 +180,15 @@ const Payments = () => {
                 </button>
             </div>
 
+            {/* SEARCH AND FILTER */}
+
             <div className="sa-payments-toolbar">
                 <div className="sa-payments-search">
                     <Search size={18} />
 
                     <input
                         type="text"
-                        placeholder="Search restaurant, payment ID..."
+                        placeholder="Search restaurant, payment ID, transaction ID..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                     />
@@ -143,8 +205,11 @@ const Payments = () => {
                     <option value="Pending">Pending</option>
                     <option value="Failed">Failed</option>
                     <option value="Cancelled">Cancelled</option>
+                    <option value="Refunded">Refunded</option>
                 </select>
             </div>
+
+            {/* ALERTS */}
 
             {error && (
                 <div className="sa-payments-alert error">
@@ -160,11 +225,13 @@ const Payments = () => {
                 </div>
             )}
 
+            {/* PAYMENT TABLE */}
+
             <div className="sa-payments-table-card">
                 <div className="sa-payments-table-heading">
                     <div>
                         <h3>Payment Transactions</h3>
-                        <p>All recorded transactions</p>
+                        <p>All recorded subscription transactions</p>
                     </div>
 
                     <span>{paymentList.length} payments</span>
@@ -189,8 +256,10 @@ const Payments = () => {
                                     <th>Restaurant</th>
                                     <th>Amount</th>
                                     <th>Payment Method</th>
+                                    <th>Transaction ID</th>
                                     <th>Transaction Date</th>
                                     <th>Status</th>
+                                    <th>Action</th>
                                 </tr>
                             </thead>
 
@@ -208,14 +277,20 @@ const Payments = () => {
                                     const paymentStatus =
                                         payment.status || "Pending";
 
+                                    const isUpdating =
+                                        updatingPaymentId === payment._id;
+
                                     return (
                                         <tr key={payment._id}>
                                             <td>
                                                 <div className="sa-payment-id">
                                                     <CreditCard size={15} />
-                                                    {payment._id
-                                                        ? `#${payment._id.slice(-8)}`
-                                                        : "—"}
+
+                                                    {payment.paymentId
+                                                        ? `#${payment.paymentId}`
+                                                        : payment._id
+                                                            ? `#${payment._id.slice(-8)}`
+                                                            : "—"}
                                                 </div>
                                             </td>
 
@@ -240,7 +315,12 @@ const Payments = () => {
                                             </td>
 
                                             <td>
+                                                {payment.transactionId || "—"}
+                                            </td>
+
+                                            <td>
                                                 {formatDate(
+                                                    payment.paidAt ||
                                                     payment.paymentDate ||
                                                     payment.createdAt
                                                 )}
@@ -254,6 +334,41 @@ const Payments = () => {
                                                 >
                                                     {paymentStatus}
                                                 </span>
+                                            </td>
+
+                                            <td>
+                                                {paymentStatus === "Pending" ? (
+                                                    <button
+                                                        type="button"
+                                                        className="sa-payments-verify-btn"
+                                                        onClick={() =>
+                                                            handleVerifyPayment(payment)
+                                                        }
+                                                        disabled={
+                                                            Boolean(updatingPaymentId) ||
+                                                            isUpdating
+                                                        }
+                                                    >
+                                                        {isUpdating ? (
+                                                            <>
+                                                                <LoaderCircle
+                                                                    size={15}
+                                                                    className="sa-payment-spin"
+                                                                />
+                                                                Verifying...
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <CheckCircle2 size={15} />
+                                                                Verify Payment
+                                                            </>
+                                                        )}
+                                                    </button>
+                                                ) : (
+                                                    <span className="sa-payment-action-dash">
+                                                        —
+                                                    </span>
+                                                )}
                                             </td>
                                         </tr>
                                     );

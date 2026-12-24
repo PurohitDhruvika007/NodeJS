@@ -1,4 +1,5 @@
 
+import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 
@@ -21,6 +22,8 @@ import {
     ROUTES,
     APP_CONFIG
 } from "../../utils/constants";
+
+import restaurantSettingsService from "../../services/restaurantSettingsService";
 
 import "./Sidebar.css";
 
@@ -52,7 +55,7 @@ const managerMenu = [
     },
     {
         title: "Kitchen",
-        path: "/manager/kitchen",
+        path: ROUTES.MANAGER_KITCHEN,
         icon: FaUtensils
     },
     {
@@ -125,6 +128,10 @@ function Sidebar({ isOpen = false, onClose }) {
         (state) => state.auth
     );
 
+    const [restaurantName, setRestaurantName] = useState(
+        APP_CONFIG.NAME
+    );
+
     const isManager = user?.role === USER_ROLES.MANAGER;
     const isEmployee = user?.role === USER_ROLES.EMPLOYEE;
     const isKitchen = user?.role === USER_ROLES.KITCHEN;
@@ -136,6 +143,40 @@ function Sidebar({ isOpen = false, onClose }) {
             : isKitchen
                 ? kitchenMenu
                 : [];
+
+    useEffect(() => {
+        let isMounted = true;
+
+        const loadRestaurantSettings = async () => {
+            try {
+                const settings =
+                    await restaurantSettingsService.getRestaurantSettings();
+
+                if (!isMounted) return;
+
+                const name = settings?.name?.trim();
+
+                setRestaurantName(name || APP_CONFIG.NAME);
+            } catch (error) {
+                if (!isMounted) return;
+
+                console.error(
+                    "Unable to load restaurant branding:",
+                    error
+                );
+
+                setRestaurantName(APP_CONFIG.NAME);
+            }
+        };
+
+        if (user) {
+            loadRestaurantSettings();
+        }
+
+        return () => {
+            isMounted = false;
+        };
+    }, [user]);
 
     const isMenuItemActive = (path) => {
         if (location.pathname === path) {
@@ -157,16 +198,16 @@ function Sidebar({ isOpen = false, onClose }) {
             )}
 
             <aside
-                className={`app-sidebar ${isOpen ? "sidebar-open" : ""}`}
+                className={`app-sidebar ${isOpen ? "sidebar-open" : ""
+                    }`}
             >
                 <div className="sidebar-brand">
-                    <div className="sidebar-brand-icon">
-                        S
-                    </div>
-
                     <div className="sidebar-brand-content">
-                        <h2>{APP_CONFIG.NAME}</h2>
-                        <span>{APP_CONFIG.TAGLINE}</span>
+                        <h2>{restaurantName}</h2>
+
+                        <span>
+                            {APP_CONFIG.TAGLINE}
+                        </span>
                     </div>
                 </div>
 
@@ -183,7 +224,9 @@ function Sidebar({ isOpen = false, onClose }) {
                     <div className="sidebar-menu">
                         {menuItems.map((item) => {
                             const Icon = item.icon;
-                            const isActive = isMenuItemActive(item.path);
+                            const isActive = isMenuItemActive(
+                                item.path
+                            );
 
                             return (
                                 <NavLink
@@ -194,10 +237,14 @@ function Sidebar({ isOpen = false, onClose }) {
                                     aria-current={
                                         isActive ? "page" : undefined
                                     }
-                                    className={`sidebar-link ${isActive ? "active" : ""}`}
+                                    className={`sidebar-link ${isActive ? "active" : ""
+                                        }`}
                                 >
                                     <Icon className="sidebar-link-icon" />
-                                    <span>{item.title}</span>
+
+                                    <span>
+                                        {item.title}
+                                    </span>
                                 </NavLink>
                             );
                         })}

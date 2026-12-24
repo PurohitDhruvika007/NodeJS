@@ -6,24 +6,21 @@ import User from "../models/User.js";
 import Restaurant from "../models/Restaurant.js";
 import Subscription from "../models/Subscription.js";
 
-// --------------------------------------------------
-// GET AUTHENTICATION TOKEN
-// --------------------------------------------------
+// ======================================================
+// GET AUTH TOKEN
+// ======================================================
 
 const getToken = (req) => {
-    return (
-        req.cookies?.token ||
-        (
-            req.headers.authorization?.startsWith("Bearer ")
-                ? req.headers.authorization.slice(7).trim()
-                : null
-        )
-    );
+    const bearerToken = req.headers.authorization?.startsWith("Bearer ")
+        ? req.headers.authorization.slice(7).trim()
+        : null;
+
+    return req.cookies?.token || bearerToken || null;
 };
 
-// --------------------------------------------------
+// ======================================================
 // AUTHENTICATE USER
-// --------------------------------------------------
+// ======================================================
 
 const authenticateUser = async (req, res) => {
     const token = getToken(req);
@@ -67,98 +64,146 @@ const authenticateUser = async (req, res) => {
     req.user = user;
 };
 
-// --------------------------------------------------
-// NORMAL ACCOUNT PROTECTION
-// --------------------------------------------------
+// ======================================================
+// ACCOUNT AUTHENTICATION
+// Use for login-independent account actions such as
+// subscription renewal and payment routes.
+// ======================================================
 
 export const protectAccount = asyncHandler(
     async (req, res, next) => {
         await authenticateUser(req, res);
-        next();
+        return next();
     }
 );
 
-// --------------------------------------------------
-// CHECK RESTAURANT SUBSCRIPTION
-// --------------------------------------------------
+// ======================================================
+// GET CURRENT RESTAURANT SUBSCRIPTION
+// ======================================================
 
-const checkRestaurantSubscription = async (restaurant) => {
+const getCurrentSubscription = async (restaurant) => {
+    if (!restaurant?._id) {
+        return null;
+    }
+
+    const restaurantId = restaurant._id;
+
+    // currentSubscription is an ObjectId reference.
+    // It is NOT assumed to be a populated subscription document.
+    let subscription = null;
+
+    const currentSubscriptionId =
+        restaurant.currentSubscription?._id ||
+        restaurant.currentSubscription;
+
+    if (currentSubscriptionId) {
+        subscription = await Subscription.findOne({
+            _id: currentSubscriptionId,
+            restaurant: restaurantId
+        });
+    }
+
     const now = new Date();
 
-    let subscription = restaurant.currentSubscription;
-
-    // Verify that the linked subscription belongs to this restaurant.
-    if (
-        subscription &&
-        subscription.restaurant?.toString() !==
-        restaurant._id.toString()
-    ) {
-        subscription = null;
-    }
-
-    // If currentSubscription is missing or invalid,
-    // search for the latest valid subscription.
-    if (
-        !subscription ||
-        !["Trial", "Active"].includes(subscription.status) ||
-        new Date(subscription.endDate) <= now
-    ) {
-        const latestActiveSubscription = await Subscription.findOne({
-            restaurant: restaurant._id,
-            status: {
-                $in: ["Trial", "Active"]
-            },
-            endDate: {
-                $gt: now
-            }
-        })
-            .sort({
-                createdAt: -1
-            });
-
-        if (latestActiveSubscription) {
-            subscription = latestActiveSubscription;
-
-            // Repair the restaurant's subscription reference.
-            if (
-                restaurant.currentSubscription?.toString() !==
-                subscription._id.toString()
-            ) {
-                restaurant.currentSubscription = subscription._id;
-                await restaurant.save();
-            }
+    const isValidSubscription = (item) => {
+        if (!item || !["Trial", "Active"].includes(item.status)) {
+            return false;
         }
+
+        const endDate = new Date(item.endDate);
+
+        return (
+            !Number.isNaN(endDate.getTime()) &&
+            endDate > now
+        );
+    };
+
+    // Keep the current subscription if it is valid.
+    if (isValidSubscription(subscription)) {
+        return subscription;
     }
 
-    // No active subscription found.
+    // If the current reference is missing, invalid, or expired,
+    // look for the latest valid subscription of this restaurant.
+    const latestValidSubscription = await Subscription.findOne({
+        restaurant: restaurantId,
+        status: {
+            $in: ["Trial", "Active"]
+        },
+        endDate: {
+            $gt: now
+        }
+    }).sort({
+        createdAt: -1
+    });
+
+    if (latestValidSubscription) {
+        // Repair the reference only when a different valid
+        // subscription is found.
+        if (
+            restaurant.currentSubscription?.toString() !==
+            latestValidSubscription._id.toString()
+        ) {
+            restaurant.currentSubscription =
+                latestValidSubscription._id;
+
+            await restaurant.save();
+        }
+
+        return latestValidSubscription;
+    }
+
+    // No valid subscription: return the latest record
+    // so the caller can identify the exact failure status.
+    return await Subscription.findOne({
+        restaurant: restaurantId
+    }).sort({
+        createdAt: -1
+    });
+};
+
+// ======================================================
+// CHECK RESTAURANT SUBSCRIPTION STATUS
+// ======================================================
+
+export const checkRestaurantSubscription = async (restaurant) => {
+    if (!restaurant?._id) {
+        return {
+            success: false,
+            code: "RESTAURANT_NOT_FOUND",
+            message: "Restaurant account not found."
+        };
+    }
+
+    const subscription = await getCurrentSubscription(restaurant);
+
     if (!subscription) {
-        const latestSubscription = await Subscription.findOne({
-            restaurant: restaurant._id
-        }).sort({
-            createdAt: -1
-        });
-
-        if (!latestSubscription) {
-            return {
-                success: false,
-                code: "SUBSCRIPTION_NOT_FOUND",
-                message: "No subscription found for this restaurant."
-            };
-        }
-
-        subscription = latestSubscription;
+        return {
+            success: false,
+            code: "SUBSCRIPTION_NOT_FOUND",
+            message: "No subscription found for this restaurant."
+        };
     }
 
+    const now = new Date();
     const endDate = new Date(subscription.endDate);
 
     if (
         !subscription.endDate ||
-        Number.isNaN(endDate.getTime()) ||
-        endDate <= now
+        Number.isNaN(endDate.getTime())
     ) {
-        if (
-            ["Trial", "Active"].includes(subscription.status)
-        ) {
+        return {
+            success: false,
+            code: "INVALID_SUBSCRIPTION_DATE",
+            message: "Subscription end date is invalid.",
+            subscriptionStatus: subscription.status,
+            subscriptionId: subscription._id
+        };
+    }
+
+    // Expired subscription
+    if (endDate <= now) {
+        if (["Trial", "Active"].includes(subscription.status)) {
             subscription.status = "Expired";
             await subscription.save();
         }
@@ -166,40 +211,59 @@ const checkRestaurantSubscription = async (restaurant) => {
         return {
             success: false,
             code: "SUBSCRIPTION_EXPIRED",
-            message: "Your subscription has expired. Please complete payment to continue.",
-            subscriptionStatus: subscription.status,
+            message: "Your subscription has expired. Please renew your subscription to continue.",
+            subscriptionStatus: "Expired",
+            subscriptionId: subscription._id,
             endDate: subscription.endDate
         };
     }
 
+    // Suspended, cancelled, pending or other inactive states
     if (!["Trial", "Active"].includes(subscription.status)) {
         return {
             success: false,
             code: "SUBSCRIPTION_INACTIVE",
             message: "Your subscription is not active. Please contact the administrator.",
             subscriptionStatus: subscription.status,
+            subscriptionId: subscription._id,
             endDate: subscription.endDate
         };
     }
 
     return {
         success: true,
+        code: "SUBSCRIPTION_ACTIVE",
+        message: "Subscription is valid.",
+        subscriptionStatus: subscription.status,
+        subscriptionId: subscription._id,
+        endDate: subscription.endDate,
         subscription
     };
 };
 
-// --------------------------------------------------
-// PROTECT POS ROUTES
-// --------------------------------------------------
+// ======================================================
+// COMPATIBILITY EXPORT
+// Your authController currently imports this name.
+// ======================================================
+
+export const getRestaurantSubscriptionStatus =
+    checkRestaurantSubscription;
+
+// ======================================================
+// PROTECT RESTAURANT POS ROUTES
+// ======================================================
 
 const protect = asyncHandler(async (req, res, next) => {
     await authenticateUser(req, res);
 
     const user = req.user;
 
-    // Preserve existing legacy account behaviour.
     if (!user.restaurant) {
-        return next();
+        return res.status(403).json({
+            success: false,
+            code: "RESTAURANT_NOT_LINKED",
+            message: "Your account is not linked to a restaurant."
+        });
     }
 
     const restaurantId =
@@ -215,6 +279,7 @@ const protect = asyncHandler(async (req, res, next) => {
         });
     }
 
+    // Block suspended or manually inactive restaurants.
     if (
         !restaurant.isActive ||
         ["Suspended", "Inactive"].includes(restaurant.status)
@@ -226,6 +291,18 @@ const protect = asyncHandler(async (req, res, next) => {
         });
     }
 
+    if (
+        restaurant.status &&
+        restaurant.status !== "Active"
+    ) {
+        return res.status(403).json({
+            success: false,
+            code: "RESTAURANT_NOT_ACTIVE",
+            message: "Your restaurant account is not active."
+        });
+    }
+
+    // Check subscription before allowing POS access.
     const subscriptionResult =
         await checkRestaurantSubscription(restaurant);
 
@@ -237,15 +314,18 @@ const protect = asyncHandler(async (req, res, next) => {
         });
     }
 
-    // Keep the authenticated tenant context available.
+    // Attach tenant context for controllers.
     req.restaurant = restaurant;
+    req.subscription = subscriptionResult.subscription;
 
-    next();
+    return next();
 });
 
-// --------------------------------------------------
+// ======================================================
 // OPTIONAL AUTHENTICATION
-// --------------------------------------------------
+// Public menu and public ordering routes can use this.
+// Invalid optional tokens must not block public access.
+// ======================================================
 
 export const optionalProtect = asyncHandler(
     async (req, res, next) => {
@@ -274,15 +354,15 @@ export const optionalProtect = asyncHandler(
                 }
             }
         } catch {
-            // Invalid optional tokens do not block public routes.
+            // Ignore invalid tokens on optional-auth routes.
         }
 
-        next();
+        return next();
     }
 );
 
-// --------------------------------------------------
+// ======================================================
 // DEFAULT EXPORT
-// --------------------------------------------------
+// ======================================================
 
 export default protect;

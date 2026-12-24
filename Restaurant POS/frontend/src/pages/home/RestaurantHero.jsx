@@ -1,266 +1,556 @@
 
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
     FaArrowRight,
+    FaChartLine,
+    FaCheck,
     FaClock,
-    FaMapMarkerAlt,
-    FaPhoneAlt,
-    FaUtensils
+    FaClipboardList,
+    FaCreditCard,
+    FaUsers,
+    FaUtensils,
+    FaTable,
+    FaLayerGroup,
+    FaShieldAlt,
+    FaBolt
 } from "react-icons/fa";
-
-import restaurantSettingsService from "../../services/restaurantSettingsService";
-
-import heroImage from "../../assets/hero.png";
 
 import "./RestaurantHero.css";
 
+const plans = [
+    {
+        name: "3 Months Plan",
+        description: "Restaurant POS subscription for 3 months.",
+        price: "999",
+        duration: "3 months",
+        users: "Up to 10 users",
+        features: [
+            "Restaurant POS access",
+            "Order management",
+            "Table management",
+            "Employee management"
+        ]
+    },
+    {
+        name: "6 Months Plan",
+        description: "Restaurant POS subscription for 6 months.",
+        price: "1,799",
+        duration: "6 months",
+        users: "Up to 20 users",
+        popular: true,
+        features: [
+            "Restaurant POS access",
+            "Order management",
+            "Table management",
+            "Employee management"
+        ]
+    },
+    {
+        name: "1 Year Plan",
+        description: "Restaurant POS subscription for 1 year.",
+        price: "2,999",
+        duration: "12 months",
+        users: "Up to 50 users",
+        bestValue: true,
+        features: [
+            "Restaurant POS access",
+            "Order management",
+            "Table management",
+            "Employee management"
+        ]
+    }
+];
+
+const features = [
+    {
+        icon: <FaClipboardList />,
+        title: "Order Management",
+        description:
+            "Manage dine-in, takeaway and online orders from a centralized system."
+    },
+    {
+        icon: <FaChartLine />,
+        title: "Reports & Analytics",
+        description:
+            "Understand your restaurant performance with organized business reports."
+    },
+    {
+        icon: <FaUsers />,
+        title: "Staff Management",
+        description:
+            "Manage employee access and restaurant operations with role-based controls."
+    },
+    {
+        icon: <FaLayerGroup />,
+        title: "Centralized Management",
+        description:
+            "Keep your important restaurant activities connected in one place."
+    }
+];
+
 function RestaurantHero() {
-    const [restaurant, setRestaurant] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-
-    useEffect(() => {
-        const fetchRestaurant = async () => {
-            try {
-                setLoading(true);
-                setError("");
-
-                const data =
-                    await restaurantSettingsService.getRestaurantSettings();
-
-                setRestaurant(data);
-            } catch (err) {
-                setError(
-                    err.response?.data?.message ||
-                    "Unable to load restaurant information."
-                );
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchRestaurant();
-    }, []);
-
-    const restaurantName =
-        restaurant?.name || "Signature";
-
-    const operatingDays =
-        restaurant?.operatingDays || [];
-
-    const formatDays = (days) => {
-        if (!days.length) return "Not configured";
-
-        if (days.length === 7) return "Every day";
-
-        return days.join(", ");
-    };
-
-    const formatTime = (time) => {
-        if (!time) return "Not configured";
-
-        const [hours, minutes] = time.split(":");
-
-        const date = new Date();
-        date.setHours(Number(hours), Number(minutes), 0, 0);
-
-        return date.toLocaleTimeString("en-IN", {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: true
-        });
-    };
-
-    const getTimingText = () => {
-        if (!restaurant?.openTime || !restaurant?.closeTime) {
-            return "Timings not configured";
-        }
-
-        return `${formatTime(restaurant.openTime)} - ${formatTime(
-            restaurant.closeTime
-        )}`;
-    };
-
     return (
-        <main className="restaurant-hero-page">
-            <header className="restaurant-hero-header">
-                <Link to="/" className="restaurant-brand">
-                    {restaurant?.logo ? (
-                        <img
-                            src={restaurant.logo}
-                            alt={`${restaurantName} logo`}
-                            className="restaurant-brand-logo"
-                        />
-                    ) : (
-                        <div className="restaurant-brand-icon">
+        <main className="restropro-page">
+
+            {/* NAVBAR */}
+
+            <header className="restropro-navbar">
+                <div className="restropro-nav-container">
+
+                    <Link to="/" className="restropro-brand">
+                        <div className="restropro-brand-icon">
                             <FaUtensils />
                         </div>
-                    )}
 
-                    <div>
-                        <h2>{restaurantName}</h2>
-                        <span>Where Taste Becomes Art</span>
-                    </div>
-                </Link>
+                        <div className="restropro-brand-text">
+                            <h2>RestroPro</h2>
+                            <span>Restaurant Management</span>
+                        </div>
+                    </Link>
 
-                <Link
-                    to="/login"
-                    className="restaurant-header-login"
-                >
-                    Sign In
-                </Link>
-            </header>
+                    <nav className="restropro-navigation">
+                        <a href="#features">Features</a>
+                        <a href="#pricing">Pricing</a>
+                        <a href="#about">About</a>
+                    </nav>
 
-            <section className="restaurant-hero-main">
-                <div className="restaurant-hero-content">
-                    <span className="restaurant-hero-eyebrow">
-                        <span className="restaurant-eyebrow-line"></span>
-                        WELCOME TO {restaurantName.toUpperCase()}
-                    </span>
-
-                    <h1>
-                        Experience
-                        <br />
-                        <span>Exceptional Taste.</span>
-                    </h1>
-
-                    <p className="restaurant-hero-description">
-                        Discover a place where delicious food,
-                        memorable moments and exceptional hospitality
-                        come together.
-                    </p>
-
-                    <div className="restaurant-hero-actions">
+                    <div className="restropro-nav-actions">
                         <Link
                             to="/login"
-                            className="restaurant-enter-button"
+                            className="restropro-signin"
                         >
-                            Enter Restaurant
-                            <FaArrowRight />
+                            Sign In
                         </Link>
 
                         <a
-                            href="#restaurant-information"
-                            className="restaurant-explore-button"
+                            href="#pricing"
+                            className="restropro-get-started"
                         >
-                            Explore Details
+                            Get Started
+                            <FaArrowRight />
                         </a>
                     </div>
 
-                    <div className="restaurant-hero-divider"></div>
-
-                    <div
-                        className="restaurant-hero-contact"
-                        id="restaurant-information"
-                    >
-                        <div className="restaurant-contact-item">
-                            <FaClock />
-                            <div>
-                                <span>Opening Hours</span>
-                                <strong>{getTimingText()}</strong>
-                            </div>
-                        </div>
-
-                        <div className="restaurant-contact-item">
-                            <FaMapMarkerAlt />
-                            <div>
-                                <span>Our Location</span>
-                                <strong>
-                                    {restaurant?.address || "Address not configured"}
-                                </strong>
-                            </div>
-                        </div>
-
-                        <div className="restaurant-contact-item">
-                            <FaPhoneAlt />
-                            <div>
-                                <span>Contact Us</span>
-                                <strong>
-                                    {restaurant?.phone || "Phone not configured"}
-                                </strong>
-                            </div>
-                        </div>
-                    </div>
                 </div>
+            </header>
 
-                <div className="restaurant-hero-visual">
-                    <div className="restaurant-hero-image-frame">
-                        <img
-                            src={heroImage}
-                            alt="Restaurant dining experience"
-                        />
+            {/* HERO SECTION */}
+
+            <section className="restropro-hero">
+                <div className="restropro-hero-container">
+
+                    <div className="restropro-hero-content">
+
+                        <span className="restropro-eyebrow">
+                            <span></span>
+                            SMART RESTAURANT MANAGEMENT
+                        </span>
+
+                        <h1>
+                            Run Your Restaurant
+                            <br />
+                            <span>Smarter & Faster.</span>
+                        </h1>
+
+                        <p>
+                            Manage orders, tables, payments, staff and
+                            your restaurant operations from one simple
+                            platform. Focus on serving great food while
+                            we simplify your daily management.
+                        </p>
+
+                        <div className="restropro-hero-actions">
+
+                            <a
+                                href="#pricing"
+                                className="restropro-primary-button"
+                            >
+                                Explore Plans
+                                <FaArrowRight />
+                            </a>
+
+                            <Link
+                                to="/login"
+                                className="restropro-secondary-button"
+                            >
+                                Existing Restaurant? Sign In
+                            </Link>
+
+                        </div>
+
+                        <div className="restropro-trust-points">
+                            <div>
+                                <FaCheck />
+                                <span>Easy to use</span>
+                            </div>
+
+                            <div>
+                                <FaCheck />
+                                <span>14 Days Free Trial</span>
+                            </div>
+
+                            <div>
+                                <FaCheck />
+                                <span>All-in-one platform</span>
+                            </div>
+                        </div>
+
                     </div>
 
-                    <div className="restaurant-hero-image-label">
-                        <span>THE ART OF DINING</span>
-                        <strong>Made with passion.</strong>
+                    {/* DASHBOARD PREVIEW */}
+
+                    <div className="restropro-dashboard-area">
+
+                        <div className="restropro-dashboard-decoration"></div>
+
+                        <div className="restropro-dashboard">
+
+                            <div className="restropro-dashboard-topbar">
+                                <div className="restropro-dashboard-brand">
+                                    <div>
+                                        <FaUtensils />
+                                    </div>
+                                    <strong>Restaurant Overview</strong>
+                                </div>
+
+                                <span className="restropro-dashboard-status">
+                                    <i></i>
+                                    Active
+                                </span>
+                            </div>
+
+                            <div className="restropro-dashboard-welcome">
+                                <div>
+                                    <span>RESTAURANT DASHBOARD</span>
+                                    <h3>Welcome Back!</h3>
+                                </div>
+
+                                <div className="restropro-dashboard-avatar">
+                                    RP
+                                </div>
+                            </div>
+
+                            <div className="restropro-dashboard-stats">
+
+                                <div className="restropro-stat-card">
+                                    <div className="restropro-stat-icon orders">
+                                        <FaClipboardList />
+                                    </div>
+                                    <span>Orders</span>
+                                    <strong>Manage</strong>
+                                    <small>Track every order</small>
+                                </div>
+
+                                <div className="restropro-stat-card">
+                                    <div className="restropro-stat-icon tables">
+                                        <FaTable />
+                                    </div>
+                                    <span>Tables</span>
+                                    <strong>Organize</strong>
+                                    <small>Manage seating</small>
+                                </div>
+
+                            </div>
+
+                            <div className="restropro-dashboard-bottom">
+
+                                <div className="restropro-dashboard-bottom-icon">
+                                    <FaLayerGroup />
+                                </div>
+
+                                <div>
+                                    <strong>Everything in one place</strong>
+                                    <span>Simple restaurant operations</span>
+                                </div>
+
+                                <FaArrowRight className="restropro-dashboard-arrow" />
+
+                            </div>
+
+                        </div>
+
+                        <div className="restropro-trial-card">
+                            <div className="restropro-trial-icon">
+                                <FaClock />
+                            </div>
+
+                            <div>
+                                <strong>14 Days</strong>
+                                <span>Free Trial</span>
+                            </div>
+                        </div>
+
                     </div>
 
-                    <div className="restaurant-hero-decoration"></div>
                 </div>
             </section>
 
-            <section className="restaurant-information-section">
-                <div className="restaurant-information-heading">
-                    <span>PLAN YOUR VISIT</span>
-                    <h2>Restaurant Information</h2>
-                </div>
+            {/* FEATURES */}
 
-                <div className="restaurant-information-grid">
-                    <div className="restaurant-information-card">
-                        <FaClock />
-                        <h3>Opening Hours</h3>
-                        <p>{getTimingText()}</p>
+            <section
+                className="restropro-features"
+                id="features"
+            >
+                <div className="restropro-section-container">
+
+                    <div className="restropro-section-heading">
+                        <span>POWERFUL FEATURES</span>
+
+                        <h2>
+                            Everything Your Restaurant
+                            <br />
+                            Needs to Grow
+                        </h2>
+
+                        <p>
+                            One platform to simplify restaurant operations
+                            and help you manage your business efficiently.
+                        </p>
                     </div>
 
-                    <div className="restaurant-information-card">
-                        <FaUtensils />
-                        <h3>Operating Days</h3>
-                        <p>{formatDays(operatingDays)}</p>
+                    <div className="restropro-feature-grid">
+
+                        {features.map((feature, index) => (
+                            <article
+                                className="restropro-feature-card"
+                                key={feature.title}
+                            >
+                                <div className="restropro-feature-icon">
+                                    {feature.icon}
+                                </div>
+
+                                <span className="restropro-feature-number">
+                                    0{index + 1}
+                                </span>
+
+                                <h3>{feature.title}</h3>
+
+                                <p>{feature.description}</p>
+
+                                <div className="restropro-feature-line"></div>
+                            </article>
+                        ))}
+
                     </div>
 
-                    <div className="restaurant-information-card">
-                        <FaMapMarkerAlt />
-                        <h3>Address</h3>
-                        <p>{restaurant?.address || "Not configured"}</p>
-                    </div>
-
-                    <div className="restaurant-information-card">
-                        <FaPhoneAlt />
-                        <h3>Contact</h3>
-                        <p>{restaurant?.phone || "Not configured"}</p>
-                    </div>
                 </div>
             </section>
 
-            {loading && (
-                <div className="restaurant-hero-loading">
-                    Loading restaurant information...
+            {/* PRICING */}
+
+            <section
+                className="restropro-pricing"
+                id="pricing"
+            >
+                <div className="restropro-section-container">
+
+                    <div className="restropro-section-heading">
+                        <span>SIMPLE & TRANSPARENT PRICING</span>
+
+                        <h2>
+                            Choose the Right Plan
+                            <br />
+                            for Your Restaurant
+                        </h2>
+
+                        <p>
+                            Start with a 14-day free trial and choose a
+                            subscription that works for your business.
+                        </p>
+                    </div>
+
+                    <div className="restropro-pricing-grid">
+
+                        {plans.map((plan) => (
+                            <article
+                                className={`restropro-plan-card ${plan.popular ? "popular-plan" : ""
+                                    }`}
+                                key={plan.name}
+                            >
+
+                                {plan.popular && (
+                                    <div className="restropro-plan-badge">
+                                        MOST POPULAR
+                                    </div>
+                                )}
+
+                                {plan.bestValue && (
+                                    <div className="restropro-plan-badge best-value">
+                                        BEST VALUE
+                                    </div>
+                                )}
+
+                                <div className="restropro-plan-content">
+
+                                    <div className="restropro-plan-icon">
+                                        <FaCreditCard />
+                                    </div>
+
+                                    <h3>{plan.name}</h3>
+
+                                    <p className="restropro-plan-description">
+                                        {plan.description}
+                                    </p>
+
+                                    <div className="restropro-plan-price">
+                                        <strong>₹{plan.price}</strong>
+                                        <span>/ {plan.duration}</span>
+                                    </div>
+
+                                    <div className="restropro-trial-included">
+                                        <FaCheck />
+                                        Includes 14 Days Free Trial
+                                    </div>
+
+                                    <div className="restropro-plan-users">
+                                        <FaUsers />
+                                        {plan.users}
+                                    </div>
+
+                                    <div className="restropro-plan-divider"></div>
+
+                                    <ul className="restropro-plan-features">
+                                        {plan.features.map((feature) => (
+                                            <li key={feature}>
+                                                <FaCheck />
+                                                {feature}
+                                            </li>
+                                        ))}
+                                    </ul>
+
+                                    <Link
+                                        to="/login"
+                                        className={`restropro-plan-button ${plan.popular
+                                                ? "featured-plan-button"
+                                                : ""
+                                            }`}
+                                    >
+                                        See All Features
+                                        <FaArrowRight />
+                                    </Link>
+
+                                    <Link
+                                        to="/login"
+                                        className="restropro-free-trial-link"
+                                    >
+                                        Try This for Free
+                                    </Link>
+
+                                </div>
+
+                            </article>
+                        ))}
+
+                    </div>
+
+                    <p className="restropro-pricing-note">
+                        All plans include access to the RestroPro
+                        restaurant management platform.
+                    </p>
+
                 </div>
-            )}
+            </section>
 
-            {error && (
-                <div className="restaurant-hero-error" role="alert">
-                    {error}
-                    <button
-                        type="button"
-                        onClick={() => window.location.reload()}
-                    >
-                        Retry
-                    </button>
+            {/* ABOUT */}
+
+            <section
+                className="restropro-about"
+                id="about"
+            >
+                <div className="restropro-about-container">
+
+                    <div className="restropro-about-content">
+
+                        <span className="restropro-about-eyebrow">
+                            BUILT FOR RESTAURANTS
+                        </span>
+
+                        <h2>
+                            Spend Less Time Managing.
+                            <br />
+                            <span>More Time Growing.</span>
+                        </h2>
+
+                        <p>
+                            From taking orders to managing your team,
+                            RestroPro brings your restaurant operations
+                            together in a simple and organized workspace.
+                        </p>
+
+                        <Link
+                            to="/login"
+                            className="restropro-about-button"
+                        >
+                            Find Your Plans
+                            <FaArrowRight />
+                        </Link>
+
+                    </div>
+
+                    <div className="restropro-about-visual">
+
+                        <div className="restropro-about-circle">
+                            <FaUtensils />
+                        </div>
+
+                        <div className="restropro-about-floating-card">
+                            <div>
+                                <FaShieldAlt />
+                            </div>
+
+                            <strong>Simple. Smart. Reliable.</strong>
+                            <span>
+                                Everything your restaurant needs in one place.
+                            </span>
+                        </div>
+
+                        <div className="restropro-about-decoration"></div>
+
+                    </div>
+
                 </div>
-            )}
+            </section>
 
-            <footer className="restaurant-hero-footer">
-                <p>
-                    © {new Date().getFullYear()} {restaurantName}.
-                    All rights reserved.
-                </p>
+            {/* FOOTER */}
 
-                <span>Where Taste Becomes Art</span>
+            <footer className="restropro-footer">
+
+                <div className="restropro-footer-main">
+
+                    <Link to="/" className="restropro-footer-brand">
+                        <div className="restropro-brand-icon">
+                            <FaUtensils />
+                        </div>
+
+                        <div>
+                            <h3>RestroPro</h3>
+                            <span>Restaurant Management</span>
+                        </div>
+                    </Link>
+
+                    <div className="restropro-footer-links">
+                        <a href="#features">Features</a>
+                        <a href="#pricing">Pricing</a>
+                        <a href="#about">About</a>
+                        <Link to="/login">Sign In</Link>
+                    </div>
+
+                </div>
+
+                <div className="restropro-footer-bottom">
+                    <p>
+                        © {new Date().getFullYear()} RestroPro.
+                        All rights reserved.
+                    </p>
+
+                    <span>
+                        Restaurant Management System
+                    </span>
+                </div>
+
             </footer>
+
         </main>
     );
 }

@@ -6,7 +6,11 @@ import Subscription from "../models/Subscription.js";
 import SubscriptionPlan from "../models/SubscriptionPlan.js";
 import Restaurant from "../models/Restaurant.js";
 
-const calculateEndDate = (startDate, durationMonths, trialDays) => {
+// ======================================================
+// DATE CALCULATION
+// ======================================================
+
+const calculateEndDate = (startDate, durationMonths, trialDays = 0) => {
     const endDate = new Date(startDate);
 
     if (trialDays > 0) {
@@ -17,7 +21,7 @@ const calculateEndDate = (startDate, durationMonths, trialDays) => {
     const originalDay = endDate.getDate();
 
     endDate.setDate(1);
-    endDate.setMonth(endDate.getMonth() + durationMonths);
+    endDate.setMonth(endDate.getMonth() + Number(durationMonths));
 
     const lastDayOfMonth = new Date(
         endDate.getFullYear(),
@@ -30,6 +34,12 @@ const calculateEndDate = (startDate, durationMonths, trialDays) => {
     return endDate;
 };
 
+// ======================================================
+// SYNC RESTAURANT STATUS
+// Expiry does not deactivate the restaurant account.
+// POS access is controlled by subscription middleware.
+// ======================================================
+
 const syncRestaurantStatus = async (restaurant, subscription) => {
     if (!restaurant || !subscription) return;
 
@@ -41,38 +51,44 @@ const syncRestaurantStatus = async (restaurant, subscription) => {
 
     const now = new Date();
 
-    if (
-        ["Active", "Trial"].includes(subscription.status) &&
+    if (subscription.status === "Suspended") {
+        restaurant.status = "Suspended";
+        restaurant.isActive = false;
+    } else if (
+        ["Trial", "Active"].includes(subscription.status) &&
         subscription.endDate > now &&
         ["Paid", "Not Required"].includes(subscription.paymentStatus)
     ) {
         restaurant.status = "Active";
         restaurant.isActive = true;
-    } else if (subscription.status === "Suspended") {
-        restaurant.status = "Suspended";
-        restaurant.isActive = false;
     } else if (
-        subscription.status === "Expired" ||
-        subscription.status === "Cancelled" ||
+        ["Expired", "Cancelled"].includes(subscription.status) ||
         subscription.endDate <= now
     ) {
-        restaurant.status = "Inactive";
-        restaurant.isActive = false;
-
-        if (subscription.endDate <= now) {
+        if (subscription.endDate <= now &&
+            ["Trial", "Active"].includes(subscription.status)) {
             subscription.status = "Expired";
             await subscription.save();
         }
+
+        // Keep restaurant account available for Manager renewal login.
+        // Subscription middleware will block POS access.
+        restaurant.status = "Active";
+        restaurant.isActive = true;
     } else {
-        restaurant.status = "Pending";
-        restaurant.isActive = false;
+        // Pending payment: Manager must be able to log in and pay.
+        restaurant.status = "Active";
+        restaurant.isActive = true;
     }
 
     await restaurant.save();
 };
 
-// @desc Get all subscriptions
-// @route GET /api/super-admin/subscriptions
+// ======================================================
+// GET ALL SUBSCRIPTIONS
+// GET /api/super-admin/subscriptions
+// ======================================================
+
 export const getAllSubscriptions = asyncHandler(async (req, res) => {
     const page = Math.max(1, Number(req.query.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 10));
@@ -96,7 +112,7 @@ export const getAllSubscriptions = asyncHandler(async (req, res) => {
     const [subscriptions, total] = await Promise.all([
         Subscription.find(filter)
             .populate("restaurant", "restaurantName email phone")
-            .populate("plan", "name durationMonths trialDays price")
+            .populate("plan", "name durationMonths trialDays price currency")
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit)
@@ -117,8 +133,11 @@ export const getAllSubscriptions = asyncHandler(async (req, res) => {
     });
 });
 
-// @desc Get subscription details
-// @route GET /api/super-admin/subscriptions/:id
+// ======================================================
+// GET SUBSCRIPTION DETAILS
+// GET /api/super-admin/subscriptions/:id
+// ======================================================
+
 export const getSubscriptionById = asyncHandler(async (req, res) => {
     const { id } = req.params;
 
@@ -143,8 +162,11 @@ export const getSubscriptionById = asyncHandler(async (req, res) => {
     });
 });
 
-// @desc Create subscription
-// @route POST /api/super-admin/subscriptions
+// ======================================================
+// CREATE SUBSCRIPTION
+// POST /api/super-admin/subscriptions
+// ======================================================
+
 export const createSubscription = asyncHandler(async (req, res) => {
     const { restaurantId, planId } = req.body;
 
@@ -181,10 +203,18 @@ export const createSubscription = asyncHandler(async (req, res) => {
 
     if (
         !plan.isTrialPlan &&
-        (!Number.isInteger(plan.durationMonths) || plan.durationMonths <= 0)
+        (![3, 6, 12].includes(Number(plan.durationMonths)))
     ) {
         res.status(400);
-        throw new Error("Paid plan must have a valid duration.");
+        throw new Error("Paid plan must have a valid 3, 6 or 12 month duration.");
+    }
+
+    if (
+        !plan.isTrialPlan &&
+        (!Number.isFinite(Number(plan.price)) || Number(plan.price) <= 0)
+    ) {
+        res.status(400);
+        throw new Error("Paid plan must have a valid price.");
     }
 
     const now = new Date();
@@ -219,7 +249,7 @@ export const createSubscription = asyncHandler(async (req, res) => {
         endDate,
         status: isTrial ? "Trial" : "Pending",
         amount: plan.price,
-        currency: plan.currency,
+        currency: plan.currency || "INR",
         paymentStatus: isTrial ? "Not Required" : "Pending",
         createdBy: req.superAdmin._id
     });
@@ -232,8 +262,9 @@ export const createSubscription = asyncHandler(async (req, res) => {
         restaurant.trialStartDate = startDate;
         restaurant.trialEndDate = endDate;
     } else {
-        restaurant.status = "Pending";
-        restaurant.isActive = false;
+        // Keep the account available for Manager payment login.
+        restaurant.status = "Active";
+        restaurant.isActive = true;
     }
 
     await restaurant.save();
@@ -247,8 +278,11 @@ export const createSubscription = asyncHandler(async (req, res) => {
     });
 });
 
-// @desc Cancel subscription
-// @route PATCH /api/super-admin/subscriptions/:id/cancel
+// ======================================================
+// CANCEL SUBSCRIPTION
+// PATCH /api/super-admin/subscriptions/:id/cancel
+// ======================================================
+
 export const cancelSubscription = asyncHandler(async (req, res) => {
     const { id } = req.params;
     const { reason } = req.body;
@@ -289,8 +323,11 @@ export const cancelSubscription = asyncHandler(async (req, res) => {
     });
 });
 
-// @desc Update subscription status
-// @route PATCH /api/super-admin/subscriptions/:id/status
+// ======================================================
+// UPDATE SUBSCRIPTION STATUS
+// PATCH /api/super-admin/subscriptions/:id/status
+// ======================================================
+
 export const updateSubscriptionStatus = asyncHandler(async (req, res) => {
     const { id } = req.params;
     const { status } = req.body;
@@ -360,6 +397,10 @@ export const updateSubscriptionStatus = asyncHandler(async (req, res) => {
 
     if (status === "Cancelled" && !subscription.cancelledAt) {
         subscription.cancelledAt = new Date();
+    }
+
+    if (status !== "Cancelled") {
+        subscription.cancelledAt = null;
     }
 
     await subscription.save();

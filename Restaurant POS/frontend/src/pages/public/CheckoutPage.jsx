@@ -1,14 +1,15 @@
-
 import { useEffect, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate, useParams } from "react-router-dom";
+
 import {
     FaArrowLeft,
     FaArrowRight,
     FaCheckCircle,
     FaClock,
     FaShieldAlt,
-    FaUtensils
+    FaUtensils,
+    FaUsers
 } from "react-icons/fa";
 
 import {
@@ -27,6 +28,7 @@ const formatPrice = (price, currency = "INR") => {
 
 function CheckoutPage() {
     const { planId } = useParams();
+
     const dispatch = useDispatch();
     const navigate = useNavigate();
 
@@ -73,6 +75,7 @@ function CheckoutPage() {
             <div className="checkout-page">
                 <div className="checkout-message checkout-error">
                     <h2>Unable to Load Plan</h2>
+
                     <p>
                         We could not load the selected subscription plan.
                         Please try again.
@@ -86,7 +89,8 @@ function CheckoutPage() {
                     </button>
 
                     <Link to="/" className="checkout-back-link">
-                        <FaArrowLeft /> Back to Plans
+                        <FaArrowLeft />
+                        Back to Plans
                     </Link>
                 </div>
             </div>
@@ -98,6 +102,7 @@ function CheckoutPage() {
             <div className="checkout-page">
                 <div className="checkout-message">
                     <h2>Plan Not Available</h2>
+
                     <p>
                         This subscription plan is unavailable or has
                         been deactivated.
@@ -122,8 +127,8 @@ function CheckoutPage() {
                     </span>
 
                     <span>
-                        <strong>Signature</strong>
-                        <small>Restaurant Management</small>
+                        <strong>RestroPro</strong>
+                        <small>Restaurant Management System</small>
                     </span>
                 </Link>
 
@@ -135,6 +140,7 @@ function CheckoutPage() {
 
             <main className="checkout-main">
 
+                {/* Heading */}
                 <div className="checkout-heading">
                     <span>START YOUR FREE TRIAL</span>
 
@@ -204,6 +210,7 @@ function CheckoutPage() {
 
                         <div className="checkout-user-limit">
                             <FaUsers />
+
                             <span>
                                 Supports up to {selectedPlan.maxUsers} users
                             </span>
@@ -254,6 +261,7 @@ function CheckoutPage() {
 
                         <div className="checkout-payment-note">
                             <strong>Payment is not required now.</strong>
+
                             <span>
                                 Your selected plan will be used when your
                                 free trial ends.
@@ -276,8 +284,9 @@ function CheckoutPage() {
                     </section>
                 </div>
 
+                {/* Footer */}
                 <div className="checkout-footer-note">
-                    © 2026 Signature Restaurant Management
+                    © 2026 RestroPro. All rights reserved.
                 </div>
             </main>
         </div>

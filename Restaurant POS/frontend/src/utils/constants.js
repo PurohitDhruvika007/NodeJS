@@ -13,7 +13,9 @@ export const ROUTES = {
 
     EMPLOYEE_DASHBOARD: "/employee/dashboard",
 
-    KITCHEN_ORDERS: "/kitchen/orders"
+    KITCHEN_ORDERS: "/kitchen/orders",
+    KITCHEN_PROFILE: "/kitchen/profile",
+    KITCHEN_NOTIFICATIONS: "/kitchen/notifications"
 };
 
 export const API_CONFIG = {
@@ -26,6 +28,6 @@ export const PAGINATION = {
 };
 
 export const APP_CONFIG = {
-    NAME: "Signature",
-    TAGLINE: "Where Taste Becomes Art"
+    NAME: "RestroPro",
+    TAGLINE: "Restaurant Management System"
 };

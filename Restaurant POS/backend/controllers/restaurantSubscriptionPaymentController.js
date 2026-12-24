@@ -17,16 +17,31 @@ const getRestaurantId = (req) => {
         req.user?.restaurant?._id ||
         req.user?.restaurant;
 
-    if (
-        !restaurantId ||
-        !mongoose.isValidObjectId(restaurantId)
-    ) {
+    if (!restaurantId || !mongoose.isValidObjectId(restaurantId)) {
         const error = new Error("Restaurant account not found.");
         error.statusCode = 400;
         throw error;
     }
 
     return restaurantId;
+};
+
+const calculateEndDate = (startDate, durationMonths) => {
+    const endDate = new Date(startDate);
+    const originalDay = endDate.getDate();
+
+    endDate.setDate(1);
+    endDate.setMonth(endDate.getMonth() + Number(durationMonths));
+
+    const lastDayOfMonth = new Date(
+        endDate.getFullYear(),
+        endDate.getMonth() + 1,
+        0
+    ).getDate();
+
+    endDate.setDate(Math.min(originalDay, lastDayOfMonth));
+
+    return endDate;
 };
 
 // --------------------------------------------------
@@ -40,173 +55,252 @@ export const submitRestaurantSubscriptionPayment = asyncHandler(
         const restaurantId = getRestaurantId(req);
 
         const {
-            subscriptionId,
+            planId,
             paymentMethod,
             transactionId,
-            notes
+            notes = ""
         } = req.body;
 
-        if (!mongoose.isValidObjectId(subscriptionId)) {
-            res.status(400);
-            throw new Error("Valid subscription ID is required.");
+        if (!mongoose.isValidObjectId(planId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Please select a valid subscription plan."
+            });
         }
 
-        if (
-            !["UPI", "Card", "Net Banking", "Cash", "Other"].includes(
-                paymentMethod
-            )
-        ) {
-            res.status(400);
-            throw new Error("Invalid payment method.");
+        const allowedPaymentMethods = [
+            "UPI",
+            "Card",
+            "Net Banking",
+            "Cash",
+            "Other"
+        ];
+
+        if (!allowedPaymentMethods.includes(paymentMethod)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid payment method."
+            });
         }
 
         if (
             typeof transactionId !== "string" ||
             !transactionId.trim()
         ) {
-            res.status(400);
-            throw new Error("Transaction ID is required.");
+            return res.status(400).json({
+                success: false,
+                message: "Transaction ID is required."
+            });
         }
 
-        if (notes && notes.length > 500) {
-            res.status(400);
-            throw new Error("Notes cannot exceed 500 characters.");
+        if (transactionId.trim().length > 100) {
+            return res.status(400).json({
+                success: false,
+                message: "Transaction ID cannot exceed 100 characters."
+            });
+        }
+
+        if (
+            typeof notes !== "string" ||
+            notes.length > 500
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Notes cannot exceed 500 characters."
+            });
         }
 
         const restaurant = await Restaurant.findById(restaurantId);
 
         if (!restaurant) {
-            res.status(404);
-            throw new Error("Restaurant not found.");
-        }
-
-        const subscription = await Subscription.findOne({
-            _id: subscriptionId,
-            restaurant: restaurant._id
-        }).populate("plan");
-
-        if (!subscription) {
-            res.status(404);
-            throw new Error("Subscription not found.");
+            return res.status(404).json({
+                success: false,
+                message: "Restaurant not found."
+            });
         }
 
         if (
-            !restaurant.currentSubscription ||
-            restaurant.currentSubscription.toString() !==
-            subscription._id.toString()
+            restaurant.status === "Suspended" ||
+            restaurant.status === "Inactive" ||
+            restaurant.isActive === false
         ) {
-            res.status(400);
-            throw new Error(
-                "This is not your restaurant's current subscription."
-            );
+            return res.status(403).json({
+                success: false,
+                message: "This restaurant account is restricted. Please contact the administrator."
+            });
         }
 
-        if (
-            subscription.status === "Cancelled" ||
-            subscription.status === "Suspended"
-        ) {
-            res.status(400);
-            throw new Error(
-                "Payment cannot be submitted for this subscription."
-            );
+        const plan = await SubscriptionPlan.findOne({
+            _id: planId,
+            isActive: true,
+            isTrialPlan: false
+        });
+
+        if (!plan) {
+            return res.status(404).json({
+                success: false,
+                message: "Selected subscription plan is unavailable."
+            });
         }
 
-        const now = new Date();
-        const endDate = new Date(subscription.endDate);
+        const durationMonths = Number(plan.durationMonths);
 
-        const isExpired =
-            subscription.status === "Expired" ||
-            endDate <= now;
-
-        if (!isExpired) {
-            res.status(400);
-            throw new Error(
-                "Payment can only be submitted after your trial or subscription expires."
-            );
-        }
-
-        if (!subscription.plan) {
-            res.status(404);
-            throw new Error("Subscription plan not found.");
-        }
-
-        const plan = subscription.plan;
-
-        if (![3, 6, 12].includes(Number(plan.durationMonths))) {
-            res.status(400);
-            throw new Error("Invalid subscription plan duration.");
-        }
-
-        if (!plan.isActive || plan.isTrialPlan) {
-            res.status(400);
-            throw new Error("Selected subscription plan is not available.");
+        if (![3, 6, 12].includes(durationMonths)) {
+            return res.status(400).json({
+                success: false,
+                message: "Only 3, 6 or 12 month subscription plans are supported."
+            });
         }
 
         const amount = Number(plan.price);
 
         if (!Number.isFinite(amount) || amount <= 0) {
-            res.status(400);
-            throw new Error("Invalid subscription plan price.");
+            return res.status(400).json({
+                success: false,
+                message: "Selected plan has an invalid price."
+            });
         }
 
-        // Prevent duplicate pending payment requests for this restaurant.
-        const existingPendingPayment =
-            await SubscriptionPayment.findOne({
-                restaurant: restaurant._id,
-                subscription: subscription._id,
-                status: "Pending"
+        let currentSubscription = null;
+
+        if (restaurant.currentSubscription) {
+            currentSubscription = await Subscription.findOne({
+                _id: restaurant.currentSubscription,
+                restaurant: restaurant._id
             });
+        }
+
+        if (!currentSubscription) {
+            currentSubscription = await Subscription.findOne({
+                restaurant: restaurant._id
+            }).sort({ createdAt: -1 });
+        }
+
+        const now = new Date();
+
+        if (currentSubscription) {
+            if (
+                currentSubscription.status === "Suspended" ||
+                currentSubscription.status === "Cancelled"
+            ) {
+                return res.status(403).json({
+                    success: false,
+                    message: "This subscription is restricted. Please contact the administrator."
+                });
+            }
+
+            const currentEndDate = new Date(
+                currentSubscription.endDate
+            );
+
+            const hasExpired =
+                currentSubscription.status === "Expired" ||
+                !Number.isNaN(currentEndDate.getTime()) &&
+                currentEndDate <= now;
+
+            if (
+                ["Trial", "Active"].includes(currentSubscription.status) &&
+                !hasExpired
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Your current subscription is still active. Renewal will be available after expiry."
+                });
+            }
+
+            if (hasExpired && currentSubscription.status !== "Expired") {
+                currentSubscription.status = "Expired";
+                await currentSubscription.save();
+            }
+        }
+
+        // Do not create another renewal while a payment
+        // is already waiting for Super Admin verification.
+        const existingPendingPayment = await SubscriptionPayment.findOne({
+            restaurant: restaurant._id,
+            status: "Pending"
+        });
 
         if (existingPendingPayment) {
-            res.status(409);
-            throw new Error(
-                "A payment request is already pending verification."
-            );
+            return res.status(409).json({
+                success: false,
+                message: "A subscription payment is already pending verification. Please wait for the administrator."
+            });
         }
 
-        const payment = await SubscriptionPayment.create({
-            paymentId: `SUBPAY-${crypto.randomUUID()}`,
+        // Create a NEW subscription record for this renewal.
+        // Previous subscriptions remain in history.
+        const startDate = now;
+        const endDate = calculateEndDate(
+            startDate,
+            durationMonths
+        );
+
+        const newSubscription = await Subscription.create({
             restaurant: restaurant._id,
-            subscription: subscription._id,
             plan: plan._id,
+            startDate,
+            endDate,
+            status: "Pending",
             amount,
             currency: plan.currency || "INR",
-            paymentMethod,
-            transactionId: transactionId.trim(),
-            paymentGateway: "",
-            status: "Pending",
-            paidAt: null,
-            notes: notes?.trim() || "",
+            paymentStatus: "Pending",
+            autoRenew: false,
             createdBy: null
         });
 
-        // Keep subscription expired until Super Admin verifies payment.
-        subscription.status = "Expired";
-        subscription.paymentStatus = "Pending";
-        subscription.amount = amount;
-        subscription.currency = plan.currency || "INR";
+        let payment;
 
-        await subscription.save();
+        try {
+            payment = await SubscriptionPayment.create({
+                paymentId: `SUBPAY-${crypto.randomUUID()}`,
+                restaurant: restaurant._id,
+                subscription: newSubscription._id,
+                plan: plan._id,
+                amount,
+                currency: plan.currency || "INR",
+                paymentMethod,
+                transactionId: transactionId.trim(),
+                paymentGateway: "",
+                status: "Pending",
+                paidAt: null,
+                notes: notes.trim(),
+                createdBy: null
+            });
+        } catch (error) {
+            await Subscription.findByIdAndDelete(
+                newSubscription._id
+            );
+            throw error;
+        }
 
-        const populatedPayment = await SubscriptionPayment.findOne({
-            _id: payment._id,
-            restaurant: restaurant._id
-        })
+        // Point the restaurant to the new pending subscription.
+        // The subscription middleware must continue blocking POS
+        // until Super Admin verifies payment and activates it.
+        restaurant.currentSubscription = newSubscription._id;
+
+        await restaurant.save();
+
+        const populatedPayment = await SubscriptionPayment.findById(
+            payment._id
+        )
             .populate(
                 "restaurant",
-                "restaurantName ownerName email"
+                "restaurantName ownerName email phone"
             )
             .populate("subscription")
             .populate(
                 "plan",
-                "name durationMonths price currency"
+                "name description durationMonths price currency features"
             );
 
-        res.status(201).json({
+        return res.status(201).json({
             success: true,
-            message:
-                "Payment submitted successfully. Waiting for Super Admin verification.",
-            payment: populatedPayment
+            message: "Payment submitted successfully. Your new subscription is pending Super Admin verification.",
+            payment: populatedPayment,
+            subscription: await Subscription.findById(
+                newSubscription._id
+            ).populate("plan")
         });
     }
 );
@@ -234,7 +328,7 @@ export const getMySubscriptionPayments = asyncHandler(
             )
             .sort({ createdAt: -1 });
 
-        res.status(200).json({
+        return res.status(200).json({
             success: true,
             count: payments.length,
             payments
