@@ -30,6 +30,7 @@ import registrationRoutes from "./routes/registrationRoutes.js";
 import restaurantSubscriptionPaymentRoutes from "./routes/restaurantSubscriptionPaymentRoutes.js";
 
 // Super Admin Routes
+import superAdminAdvertisementRoutes from "./routes/superAdminAdvertisementRoutes.js";
 import superAdminAuthRoutes from "./routes/superAdminAuthRoutes.js";
 import superAdminDashboardRoutes from "./routes/superAdminDashboardRoutes.js";
 import superAdminRestaurantRoutes from "./routes/superAdminRestaurantRoutes.js";
@@ -132,6 +133,11 @@ app.use("/api/public", publicDisplayRoutes);
 app.use(
     "/api/subscription-payments",
     restaurantSubscriptionPaymentRoutes
+);
+
+app.use(
+    "/api/super-admin/advertisements",
+    superAdminAdvertisementRoutes
 );
 
 // Super Admin Authentication

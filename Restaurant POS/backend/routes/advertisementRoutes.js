@@ -1,46 +1,25 @@
 import express from "express";
 
 import {
-    createAdvertisement,
-    deleteAdvertisement,
     getAdvertisements,
-    getPublicAdvertisements,
-    updateAdvertisement
+    getPublicAdvertisements
 } from "../controllers/advertisementController.js";
 
-import protect from "../middleware/authMiddleware.js";
-import authorizeRoles from "../middleware/roleMiddleware.js";
-
-import uploadAdvertisement from "../middleware/advertisementUploadMiddleware.js";
+import protect, {
+    authorizeRoles
+} from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
-// PUBLIC ROUTE
+// Public advertisements - Customer Display
 router.get("/public", getPublicAdvertisements);
 
-// MANAGER ONLY ROUTES
-router.use(
-    protect,
-    authorizeRoles("Manager")
-);
-
-router.get("/", getAdvertisements);
-
-router.post(
+// Manager - View only advertisements
+router.get(
     "/",
-    uploadAdvertisement.single("media"),
-    createAdvertisement
-);
-
-router.patch(
-    "/:id",
-    uploadAdvertisement.single("media"),
-    updateAdvertisement
-);
-
-router.delete(
-    "/:id",
-    deleteAdvertisement
+    protect,
+    authorizeRoles("Manager"),
+    getAdvertisements
 );
 
 export default router;

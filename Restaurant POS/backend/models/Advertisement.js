@@ -12,28 +12,26 @@ const advertisementSchema = new mongoose.Schema(
 
         title: {
             type: String,
-            required: true,
+            required: [true, "Advertisement title is required"],
             trim: true,
             maxlength: 100
         },
 
         description: {
             type: String,
-            default: "",
             trim: true,
-            maxlength: 500
+            maxlength: 500,
+            default: ""
         },
 
         mediaUrl: {
             type: String,
-            required: true,
-            trim: true
+            required: true
         },
 
         mediaPublicId: {
             type: String,
-            required: true,
-            trim: true
+            required: true
         },
 
         mediaType: {
@@ -44,12 +42,12 @@ const advertisementSchema = new mongoose.Schema(
 
         startDate: {
             type: Date,
-            default: null
+            required: true
         },
 
         endDate: {
             type: Date,
-            default: null
+            required: true
         },
 
         isActive: {
@@ -57,10 +55,18 @@ const advertisementSchema = new mongoose.Schema(
             default: true
         },
 
+        // Existing Manager-created advertisements
         createdBy: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
-            required: true
+            default: null
+        },
+
+        // Super Admin-created advertisements
+        createdBySuperAdmin: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "SuperAdmin",
+            default: null
         }
     },
     {

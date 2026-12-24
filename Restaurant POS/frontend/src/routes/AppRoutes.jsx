@@ -60,6 +60,7 @@ import SubscriptionDetails from "../pages/SuperAdmin/SubscriptionDetails";
 import Payments from "../pages/SuperAdmin/Payments";
 import SuperAdminNotifications from "../pages/SuperAdmin/Notifications";
 import SuperAdminProfile from "../pages/SuperAdmin/SuperAdminProfile";
+import SuperAdminAdvertisements from "../pages/SuperAdmin/SuperAdminAdvertisements";
 
 // Super Admin Components
 import SuperAdminLayout from "../components/SuperAdmin/SuperAdminLayout";
@@ -143,6 +144,11 @@ function AppRoutes() {
                 <Route
                     path="/super-admin/payments"
                     element={<Payments />}
+                />
+
+                <Route
+                    path="/super-admin/advertisements"
+                    element={<SuperAdminAdvertisements />}
                 />
 
                 <Route

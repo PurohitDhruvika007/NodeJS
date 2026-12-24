@@ -9,18 +9,13 @@ import {
     Bell,
     Settings,
     LogOut,
-    X
+    X,
+    Megaphone
 } from "lucide-react";
 
 import "./SuperAdminSidebar.css";
 
 const SuperAdminSidebar = ({ isOpen = true, onClose }) => {
-
-    // Debug: Check whether sidebar component is rendering
-    console.log("SUPER ADMIN SIDEBAR RENDERED", {
-        isOpen,
-        time: new Date().toLocaleTimeString()
-    });
 
     const menuItems = [
         {
@@ -49,13 +44,16 @@ const SuperAdminSidebar = ({ isOpen = true, onClose }) => {
             icon: Receipt
         },
         {
+            label: "Advertisements",
+            path: "/super-admin/advertisements",
+            icon: Megaphone
+        },
+        {
             label: "Notifications",
             path: "/super-admin/notifications",
             icon: Bell
         }
     ];
-
-    console.log("SUPER ADMIN MENU ITEMS:", menuItems.length);
 
     return (
         <>
