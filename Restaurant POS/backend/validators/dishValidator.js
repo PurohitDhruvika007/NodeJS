@@ -43,6 +43,27 @@ export const createDishValidator = [
         .isBoolean()
         .withMessage("Availability must be true or false"),
 
+    body("recipe")
+        .optional(),
+
+    body("ingredients")
+        .optional(),
+
+    body("preparationInstructions")
+        .optional()
+        .isString()
+        .withMessage("Preparation instructions must be text"),
+
+    body("preparationTime")
+        .optional()
+        .isFloat({ min: 0 })
+        .withMessage("Preparation time cannot be negative"),
+
+    body("servingSize")
+        .optional()
+        .isFloat({ min: 0.01 })
+        .withMessage("Serving size must be greater than zero"),
+
     validate
 ];
 
@@ -85,6 +106,27 @@ export const updateDishValidator = [
         .optional()
         .isBoolean()
         .withMessage("Availability must be true or false"),
+
+    body("recipe")
+        .optional(),
+
+    body("ingredients")
+        .optional(),
+
+    body("preparationInstructions")
+        .optional()
+        .isString()
+        .withMessage("Preparation instructions must be text"),
+
+    body("preparationTime")
+        .optional()
+        .isFloat({ min: 0 })
+        .withMessage("Preparation time cannot be negative"),
+
+    body("servingSize")
+        .optional()
+        .isFloat({ min: 0.01 })
+        .withMessage("Serving size must be greater than zero"),
 
     validate
 ];

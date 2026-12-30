@@ -1,4 +1,3 @@
-
 import asyncHandler from "express-async-handler";
 import crypto from "crypto";
 import mongoose from "mongoose";
@@ -13,6 +12,8 @@ import {
     notifyEmployees,
     notifyManagers
 } from "../services/notificationService.js";
+
+import syncCustomerFromOrder from "../services/customerService.js";
 
 // --------------------------------------------------
 // RESTAURANT HELPERS
@@ -373,6 +374,23 @@ export const createPublicOrder = asyncHandler(async (req, res) => {
             status: "Pending",
             paymentStatus: "Unpaid"
         });
+
+        // --------------------------------------------------
+        // CUSTOMER DATABASE SYNC
+        // --------------------------------------------------
+
+        try {
+            await syncCustomerFromOrder(order);
+        } catch (error) {
+            console.error(
+                "Public order customer sync error:",
+                error.message
+            );
+        }
+
+        // --------------------------------------------------
+        // ORDER NOTIFICATIONS
+        // --------------------------------------------------
 
         if (isOnlineOrder) {
             await notifyManagers({

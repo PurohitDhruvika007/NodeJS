@@ -3,6 +3,8 @@ import asyncHandler from "express-async-handler";
 import mongoose from "mongoose";
 import Dish from "../models/Dish.js";
 import Category from "../models/Category.js";
+import Recipe from "../models/Recipe.js";
+import Inventory from "../models/Inventory.js";
 import { uploadImage, deleteImage } from "../config/cloudinary.js";
 
 const escapeRegex = (value) => {
@@ -26,6 +28,204 @@ const getRestaurantId = (req) => {
     }
 
     return restaurantId;
+};
+
+const parseRecipePayload = (recipeInput, body) => {
+    let recipe = recipeInput;
+
+    if (typeof recipe === "string") {
+        try {
+            recipe = JSON.parse(recipe);
+        } catch {
+            const error = new Error("Recipe must contain valid JSON.");
+            error.statusCode = 400;
+            throw error;
+        }
+    }
+
+    if (!recipe && body.ingredients !== undefined) {
+        let ingredients = body.ingredients;
+
+        if (typeof ingredients === "string") {
+            try {
+                ingredients = JSON.parse(ingredients);
+            } catch {
+                const error = new Error("Ingredients must contain valid JSON.");
+                error.statusCode = 400;
+                throw error;
+            }
+        }
+
+        recipe = {
+            ingredients,
+            preparationInstructions: body.preparationInstructions,
+            preparationTime: body.preparationTime,
+            servingSize: body.servingSize
+        };
+    }
+
+    if (!recipe) return null;
+
+    if (typeof recipe !== "object" || Array.isArray(recipe)) {
+        const error = new Error("Invalid recipe data.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    return recipe;
+};
+
+const prepareRecipeIngredients = async (ingredients, restaurantId) => {
+    if (!Array.isArray(ingredients) || ingredients.length === 0) {
+        const error = new Error(
+            "At least one inventory ingredient is required for a recipe."
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const seenInventoryIds = new Set();
+    const preparedIngredients = [];
+    let totalIngredientCost = 0;
+
+    for (const ingredient of ingredients) {
+        const inventoryId =
+            ingredient.inventory ||
+            ingredient.inventoryId;
+
+        if (!mongoose.Types.ObjectId.isValid(inventoryId)) {
+            const error = new Error("Invalid inventory item ID in recipe.");
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const inventoryKey = String(inventoryId);
+
+        if (seenInventoryIds.has(inventoryKey)) {
+            const error = new Error(
+                "The same inventory item cannot be added twice to one recipe."
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        seenInventoryIds.add(inventoryKey);
+
+        const quantity = Number(ingredient.quantity);
+
+        if (!Number.isFinite(quantity) || quantity <= 0) {
+            const error = new Error(
+                "Every recipe ingredient must have a quantity greater than zero."
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const inventoryItem = await Inventory.findOne({
+            _id: inventoryId,
+            restaurant: restaurantId,
+            isActive: true
+        });
+
+        if (!inventoryItem) {
+            const error = new Error(
+                "One or more inventory ingredients were not found in your restaurant."
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const costPerUnit = Number(inventoryItem.purchasePrice || 0);
+        const totalCost = Number(
+            (quantity * costPerUnit).toFixed(2)
+        );
+
+        totalIngredientCost += totalCost;
+
+        preparedIngredients.push({
+            inventory: inventoryItem._id,
+            ingredientName: inventoryItem.itemName,
+            quantity,
+            unit: inventoryItem.unit,
+            costPerUnit,
+            totalCost
+        });
+    }
+
+    return {
+        ingredients: preparedIngredients,
+        totalIngredientCost: Number(totalIngredientCost.toFixed(2))
+    };
+};
+
+const saveRecipeForDish = async ({
+    recipeData,
+    dish,
+    restaurantId
+}) => {
+    if (!recipeData) return null;
+
+    const {
+        ingredients,
+        preparationInstructions,
+        preparationTime,
+        servingSize
+    } = recipeData;
+
+    const prepared = await prepareRecipeIngredients(
+        ingredients,
+        restaurantId
+    );
+
+    const recipeFields = {
+        restaurant: restaurantId,
+        dish: dish._id,
+        dishName: dish.name,
+        ingredients: prepared.ingredients,
+        totalIngredientCost: prepared.totalIngredientCost,
+        preparationInstructions: preparationInstructions || "",
+        preparationTime:
+            preparationTime === undefined || preparationTime === ""
+                ? 0
+                : Number(preparationTime),
+        servingSize:
+            servingSize === undefined || servingSize === ""
+                ? 1
+                : Number(servingSize)
+    };
+
+    if (
+        !Number.isFinite(recipeFields.preparationTime) ||
+        recipeFields.preparationTime < 0
+    ) {
+        const error = new Error("Invalid recipe preparation time.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    if (
+        !Number.isFinite(recipeFields.servingSize) ||
+        recipeFields.servingSize <= 0
+    ) {
+        const error = new Error("Invalid recipe serving size.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    let savedRecipe = await Recipe.findOne({
+        restaurant: restaurantId,
+        dish: dish._id
+    });
+
+    if (savedRecipe) {
+        Object.assign(savedRecipe, recipeFields);
+        savedRecipe.isActive = true;
+        await savedRecipe.save();
+    } else {
+        savedRecipe = await Recipe.create(recipeFields);
+    }
+
+    return savedRecipe;
 };
 
 export const createDish = asyncHandler(async (req, res) => {
@@ -58,6 +258,7 @@ export const createDish = asyncHandler(async (req, res) => {
     if (
         !Number.isFinite(numericPrice) || numericPrice < 0 ||
         !Number.isFinite(numericGst) || numericGst < 0 ||
+        numericGst > 100 ||
         !Number.isFinite(numericCost) || numericCost < 0
     ) {
         res.status(400);
@@ -75,6 +276,8 @@ export const createDish = asyncHandler(async (req, res) => {
         throw new Error("Valid active category not found");
     }
 
+    const recipeData = parseRecipePayload(req.body.recipe, req.body);
+
     let image = "";
     let imagePublicId = "";
 
@@ -88,30 +291,77 @@ export const createDish = asyncHandler(async (req, res) => {
         imagePublicId = uploadedImage.public_id;
     }
 
-    const dish = await Dish.create({
-        restaurant: restaurantId,
-        name,
-        category,
-        description,
-        price: numericPrice,
-        gstRate: numericGst,
-        costPrice: numericCost,
-        isAvailable: isAvailable === undefined
-            ? true
-            : isAvailable === "true",
-        image,
-        imagePublicId
-    });
+    let dish;
+    let createdRecipe = null;
+
+    try {
+        dish = await Dish.create({
+            restaurant: restaurantId,
+            name,
+            category,
+            description,
+            price: numericPrice,
+            gstRate: numericGst,
+            costPrice: numericCost,
+            isAvailable:
+                isAvailable === undefined
+                    ? true
+                    : isAvailable === true || isAvailable === "true",
+            image,
+            imagePublicId
+        });
+
+        if (recipeData) {
+            createdRecipe = await saveRecipeForDish({
+                recipeData,
+                dish,
+                restaurantId
+            });
+
+            if (costPrice === undefined) {
+                dish.costPrice = createdRecipe.totalIngredientCost;
+                await dish.save();
+            }
+        }
+    } catch (error) {
+        if (dish?._id) {
+            await Recipe.deleteOne({
+                dish: dish._id,
+                restaurant: restaurantId
+            }).catch(() => { });
+
+            await Dish.deleteOne({
+                _id: dish._id,
+                restaurant: restaurantId
+            }).catch(() => { });
+        }
+
+        if (imagePublicId) {
+            await deleteImage(imagePublicId).catch(() => { });
+        }
+
+        throw error;
+    }
 
     const createdDish = await Dish.findOne({
         _id: dish._id,
         restaurant: restaurantId
     }).populate("category", "name");
 
+    if (createdRecipe) {
+        createdRecipe = await Recipe.findOne({
+            _id: createdRecipe._id,
+            restaurant: restaurantId
+        }).populate("ingredients.inventory", "itemName unit currentStock");
+    }
+
     res.status(201).json({
         success: true,
-        message: "Dish created successfully",
-        dish: createdDish
+        message: createdRecipe
+            ? "Dish and recipe created successfully"
+            : "Dish created successfully",
+        dish: createdDish,
+        recipe: createdRecipe
     });
 });
 
@@ -153,7 +403,6 @@ export const getDishes = asyncHandler(async (req, res) => {
         .populate("category", "name")
         .sort({ createdAt: -1 });
 
-    // Internal cost price is visible only to authenticated Managers.
     if (req.user?.role !== "Manager") {
         dishesQuery = dishesQuery.select("-costPrice");
     }
@@ -185,9 +434,19 @@ export const getDishById = asyncHandler(async (req, res) => {
         throw new Error("Dish not found");
     }
 
+    const recipe = await Recipe.findOne({
+        dish: dish._id,
+        restaurant: restaurantId,
+        isActive: true
+    }).populate(
+        "ingredients.inventory",
+        "itemName unit currentStock"
+    );
+
     res.status(200).json({
         success: true,
-        dish
+        dish,
+        recipe
     });
 });
 
@@ -255,7 +514,11 @@ export const updateDish = asyncHandler(async (req, res) => {
         if (value !== undefined) {
             const number = Number(value);
 
-            if (!Number.isFinite(number) || number < 0) {
+            if (
+                !Number.isFinite(number) ||
+                number < 0 ||
+                (field === "gstRate" && number > 100)
+            ) {
                 res.status(400);
                 throw new Error(`Invalid ${field}`);
             }
@@ -290,7 +553,28 @@ export const updateDish = asyncHandler(async (req, res) => {
         dish.imagePublicId = uploadedImage.public_id;
     }
 
-    await dish.save();
+    const recipeData = parseRecipePayload(req.body.recipe, req.body);
+
+    let updatedRecipe = null;
+
+    try {
+        await dish.save();
+
+        if (recipeData) {
+            updatedRecipe = await saveRecipeForDish({
+                recipeData,
+                dish,
+                restaurantId
+            });
+
+            if (costPrice === undefined) {
+                dish.costPrice = updatedRecipe.totalIngredientCost;
+                await dish.save();
+            }
+        }
+    } catch (error) {
+        throw error;
+    }
 
     if (oldImagePublicId) {
         await deleteImage(oldImagePublicId);
@@ -301,10 +585,26 @@ export const updateDish = asyncHandler(async (req, res) => {
         restaurant: restaurantId
     }).populate("category", "name");
 
+    if (updatedRecipe) {
+        updatedRecipe = await Recipe.findOne({
+            _id: updatedRecipe._id,
+            restaurant: restaurantId
+        }).populate("ingredients.inventory", "itemName unit currentStock");
+    } else {
+        updatedRecipe = await Recipe.findOne({
+            dish: dish._id,
+            restaurant: restaurantId,
+            isActive: true
+        }).populate("ingredients.inventory", "itemName unit currentStock");
+    }
+
     res.status(200).json({
         success: true,
-        message: "Dish updated successfully",
-        dish: updatedDish
+        message: updatedRecipe
+            ? "Dish and recipe updated successfully"
+            : "Dish updated successfully",
+        dish: updatedDish,
+        recipe: updatedRecipe
     });
 });
 
@@ -366,10 +666,20 @@ export const deleteDish = asyncHandler(async (req, res) => {
         await deleteImage(dish.imagePublicId);
     }
 
+    await Recipe.updateOne(
+        {
+            dish: dish._id,
+            restaurant: restaurantId
+        },
+        {
+            $set: { isActive: false }
+        }
+    );
+
     await dish.deleteOne();
 
     res.status(200).json({
         success: true,
-        message: "Dish deleted successfully"
+        message: "Dish and its recipe deleted successfully"
     });
 });

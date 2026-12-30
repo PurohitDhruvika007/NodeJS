@@ -24,6 +24,15 @@ import publicOrderRoutes from "./routes/publicOrderRoutes.js";
 import publicDisplayRoutes from "./routes/publicDisplayRoutes.js";
 import smsRoutes from "./routes/smsRoutes.js";
 
+// Customer Database
+import customerRoutes from "./routes/customerRoutes.js";
+
+// Inventory, Supplier, Purchase and Recipe Management
+import inventoryRoutes from "./routes/inventoryRoutes.js";
+import supplierRoutes from "./routes/supplierRoutes.js";
+import purchaseRoutes from "./routes/purchaseRoutes.js";
+import recipeRoutes from "./routes/recipeRoutes.js";
+
 // Public Registration
 import registrationRoutes from "./routes/registrationRoutes.js";
 
@@ -46,6 +55,10 @@ import {
 
 const app = express();
 
+// --------------------------------------------------
+// CORS CONFIGURATION
+// --------------------------------------------------
+
 const allowedOrigins = (
     process.env.CLIENT_URL || "http://localhost:5173"
 )
@@ -63,9 +76,17 @@ app.use(cors({
     credentials: true
 }));
 
+// --------------------------------------------------
+// GLOBAL MIDDLEWARE
+// --------------------------------------------------
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+
+// --------------------------------------------------
+// DATABASE CONNECTION
+// --------------------------------------------------
 
 app.use(async (req, res, next) => {
     try {
@@ -76,92 +97,226 @@ app.use(async (req, res, next) => {
     }
 });
 
-// Public Registration
+// --------------------------------------------------
+// PUBLIC REGISTRATION
+// --------------------------------------------------
+
 app.use("/api/public/register", registrationRoutes);
 
-// Existing POS Authentication
+// --------------------------------------------------
+// POS AUTHENTICATION
+// --------------------------------------------------
+
 app.use("/api/auth", authRoutes);
 
-// Existing POS Dashboard
+// --------------------------------------------------
+// POS DASHBOARD
+// --------------------------------------------------
+
 app.use("/api/dashboard", dashboardRoutes);
 
-// Existing POS Categories
+// --------------------------------------------------
+// POS CATEGORIES
+// --------------------------------------------------
+
 app.use("/api/categories", categoryRoutes);
 
-// Existing POS Users
+// --------------------------------------------------
+// POS USERS
+// --------------------------------------------------
+
 app.use("/api/users", userRoutes);
 
-// Existing POS Dishes
+// --------------------------------------------------
+// POS DISHES
+// --------------------------------------------------
+
 app.use("/api/dishes", dishRoutes);
 
-// Existing POS Tables
+// --------------------------------------------------
+// POS TABLES
+// --------------------------------------------------
+
 app.use("/api/tables", tableRoutes);
 
-// Existing POS Orders
+// --------------------------------------------------
+// POS ORDERS
+// --------------------------------------------------
+
 app.use("/api/orders", orderRoutes);
 
-// Existing POS Payments
+// --------------------------------------------------
+// POS PAYMENTS
+// --------------------------------------------------
+
 app.use("/api/payments", paymentRoutes);
 
-// Existing POS Waiting List
+// --------------------------------------------------
+// POS WAITING LIST
+// --------------------------------------------------
+
 app.use("/api/waiting-list", waitingListRoutes);
 
-// Existing POS Invoices
+// --------------------------------------------------
+// POS INVOICES
+// --------------------------------------------------
+
 app.use("/api/invoices", invoiceRoutes);
+
+// --------------------------------------------------
+// CUSTOMER DATABASE
+// --------------------------------------------------
+
+app.use("/api/customers", customerRoutes);
+
+// --------------------------------------------------
+// INVENTORY MANAGEMENT
+// --------------------------------------------------
+
+app.use("/api/inventory", inventoryRoutes);
+
+// --------------------------------------------------
+// SUPPLIER MANAGEMENT
+// --------------------------------------------------
+
+app.use("/api/suppliers", supplierRoutes);
+
+// --------------------------------------------------
+// PURCHASE MANAGEMENT
+// --------------------------------------------------
+
+app.use("/api/purchases", purchaseRoutes);
+
+// --------------------------------------------------
+// RECIPE MANAGEMENT
+// --------------------------------------------------
+
+app.use("/api/recipes", recipeRoutes);
+
+// --------------------------------------------------
+// SMS ROUTES
+// --------------------------------------------------
 
 app.use("/api/sms", smsRoutes);
 
-// Existing POS Restaurant Settings
-app.use("/api/restaurant-settings", restaurantSettingsRoutes);
+// --------------------------------------------------
+// RESTAURANT SETTINGS
+// --------------------------------------------------
 
-// Existing POS Notifications
+app.use(
+    "/api/restaurant-settings",
+    restaurantSettingsRoutes
+);
+
+// --------------------------------------------------
+// POS NOTIFICATIONS
+// --------------------------------------------------
+
 app.use("/api/notifications", notificationRoutes);
 
-// Existing POS Advertisements
+// --------------------------------------------------
+// POS ADVERTISEMENTS
+// --------------------------------------------------
+
 app.use("/api/advertisements", advertisementRoutes);
 
-// Existing Public Menu
+// --------------------------------------------------
+// PUBLIC MENU
+// --------------------------------------------------
+
 app.use("/api/public/menu", publicMenuRoutes);
 
 // Existing Public Tables
 app.use("/api/public", publicMenuRoutes);
 
-// Existing Public Orders
+// --------------------------------------------------
+// PUBLIC ORDERS
+// --------------------------------------------------
+
 app.use("/api/public/orders", publicOrderRoutes);
 
-// Existing Public Customer Display
+// --------------------------------------------------
+// PUBLIC CUSTOMER DISPLAY
+// --------------------------------------------------
+
 app.use("/api/public", publicDisplayRoutes);
 
-// Restaurant Owner Subscription Payments
+// --------------------------------------------------
+// RESTAURANT SUBSCRIPTION PAYMENTS
+// --------------------------------------------------
+
 app.use(
     "/api/subscription-payments",
     restaurantSubscriptionPaymentRoutes
 );
+
+// --------------------------------------------------
+// SUPER ADMIN ADVERTISEMENTS
+// --------------------------------------------------
 
 app.use(
     "/api/super-admin/advertisements",
     superAdminAdvertisementRoutes
 );
 
-// Super Admin Authentication
-app.use("/api/super-admin/auth", superAdminAuthRoutes);
+// --------------------------------------------------
+// SUPER ADMIN AUTHENTICATION
+// --------------------------------------------------
 
-// Super Admin Dashboard
-app.use("/api/super-admin/dashboard", superAdminDashboardRoutes);
+app.use(
+    "/api/super-admin/auth",
+    superAdminAuthRoutes
+);
 
-// Super Admin Restaurant Management
-app.use("/api/super-admin/restaurants", superAdminRestaurantRoutes);
+// --------------------------------------------------
+// SUPER ADMIN DASHBOARD
+// --------------------------------------------------
 
-// Super Admin Subscriptions and Plans
-app.use("/api/super-admin/subscriptions", subscriptionRoutes);
+app.use(
+    "/api/super-admin/dashboard",
+    superAdminDashboardRoutes
+);
 
-// Super Admin Subscription Payments
-app.use("/api/super-admin/payments", superAdminPaymentRoutes);
+// --------------------------------------------------
+// SUPER ADMIN RESTAURANTS
+// --------------------------------------------------
 
-// Super Admin Notifications
-app.use("/api/super-admin/notifications", superAdminNotificationRoutes);
+app.use(
+    "/api/super-admin/restaurants",
+    superAdminRestaurantRoutes
+);
 
-// API Health Check
+// --------------------------------------------------
+// SUPER ADMIN SUBSCRIPTIONS
+// --------------------------------------------------
+
+app.use(
+    "/api/super-admin/subscriptions",
+    subscriptionRoutes
+);
+
+// --------------------------------------------------
+// SUPER ADMIN PAYMENTS
+// --------------------------------------------------
+
+app.use(
+    "/api/super-admin/payments",
+    superAdminPaymentRoutes
+);
+
+// --------------------------------------------------
+// SUPER ADMIN NOTIFICATIONS
+// --------------------------------------------------
+
+app.use(
+    "/api/super-admin/notifications",
+    superAdminNotificationRoutes
+);
+
+// --------------------------------------------------
+// API HEALTH CHECK
+// --------------------------------------------------
+
 app.get("/", (req, res) => {
     res.status(200).json({
         success: true,
@@ -169,7 +324,10 @@ app.get("/", (req, res) => {
     });
 });
 
-// Error Handling
+// --------------------------------------------------
+// ERROR HANDLING
+// --------------------------------------------------
+
 app.use(notFound);
 app.use(errorHandler);
 

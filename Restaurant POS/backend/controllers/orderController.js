@@ -1,4 +1,3 @@
-
 import asyncHandler from "express-async-handler";
 import mongoose from "mongoose";
 import crypto from "crypto";
@@ -10,6 +9,7 @@ import Table from "../models/Table.js";
 import WaitingList from "../models/WaitingList.js";
 import User from "../models/User.js";
 import Notification from "../models/Notification.js";
+import syncCustomerFromOrder from "../services/customerService.js";
 
 const getRestaurantId = (req) => {
     const id = req.user?.restaurant?._id || req.user?.restaurant;
@@ -509,6 +509,9 @@ export const createOrder = asyncHandler(async (req, res) => {
                 }],
                 { session: mongoSession }
             );
+
+            // Automatically create or update the restaurant's customer record.
+            await syncCustomerFromOrder(order, mongoSession);
 
             if (table) {
                 table.status = "Occupied";
