@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -15,7 +14,11 @@ import {
     FaUserCircle,
     FaBell,
     FaClipboardList,
-    FaSms
+    FaSms,
+    FaBoxes,
+    FaTruck,
+    FaShoppingCart,
+    FaBookOpen
 } from "react-icons/fa";
 
 import {
@@ -48,6 +51,26 @@ const managerMenu = [
         title: "Dishes",
         path: "/manager/dishes",
         icon: FaUtensils
+    },
+    {
+        title: "Inventory",
+        path: "/manager/inventory",
+        icon: FaBoxes
+    },
+    {
+        title: "Supplier",
+        path: "/manager/suppliers",
+        icon: FaTruck
+    },
+    {
+        title: "Purchase",
+        path: "/manager/purchases",
+        icon: FaShoppingCart
+    },
+    {
+        title: "Recipe",
+        path: "/manager/recipes",
+        icon: FaBookOpen
     },
     {
         title: "Advertisements",

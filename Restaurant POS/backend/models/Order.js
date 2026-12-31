@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const orderItemSchema = new mongoose.Schema(
@@ -203,6 +202,18 @@ const orderSchema = new mongoose.Schema(
         kitchenItems: {
             type: [kitchenItemSchema],
             default: []
+        },
+
+        // Prevents duplicate recipe stock deduction.
+        stockDeducted: {
+            type: Boolean,
+            default: false,
+            index: true
+        },
+
+        stockDeductedAt: {
+            type: Date,
+            default: null
         },
 
         subtotal: {

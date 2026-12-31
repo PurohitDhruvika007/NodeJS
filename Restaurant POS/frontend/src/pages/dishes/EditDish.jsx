@@ -1,11 +1,13 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import {
     FaArrowLeft,
     FaCloudUploadAlt,
-    FaTimes
+    FaTimes,
+    FaPlus,
+    FaTrash
 } from "react-icons/fa";
 
 import {
@@ -16,9 +18,11 @@ import {
 } from "../../redux/slices/dishSlice";
 
 import { fetchCategories } from "../../redux/slices/categorySlice";
+import inventoryService from "../../services/inventoryService";
 
 import Loader from "../../components/common/Loader";
 import "./EditDish.css";
+import "../Manager/ManagerModules.css";
 
 function EditDish() {
     const dispatch = useDispatch();
@@ -131,9 +135,99 @@ function EditDishForm({
 
     const [imagePreview, setImagePreview] = useState(dish.image || "");
 
+    const [inventoryItems, setInventoryItems] = useState([]);
+    const [inventoryLoading, setInventoryLoading] = useState(false);
+
+    const existingRecipe = dish.recipe || null;
+
+    const [ingredients, setIngredients] = useState(() => {
+        return (existingRecipe?.ingredients || []).map((ingredient) => ({
+            inventory:
+                typeof ingredient.inventory === "object"
+                    ? ingredient.inventory?._id || ""
+                    : ingredient.inventory || "",
+            quantity: String(ingredient.quantity ?? "")
+        }));
+    });
+
+    const [preparationInstructions, setPreparationInstructions] = useState(
+        existingRecipe?.preparationInstructions || ""
+    );
+
+    const [preparationTime, setPreparationTime] = useState(
+        String(existingRecipe?.preparationTime ?? "")
+    );
+
+    const [servingSize, setServingSize] = useState(
+        String(existingRecipe?.servingSize ?? 1)
+    );
+
     const activeCategories = categories.filter(
         (category) => category.isActive !== false
     );
+
+    useEffect(() => {
+        let isActive = true;
+
+        const loadInventory = async () => {
+            try {
+                setInventoryLoading(true);
+
+                const response = await inventoryService.getInventoryItems({
+                    limit: 1000,
+                    isActive: true
+                });
+
+                const items =
+                    response?.inventoryItems ||
+                    response?.items ||
+                    response?.data?.inventoryItems ||
+                    response?.data?.items ||
+                    [];
+
+                if (isActive) {
+                    setInventoryItems(
+                        Array.isArray(items)
+                            ? items.filter((item) => item.isActive !== false)
+                            : []
+                    );
+                }
+            } catch (error) {
+                if (isActive) {
+                    setPageError(
+                        error?.response?.data?.message ||
+                        "Unable to load inventory items."
+                    );
+                }
+            } finally {
+                if (isActive) {
+                    setInventoryLoading(false);
+                }
+            }
+        };
+
+        Promise.resolve().then(loadInventory);
+
+        return () => {
+            isActive = false;
+        };
+    }, [setPageError]);
+
+    const totalRecipeCost = useMemo(() => {
+        return ingredients.reduce((total, ingredient) => {
+            const inventory = inventoryItems.find(
+                (item) => item._id === ingredient.inventory
+            );
+
+            if (!inventory) return total;
+
+            return (
+                total +
+                (Number(ingredient.quantity) || 0) *
+                (Number(inventory.purchasePrice) || 0)
+            );
+        }, 0);
+    }, [ingredients, inventoryItems]);
 
     const handleChange = (event) => {
         const { name, value, type, checked } = event.target;
@@ -204,6 +298,45 @@ function EditDishForm({
         }
     };
 
+    const handleAddIngredient = () => {
+        setIngredients((prev) => [
+            ...prev,
+            {
+                inventory: "",
+                quantity: ""
+            }
+        ]);
+    };
+
+    const handleIngredientChange = (index, field, value) => {
+        setIngredients((prev) =>
+            prev.map((ingredient, ingredientIndex) =>
+                ingredientIndex === index
+                    ? { ...ingredient, [field]: value }
+                    : ingredient
+            )
+        );
+    };
+
+    const handleRemoveIngredient = (index) => {
+        setIngredients((prev) =>
+            prev.filter((_, ingredientIndex) => ingredientIndex !== index)
+        );
+    };
+
+    const getIngredientCost = (ingredient) => {
+        const inventory = inventoryItems.find(
+            (item) => item._id === ingredient.inventory
+        );
+
+        if (!inventory) return 0;
+
+        return (
+            (Number(ingredient.quantity) || 0) *
+            (Number(inventory.purchasePrice) || 0)
+        );
+    };
+
     const validateForm = () => {
         if (!formData.name.trim()) {
             return "Please enter dish name.";
@@ -224,17 +357,57 @@ function EditDishForm({
         if (
             formData.gstRate === "" ||
             !Number.isFinite(Number(formData.gstRate)) ||
-            Number(formData.gstRate) < 0
+            Number(formData.gstRate) < 0 ||
+            Number(formData.gstRate) > 100
         ) {
             return "Please enter a valid GST rate.";
         }
 
         if (
-            formData.costPrice === "" ||
-            !Number.isFinite(Number(formData.costPrice)) ||
-            Number(formData.costPrice) < 0
+            ingredients.length > 0 &&
+            inventoryItems.length === 0
         ) {
-            return "Please enter a valid cost price.";
+            return "Inventory items are not available.";
+        }
+
+        for (const ingredient of ingredients) {
+            if (!ingredient.inventory) {
+                return "Please select inventory for every recipe ingredient.";
+            }
+
+            if (
+                !ingredient.quantity ||
+                !Number.isFinite(Number(ingredient.quantity)) ||
+                Number(ingredient.quantity) <= 0
+            ) {
+                return "Please enter a valid quantity for every ingredient.";
+            }
+        }
+
+        const inventoryIds = ingredients.map(
+            (ingredient) => ingredient.inventory
+        );
+
+        if (new Set(inventoryIds).size !== inventoryIds.length) {
+            return "Duplicate inventory items are not allowed in a recipe.";
+        }
+
+        if (
+            preparationTime !== "" &&
+            (
+                !Number.isFinite(Number(preparationTime)) ||
+                Number(preparationTime) < 0
+            )
+        ) {
+            return "Please enter a valid preparation time.";
+        }
+
+        if (
+            !servingSize ||
+            !Number.isFinite(Number(servingSize)) ||
+            Number(servingSize) <= 0
+        ) {
+            return "Please enter a valid serving size.";
         }
 
         return "";
@@ -258,9 +431,22 @@ function EditDishForm({
             description: formData.description.trim(),
             price: Number(formData.price),
             gstRate: Number(formData.gstRate),
-            costPrice: Number(formData.costPrice),
             isAvailable: formData.isAvailable
         };
+
+        if (ingredients.length > 0) {
+            dishData.recipe = JSON.stringify({
+                ingredients: ingredients.map((ingredient) => ({
+                    inventory: ingredient.inventory,
+                    quantity: Number(ingredient.quantity)
+                })),
+                preparationInstructions: preparationInstructions.trim(),
+                preparationTime: Number(preparationTime) || 0,
+                servingSize: Number(servingSize)
+            });
+        } else {
+            dishData.costPrice = Number(formData.costPrice) || 0;
+        }
 
         if (formData.image) {
             dishData.image = formData.image;
@@ -407,11 +593,22 @@ function EditDishForm({
                                         id="edit-dish-cost"
                                         type="number"
                                         name="costPrice"
-                                        value={formData.costPrice}
+                                        value={
+                                            ingredients.length > 0
+                                                ? totalRecipeCost.toFixed(2)
+                                                : formData.costPrice
+                                        }
                                         onChange={handleChange}
                                         min="0"
                                         step="0.01"
+                                        disabled={ingredients.length > 0}
                                     />
+
+                                    {ingredients.length > 0 && (
+                                        <small>
+                                            Automatically calculated from recipe ingredients.
+                                        </small>
+                                    )}
                                 </div>
 
                                 <div className="edit-dish-field">
@@ -435,13 +632,229 @@ function EditDishForm({
                                 </div>
                             </div>
                         </div>
+
+                        {/* Recipe Management */}
+                        <div className="edit-dish-card">
+                            <div className="edit-dish-card-header">
+                                <h2>Recipe & Ingredients</h2>
+                                <p>
+                                    Update the inventory items and quantities required to prepare this dish.
+                                </p>
+                            </div>
+
+                            <div className="edit-dish-fields">
+                                {inventoryLoading ? (
+                                    <p>Loading inventory items...</p>
+                                ) : (
+                                    <>
+                                        <div className="full-width">
+                                            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                                <strong>
+                                                    Recipe Ingredients
+                                                </strong>
+
+                                                <button
+                                                    type="button"
+                                                    className="btn btn-primary btn-sm"
+                                                    onClick={handleAddIngredient}
+                                                >
+                                                    <FaPlus className="me-2" />
+                                                    Add Ingredient
+                                                </button>
+                                            </div>
+
+                                            {ingredients.length === 0 && (
+                                                <p className="text-muted">
+                                                    No recipe ingredients added.
+                                                </p>
+                                            )}
+
+                                            {ingredients.map((ingredient, index) => {
+                                                const selectedItem =
+                                                    inventoryItems.find(
+                                                        (item) =>
+                                                            item._id === ingredient.inventory
+                                                    );
+
+                                                return (
+                                                    <div
+                                                        className="border rounded p-3 mb-3"
+                                                        key={`ingredient-${index}`}
+                                                    >
+                                                        <div className="row g-3 align-items-end">
+                                                            <div className="col-md-5">
+                                                                <label className="form-label">
+                                                                    Inventory Item
+                                                                </label>
+
+                                                                <select
+                                                                    className="form-select"
+                                                                    value={ingredient.inventory}
+                                                                    onChange={(event) =>
+                                                                        handleIngredientChange(
+                                                                            index,
+                                                                            "inventory",
+                                                                            event.target.value
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <option value="">
+                                                                        Select inventory item
+                                                                    </option>
+
+                                                                    {inventoryItems.map((item) => (
+                                                                        <option
+                                                                            key={item._id}
+                                                                            value={item._id}
+                                                                        >
+                                                                            {item.itemName} ({item.currentStock} {item.unit})
+                                                                        </option>
+                                                                    ))}
+                                                                </select>
+                                                            </div>
+
+                                                            <div className="col-md-2">
+                                                                <label className="form-label">
+                                                                    Quantity
+                                                                </label>
+
+                                                                <input
+                                                                    type="number"
+                                                                    className="form-control"
+                                                                    min="0.001"
+                                                                    step="0.001"
+                                                                    placeholder="Quantity"
+                                                                    value={ingredient.quantity}
+                                                                    onChange={(event) =>
+                                                                        handleIngredientChange(
+                                                                            index,
+                                                                            "quantity",
+                                                                            event.target.value
+                                                                        )
+                                                                    }
+                                                                />
+                                                            </div>
+
+                                                            <div className="col-md-2">
+                                                                <label className="form-label">
+                                                                    Unit
+                                                                </label>
+
+                                                                <input
+                                                                    type="text"
+                                                                    className="form-control"
+                                                                    value={selectedItem?.unit || ""}
+                                                                    readOnly
+                                                                    placeholder="Unit"
+                                                                />
+                                                            </div>
+
+                                                            <div className="col-md-2">
+                                                                <label className="form-label">
+                                                                    Cost (₹)
+                                                                </label>
+
+                                                                <input
+                                                                    type="text"
+                                                                    className="form-control"
+                                                                    value={getIngredientCost(ingredient).toFixed(2)}
+                                                                    readOnly
+                                                                />
+                                                            </div>
+
+                                                            <div className="col-md-1">
+                                                                <button
+                                                                    type="button"
+                                                                    className="btn btn-outline-danger"
+                                                                    onClick={() =>
+                                                                        handleRemoveIngredient(index)
+                                                                    }
+                                                                    title="Remove ingredient"
+                                                                >
+                                                                    <FaTrash />
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+
+                                        <div className="full-width border-top pt-3">
+                                            <div className="d-flex justify-content-between align-items-center">
+                                                <strong>
+                                                    Total Recipe Cost
+                                                </strong>
+
+                                                <strong>
+                                                    ₹{totalRecipeCost.toFixed(2)}
+                                                </strong>
+                                            </div>
+                                        </div>
+
+                                        <div className="edit-dish-field full-width">
+                                            <label htmlFor="edit-preparation-instructions">
+                                                Preparation Instructions
+                                            </label>
+
+                                            <textarea
+                                                id="edit-preparation-instructions"
+                                                rows={4}
+                                                maxLength={2000}
+                                                placeholder="Enter cooking and preparation instructions..."
+                                                value={preparationInstructions}
+                                                onChange={(event) =>
+                                                    setPreparationInstructions(event.target.value)
+                                                }
+                                            />
+                                        </div>
+
+                                        <div className="edit-dish-field">
+                                            <label htmlFor="edit-preparation-time">
+                                                Preparation Time (Minutes)
+                                            </label>
+
+                                            <input
+                                                id="edit-preparation-time"
+                                                type="number"
+                                                min="0"
+                                                step="1"
+                                                value={preparationTime}
+                                                onChange={(event) =>
+                                                    setPreparationTime(event.target.value)
+                                                }
+                                            />
+                                        </div>
+
+                                        <div className="edit-dish-field">
+                                            <label htmlFor="edit-serving-size">
+                                                Serving Size
+                                            </label>
+
+                                            <input
+                                                id="edit-serving-size"
+                                                type="number"
+                                                min="1"
+                                                step="1"
+                                                value={servingSize}
+                                                onChange={(event) =>
+                                                    setServingSize(event.target.value)
+                                                }
+                                            />
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </div>
                     </div>
 
                     <div className="edit-dish-side-section">
                         <div className="edit-dish-card">
                             <div className="edit-dish-card-header">
                                 <h2>Dish Image</h2>
-                                <p>Upload a new image if you want to replace the current one.</p>
+                                <p>
+                                    Upload a new image if you want to replace the current one.
+                                </p>
                             </div>
 
                             <div className="edit-dish-image-upload">
@@ -500,7 +913,9 @@ function EditDishForm({
                         <div className="edit-dish-card">
                             <div className="edit-dish-card-header">
                                 <h2>Availability</h2>
-                                <p>Control whether customers can order this dish.</p>
+                                <p>
+                                    Control whether customers can order this dish.
+                                </p>
                             </div>
 
                             <label className="edit-dish-availability">
@@ -535,7 +950,7 @@ function EditDishForm({
                     <button
                         type="submit"
                         className="edit-dish-submit-button"
-                        disabled={isLoading}
+                        disabled={isLoading || inventoryLoading}
                     >
                         {isLoading ? "Updating Dish..." : "Update Dish"}
                     </button>

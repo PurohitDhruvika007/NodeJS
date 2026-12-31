@@ -29,6 +29,12 @@ import AddUser from "../pages/users/AddUser";
 import EditUser from "../pages/users/EditUser";
 import SmsMessagePanel from "../pages/Manager/SmsMessagePanel";
 
+// Inventory, Supplier, Purchase and Recipe Management
+import InventoryManagement from "../pages/Manager/InventoryManagement";
+import SupplierManagement from "../pages/Manager/SupplierManagement";
+import PurchaseManagement from "../pages/Manager/PurchaseManagement";
+import RecipeManagement from "../pages/Manager/RecipeManagement";
+
 import Invoices from "../pages/invoices/Invoices";
 import InvoiceDetails from "../pages/invoices/InvoiceDetails";
 
@@ -186,6 +192,7 @@ function AppRoutes() {
                     element={<SmsMessagePanel />}
                 />
 
+                {/* Employee Management */}
                 <Route
                     path="/manager/employees"
                     element={<Users />}
@@ -201,11 +208,13 @@ function AppRoutes() {
                     element={<EditUser />}
                 />
 
+                {/* Category Management */}
                 <Route
                     path="/manager/categories"
                     element={<CategoryManagement />}
                 />
 
+                {/* Dish Management */}
                 <Route
                     path="/manager/dishes"
                     element={<Dishes />}
@@ -221,16 +230,43 @@ function AppRoutes() {
                     element={<EditDish />}
                 />
 
+                {/* Inventory Management */}
+                <Route
+                    path="/manager/inventory"
+                    element={<InventoryManagement />}
+                />
+
+                {/* Supplier Management */}
+                <Route
+                    path="/manager/suppliers"
+                    element={<SupplierManagement />}
+                />
+
+                {/* Purchase Management */}
+                <Route
+                    path="/manager/purchases"
+                    element={<PurchaseManagement />}
+                />
+
+                {/* Recipe Management */}
+                <Route
+                    path="/manager/recipes"
+                    element={<RecipeManagement />}
+                />
+
+                {/* Advertisement Management */}
                 <Route
                     path="/manager/advertisements"
                     element={<Advertisements />}
                 />
 
+                {/* Kitchen */}
                 <Route
                     path="/manager/kitchen"
                     element={<KitchenOrders />}
                 />
 
+                {/* Table Management */}
                 <Route
                     path="/manager/tables"
                     element={<Tables />}
@@ -246,6 +282,7 @@ function AppRoutes() {
                     element={<EditTable />}
                 />
 
+                {/* Order Management */}
                 <Route
                     path="/manager/orders"
                     element={<Orders />}
@@ -261,6 +298,7 @@ function AppRoutes() {
                     element={<OrderDetails />}
                 />
 
+                {/* Invoice Management */}
                 <Route
                     path="/manager/invoices"
                     element={<Invoices />}
@@ -271,11 +309,13 @@ function AppRoutes() {
                     element={<InvoiceDetails />}
                 />
 
+                {/* Settings */}
                 <Route
                     path="/manager/settings"
                     element={<RestaurantSettings />}
                 />
 
+                {/* Notifications and Profile */}
                 <Route
                     path="/manager/notifications"
                     element={<Notifications />}

@@ -1,0 +1,1148 @@
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+    FaPlus,
+    FaSearch,
+    FaEdit,
+    FaTrash,
+    FaBoxes,
+    FaTimes,
+    FaHistory,
+    FaShoppingCart
+} from "react-icons/fa";
+
+import "./ManagerModules.css";
+
+import inventoryService from "../../services/inventoryService";
+import supplierService from "../../services/supplierService";
+import purchaseService from "../../services/purchaseService";
+
+const initialForm = {
+    itemName: "",
+    category: "",
+    sku: "",
+    unit: "kg",
+    currentStock: 0,
+    minimumStock: 0,
+    maximumStock: 0,
+    purchasePrice: 0,
+    description: ""
+};
+
+const getTodayDate = () => {
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, "0");
+    const day = String(today.getDate()).padStart(2, "0");
+
+    return `${year}-${month}-${day}`;
+};
+
+const initialPurchaseForm = {
+    supplier: "",
+    quantity: 1,
+    purchasePrice: 0,
+    gstPercentage: 0,
+    purchaseDate: getTodayDate(),
+    discount: 0,
+    paidAmount: 0,
+    paymentMethod: "Cash",
+    invoiceNumber: "",
+    notes: ""
+};
+
+const InventoryManagement = () => {
+    const [items, setItems] = useState([]);
+    const [categories, setCategories] = useState([]);
+    const [suppliers, setSuppliers] = useState([]);
+
+    const [form, setForm] = useState(initialForm);
+    const [purchaseForm, setPurchaseForm] = useState(initialPurchaseForm);
+
+    const [editingId, setEditingId] = useState(null);
+    const [selectedPurchaseItem, setSelectedPurchaseItem] = useState(null);
+
+    const [showForm, setShowForm] = useState(false);
+    const [showPurchaseForm, setShowPurchaseForm] = useState(false);
+
+    const [search, setSearch] = useState("");
+    const [categoryFilter, setCategoryFilter] = useState("");
+    const [statusFilter, setStatusFilter] = useState("");
+
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [purchaseLoading, setPurchaseLoading] = useState(false);
+
+    const [error, setError] = useState("");
+    const [success, setSuccess] = useState("");
+
+    const loadInventory = useCallback(async () => {
+        try {
+            setLoading(true);
+            setError("");
+
+            const [inventoryResponse, categoryResponse] = await Promise.all([
+                inventoryService.getInventoryItems({
+                    search,
+                    category: categoryFilter,
+                    status: statusFilter
+                }),
+                inventoryService.getInventoryCategories()
+            ]);
+
+            setItems(
+                inventoryResponse.inventory ||
+                inventoryResponse.items ||
+                []
+            );
+
+            setCategories(categoryResponse.categories || []);
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to load inventory."
+            );
+        } finally {
+            setLoading(false);
+        }
+    }, [search, categoryFilter, statusFilter]);
+
+    useEffect(() => {
+        const request = Promise.resolve().then(loadInventory);
+
+        return () => {
+            void request;
+        };
+    }, [loadInventory]);
+
+    const handleChange = (event) => {
+        const { name, value } = event.target;
+
+        setForm((previous) => ({
+            ...previous,
+            [name]: value
+        }));
+    };
+
+    const handlePurchaseChange = (event) => {
+        const { name, value } = event.target;
+
+        setPurchaseForm((previous) => ({
+            ...previous,
+            [name]: value
+        }));
+    };
+
+    const resetForm = () => {
+        setForm(initialForm);
+        setEditingId(null);
+        setShowForm(false);
+    };
+
+    const closePurchaseForm = () => {
+        setShowPurchaseForm(false);
+        setSelectedPurchaseItem(null);
+        setPurchaseForm({
+            ...initialPurchaseForm,
+            purchaseDate: getTodayDate()
+        });
+    };
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+
+        try {
+            setSaving(true);
+            setError("");
+            setSuccess("");
+
+            const payload = {
+                ...form,
+                currentStock: Number(form.currentStock),
+                minimumStock: Number(form.minimumStock),
+                maximumStock: Number(form.maximumStock),
+                purchasePrice: Number(form.purchasePrice)
+            };
+
+            if (editingId) {
+                delete payload.currentStock;
+
+                await inventoryService.updateInventoryItem(
+                    editingId,
+                    payload
+                );
+
+                setSuccess("Inventory item updated successfully.");
+            } else {
+                await inventoryService.createInventoryItem(payload);
+
+                setSuccess("Inventory item created successfully.");
+            }
+
+            resetForm();
+            await loadInventory();
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to save inventory item."
+            );
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleEdit = (item) => {
+        setEditingId(item._id);
+
+        setForm({
+            itemName: item.itemName || "",
+            category: item.category || "",
+            sku: item.sku || "",
+            unit: item.unit || "kg",
+            currentStock: item.currentStock ?? 0,
+            minimumStock: item.minimumStock ?? 0,
+            maximumStock: item.maximumStock ?? 0,
+            purchasePrice: item.purchasePrice ?? 0,
+            description: item.description || ""
+        });
+
+        setShowForm(true);
+        setShowPurchaseForm(false);
+        setError("");
+        setSuccess("");
+    };
+
+    const handleDelete = async (itemId) => {
+        if (!window.confirm("Are you sure you want to deactivate this item?")) {
+            return;
+        }
+
+        try {
+            setError("");
+            setSuccess("");
+
+            await inventoryService.deleteInventoryItem(itemId);
+
+            setSuccess("Inventory item deactivated successfully.");
+
+            await loadInventory();
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to delete inventory item."
+            );
+        }
+    };
+
+    const handleOpenPurchase = async (item) => {
+        try {
+            setError("");
+            setSuccess("");
+            setPurchaseLoading(true);
+
+            const response = await supplierService.getSuppliers();
+
+            const supplierList = response.suppliers || [];
+
+            const activeSuppliers = supplierList.filter(
+                (supplier) => supplier.isActive !== false
+            );
+
+            setSuppliers(activeSuppliers);
+
+            setSelectedPurchaseItem(item);
+
+            setPurchaseForm({
+                ...initialPurchaseForm,
+                purchaseDate: getTodayDate(),
+                purchasePrice: item.purchasePrice ?? 0
+            });
+
+            setShowForm(false);
+            setShowPurchaseForm(true);
+
+            if (activeSuppliers.length === 0) {
+                setError(
+                    "No active supplier found. Please add a supplier first."
+                );
+            }
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to load suppliers."
+            );
+        } finally {
+            setPurchaseLoading(false);
+        }
+    };
+
+    const purchaseTotals = useMemo(() => {
+        const quantity = Math.max(0, Number(purchaseForm.quantity) || 0);
+        const price = Math.max(0, Number(purchaseForm.purchasePrice) || 0);
+        const gstPercentage = Math.max(
+            0,
+            Number(purchaseForm.gstPercentage) || 0
+        );
+        const discount = Math.max(0, Number(purchaseForm.discount) || 0);
+
+        const subtotal = quantity * price;
+        const gstAmount = subtotal * gstPercentage / 100;
+        const grandTotal = Math.max(0, subtotal + gstAmount - discount);
+
+        return {
+            subtotal,
+            gstAmount,
+            grandTotal,
+            dueAmount: Math.max(
+                0,
+                grandTotal - (Number(purchaseForm.paidAmount) || 0)
+            )
+        };
+    }, [purchaseForm]);
+
+    const handlePurchaseSubmit = async (event) => {
+        event.preventDefault();
+
+        if (!selectedPurchaseItem) {
+            setError("Please select an inventory item.");
+            return;
+        }
+
+        if (!purchaseForm.supplier) {
+            setError("Please select a supplier.");
+            return;
+        }
+
+        if (Number(purchaseForm.quantity) <= 0) {
+            setError("Purchase quantity must be greater than zero.");
+            return;
+        }
+
+        if (Number(purchaseForm.purchasePrice) < 0) {
+            setError("Purchase price cannot be negative.");
+            return;
+        }
+
+        if (
+            Number(purchaseForm.paidAmount) < 0 ||
+            Number(purchaseForm.paidAmount) > purchaseTotals.grandTotal
+        ) {
+            setError("Paid amount cannot exceed the purchase total.");
+            return;
+        }
+
+        try {
+            setPurchaseLoading(true);
+            setError("");
+            setSuccess("");
+
+            const payload = {
+                supplier: purchaseForm.supplier,
+                purchaseDate: purchaseForm.purchaseDate,
+                items: [
+                    {
+                        inventory: selectedPurchaseItem._id,
+                        quantity: Number(purchaseForm.quantity),
+                        purchasePrice: Number(purchaseForm.purchasePrice),
+                        gstPercentage: Number(purchaseForm.gstPercentage)
+                    }
+                ],
+                discount: Number(purchaseForm.discount),
+                paidAmount: Number(purchaseForm.paidAmount),
+                paymentMethod: purchaseForm.paymentMethod,
+                invoiceNumber: purchaseForm.invoiceNumber.trim(),
+                notes: purchaseForm.notes.trim()
+            };
+
+            await purchaseService.createPurchase(payload);
+
+            closePurchaseForm();
+
+            setSuccess(
+                `Purchase saved successfully. ${selectedPurchaseItem.itemName} stock has been updated.`
+            );
+
+            await loadInventory();
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to save purchase."
+            );
+        } finally {
+            setPurchaseLoading(false);
+        }
+    };
+
+    const getStockStatus = (item) => {
+        if (item.currentStock <= 0) return "Out of Stock";
+        if (item.currentStock <= item.minimumStock) return "Low Stock";
+
+        return "In Stock";
+    };
+
+    return (
+        <div className="container-fluid py-4 inventory-page">
+            <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+                <div>
+                    <h3 className="fw-bold mb-1">Inventory Management</h3>
+                    <p className="text-muted mb-0">
+                        Manage inventory items, stock and purchases.
+                    </p>
+                </div>
+
+                <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                        setForm(initialForm);
+                        setEditingId(null);
+                        setShowForm(true);
+                        setShowPurchaseForm(false);
+                        setError("");
+                    }}
+                >
+                    <FaPlus className="me-2" />
+                    Add Inventory Item
+                </button>
+            </div>
+
+            {error && (
+                <div className="alert alert-danger alert-dismissible">
+                    {error}
+
+                    <button
+                        type="button"
+                        className="btn-close"
+                        onClick={() => setError("")}
+                        aria-label="Close error"
+                    />
+                </div>
+            )}
+
+            {success && (
+                <div className="alert alert-success alert-dismissible">
+                    {success}
+
+                    <button
+                        type="button"
+                        className="btn-close"
+                        onClick={() => setSuccess("")}
+                        aria-label="Close success"
+                    />
+                </div>
+            )}
+
+            <div className="card border-0 shadow-sm mb-4">
+                <div className="card-body">
+                    <div className="row g-3">
+                        <div className="col-md-5">
+                            <div className="input-group">
+                                <span className="input-group-text">
+                                    <FaSearch />
+                                </span>
+
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder="Search inventory..."
+                                    value={search}
+                                    onChange={(event) =>
+                                        setSearch(event.target.value)
+                                    }
+                                />
+                            </div>
+                        </div>
+
+                        <div className="col-md-3">
+                            <select
+                                className="form-select"
+                                value={categoryFilter}
+                                onChange={(event) =>
+                                    setCategoryFilter(event.target.value)
+                                }
+                            >
+                                <option value="">All Categories</option>
+
+                                {categories.map((category) => (
+                                    <option key={category} value={category}>
+                                        {category}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="col-md-3">
+                            <select
+                                className="form-select"
+                                value={statusFilter}
+                                onChange={(event) =>
+                                    setStatusFilter(event.target.value)
+                                }
+                            >
+                                <option value="">All Stock Status</option>
+                                <option value="In Stock">In Stock</option>
+                                <option value="Low Stock">Low Stock</option>
+                                <option value="Out of Stock">Out of Stock</option>
+                            </select>
+                        </div>
+
+                        <div className="col-md-1">
+                            <button
+                                type="button"
+                                className="btn btn-outline-secondary w-100"
+                                onClick={loadInventory}
+                                title="Refresh"
+                            >
+                                <FaHistory />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {showForm && (
+                <div className="card border-0 shadow-sm mb-4">
+                    <div className="card-header bg-white d-flex justify-content-between align-items-center">
+                        <h5 className="mb-0 fw-bold">
+                            {editingId
+                                ? "Edit Inventory Item"
+                                : "Add Inventory Item"}
+                        </h5>
+
+                        <button
+                            type="button"
+                            className="btn btn-sm btn-light"
+                            onClick={resetForm}
+                        >
+                            <FaTimes />
+                        </button>
+                    </div>
+
+                    <div className="card-body">
+                        <form onSubmit={handleSubmit}>
+                            <div className="row g-3">
+                                <div className="col-md-4">
+                                    <label className="form-label">
+                                        Item Name *
+                                    </label>
+
+                                    <input
+                                        className="form-control"
+                                        name="itemName"
+                                        value={form.itemName}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </div>
+
+                                <div className="col-md-4">
+                                    <label className="form-label">
+                                        Category *
+                                    </label>
+
+                                    <input
+                                        className="form-control"
+                                        name="category"
+                                        value={form.category}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </div>
+
+                                <div className="col-md-4">
+                                    <label className="form-label">SKU</label>
+
+                                    <input
+                                        className="form-control"
+                                        name="sku"
+                                        value={form.sku}
+                                        onChange={handleChange}
+                                    />
+                                </div>
+
+                                <div className="col-md-3">
+                                    <label className="form-label">Unit *</label>
+
+                                    <select
+                                        className="form-select"
+                                        name="unit"
+                                        value={form.unit}
+                                        onChange={handleChange}
+                                        required
+                                    >
+                                        {[
+                                            "kg",
+                                            "g",
+                                            "litre",
+                                            "ml",
+                                            "piece",
+                                            "packet",
+                                            "box",
+                                            "bottle",
+                                            "dozen",
+                                            "other"
+                                        ].map((unit) => (
+                                            <option key={unit} value={unit}>
+                                                {unit}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                {!editingId && (
+                                    <div className="col-md-3">
+                                        <label className="form-label">
+                                            Opening Stock *
+                                        </label>
+
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.001"
+                                            className="form-control"
+                                            name="currentStock"
+                                            value={form.currentStock}
+                                            onChange={handleChange}
+                                            required
+                                        />
+                                    </div>
+                                )}
+
+                                <div className="col-md-3">
+                                    <label className="form-label">
+                                        Minimum Stock
+                                    </label>
+
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="0.001"
+                                        className="form-control"
+                                        name="minimumStock"
+                                        value={form.minimumStock}
+                                        onChange={handleChange}
+                                    />
+                                </div>
+
+                                <div className="col-md-3">
+                                    <label className="form-label">
+                                        Maximum Stock
+                                    </label>
+
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="0.001"
+                                        className="form-control"
+                                        name="maximumStock"
+                                        value={form.maximumStock}
+                                        onChange={handleChange}
+                                    />
+                                </div>
+
+                                <div className="col-md-4">
+                                    <label className="form-label">
+                                        Purchase Price (₹) *
+                                    </label>
+
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        className="form-control"
+                                        name="purchasePrice"
+                                        value={form.purchasePrice}
+                                        onChange={handleChange}
+                                        required
+                                    />
+                                </div>
+
+                                <div className="col-md-8">
+                                    <label className="form-label">
+                                        Description
+                                    </label>
+
+                                    <input
+                                        className="form-control"
+                                        name="description"
+                                        value={form.description}
+                                        onChange={handleChange}
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="d-flex justify-content-end gap-2 mt-4">
+                                <button
+                                    type="button"
+                                    className="btn btn-light"
+                                    onClick={resetForm}
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    className="btn btn-primary"
+                                    disabled={saving}
+                                >
+                                    {saving ? "Saving..." : "Save Item"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {showPurchaseForm && selectedPurchaseItem && (
+                <div className="card border-0 shadow-sm mb-4">
+                    <div className="card-header bg-white d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 className="fw-bold mb-1">
+                                Purchase Stock
+                            </h5>
+
+                            <small className="text-muted">
+                                Item: {selectedPurchaseItem.itemName}
+                            </small>
+                        </div>
+
+                        <button
+                            type="button"
+                            className="btn btn-sm btn-light"
+                            onClick={closePurchaseForm}
+                        >
+                            <FaTimes />
+                        </button>
+                    </div>
+
+                    <div className="card-body">
+                        <div className="row g-3 mb-3">
+                            <div className="col-md-4">
+                                <div className="p-3 bg-light rounded">
+                                    <small className="text-muted">
+                                        Current Stock
+                                    </small>
+
+                                    <h5 className="mb-0">
+                                        {selectedPurchaseItem.currentStock}{" "}
+                                        {selectedPurchaseItem.unit}
+                                    </h5>
+                                </div>
+                            </div>
+
+                            <div className="col-md-4">
+                                <div className="p-3 bg-light rounded">
+                                    <small className="text-muted">
+                                        Minimum Stock
+                                    </small>
+
+                                    <h5 className="mb-0">
+                                        {selectedPurchaseItem.minimumStock}{" "}
+                                        {selectedPurchaseItem.unit}
+                                    </h5>
+                                </div>
+                            </div>
+
+                            <div className="col-md-4">
+                                <div className="p-3 bg-light rounded">
+                                    <small className="text-muted">
+                                        Current Purchase Price
+                                    </small>
+
+                                    <h5 className="mb-0">
+                                        ₹{Number(
+                                            selectedPurchaseItem.purchasePrice || 0
+                                        ).toFixed(2)}
+                                    </h5>
+                                </div>
+                            </div>
+                        </div>
+
+                        {suppliers.length === 0 ? (
+                            <div className="alert alert-warning">
+                                No active supplier available. Add a supplier
+                                from Supplier Management before purchasing stock.
+                            </div>
+                        ) : (
+                            <form onSubmit={handlePurchaseSubmit}>
+                                <div className="row g-3">
+                                    <div className="col-md-4">
+                                        <label className="form-label">
+                                            Supplier *
+                                        </label>
+
+                                        <select
+                                            className="form-select"
+                                            name="supplier"
+                                            value={purchaseForm.supplier}
+                                            onChange={handlePurchaseChange}
+                                            required
+                                        >
+                                            <option value="">
+                                                Select Supplier
+                                            </option>
+
+                                            {suppliers.map((supplier) => (
+                                                <option
+                                                    key={supplier._id}
+                                                    value={supplier._id}
+                                                >
+                                                    {supplier.supplierName}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div className="col-md-4">
+                                        <label className="form-label">
+                                            Purchase Date *
+                                        </label>
+
+                                        <input
+                                            type="date"
+                                            className="form-control"
+                                            name="purchaseDate"
+                                            value={purchaseForm.purchaseDate}
+                                            onChange={handlePurchaseChange}
+                                            required
+                                        />
+                                    </div>
+
+                                    <div className="col-md-4">
+                                        <label className="form-label">
+                                            Quantity ({selectedPurchaseItem.unit}) *
+                                        </label>
+
+                                        <input
+                                            type="number"
+                                            min="0.001"
+                                            step="0.001"
+                                            className="form-control"
+                                            name="quantity"
+                                            value={purchaseForm.quantity}
+                                            onChange={handlePurchaseChange}
+                                            required
+                                        />
+                                    </div>
+
+                                    <div className="col-md-4">
+                                        <label className="form-label">
+                                            Purchase Price per Unit (₹) *
+                                        </label>
+
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            className="form-control"
+                                            name="purchasePrice"
+                                            value={purchaseForm.purchasePrice}
+                                            onChange={handlePurchaseChange}
+                                            required
+                                        />
+                                    </div>
+
+                                    <div className="col-md-4">
+                                        <label className="form-label">
+                                            GST (%)
+                                        </label>
+
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="100"
+                                            step="0.01"
+                                            className="form-control"
+                                            name="gstPercentage"
+                                            value={purchaseForm.gstPercentage}
+                                            onChange={handlePurchaseChange}
+                                        />
+                                    </div>
+
+                                    <div className="col-md-4">
+                                        <label className="form-label">
+                                            Discount (₹)
+                                        </label>
+
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            className="form-control"
+                                            name="discount"
+                                            value={purchaseForm.discount}
+                                            onChange={handlePurchaseChange}
+                                        />
+                                    </div>
+
+                                    <div className="col-md-4">
+                                        <label className="form-label">
+                                            Paid Amount (₹)
+                                        </label>
+
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            max={purchaseTotals.grandTotal}
+                                            className="form-control"
+                                            name="paidAmount"
+                                            value={purchaseForm.paidAmount}
+                                            onChange={handlePurchaseChange}
+                                        />
+                                    </div>
+
+                                    <div className="col-md-4">
+                                        <label className="form-label">
+                                            Payment Method
+                                        </label>
+
+                                        <select
+                                            className="form-select"
+                                            name="paymentMethod"
+                                            value={purchaseForm.paymentMethod}
+                                            onChange={handlePurchaseChange}
+                                        >
+                                            {[
+                                                "Cash",
+                                                "UPI",
+                                                "Card",
+                                                "Bank Transfer",
+                                                "Cheque",
+                                                "Other"
+                                            ].map((method) => (
+                                                <option key={method} value={method}>
+                                                    {method}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div className="col-md-4">
+                                        <label className="form-label">
+                                            Supplier Invoice Number
+                                        </label>
+
+                                        <input
+                                            className="form-control"
+                                            name="invoiceNumber"
+                                            value={purchaseForm.invoiceNumber}
+                                            onChange={handlePurchaseChange}
+                                        />
+                                    </div>
+
+                                    <div className="col-12">
+                                        <label className="form-label">
+                                            Notes
+                                        </label>
+
+                                        <textarea
+                                            className="form-control"
+                                            rows="2"
+                                            name="notes"
+                                            value={purchaseForm.notes}
+                                            onChange={handlePurchaseChange}
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="card bg-light border-0 mt-4">
+                                    <div className="card-body">
+                                        <h6 className="fw-bold mb-3">
+                                            Purchase Summary
+                                        </h6>
+
+                                        <div className="d-flex justify-content-between mb-2">
+                                            <span>Subtotal</span>
+                                            <strong>
+                                                ₹{purchaseTotals.subtotal.toFixed(2)}
+                                            </strong>
+                                        </div>
+
+                                        <div className="d-flex justify-content-between mb-2">
+                                            <span>GST</span>
+                                            <strong>
+                                                ₹{purchaseTotals.gstAmount.toFixed(2)}
+                                            </strong>
+                                        </div>
+
+                                        <div className="d-flex justify-content-between mb-2">
+                                            <span>Discount</span>
+                                            <strong>
+                                                ₹{Number(
+                                                    purchaseForm.discount || 0
+                                                ).toFixed(2)}
+                                            </strong>
+                                        </div>
+
+                                        <hr />
+
+                                        <div className="d-flex justify-content-between mb-2">
+                                            <strong>Grand Total</strong>
+                                            <strong>
+                                                ₹{purchaseTotals.grandTotal.toFixed(2)}
+                                            </strong>
+                                        </div>
+
+                                        <div className="d-flex justify-content-between">
+                                            <span>Due Amount</span>
+                                            <strong>
+                                                ₹{purchaseTotals.dueAmount.toFixed(2)}
+                                            </strong>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="d-flex justify-content-end gap-2 mt-4">
+                                    <button
+                                        type="button"
+                                        className="btn btn-light"
+                                        onClick={closePurchaseForm}
+                                        disabled={purchaseLoading}
+                                    >
+                                        Cancel
+                                    </button>
+
+                                    <button
+                                        type="submit"
+                                        className="btn btn-primary"
+                                        disabled={purchaseLoading}
+                                    >
+                                        <FaShoppingCart className="me-2" />
+
+                                        {purchaseLoading
+                                            ? "Saving Purchase..."
+                                            : "Save Purchase"}
+                                    </button>
+                                </div>
+                            </form>
+                        )}
+                    </div>
+                </div>
+            )}
+
+            <div className="card border-0 shadow-sm">
+                <div className="card-body">
+                    {loading ? (
+                        <div className="text-center py-5">
+                            Loading inventory...
+                        </div>
+                    ) : items.length === 0 ? (
+                        <div className="text-center py-5">
+                            <FaBoxes
+                                size={35}
+                                className="text-muted mb-3"
+                            />
+
+                            <h5>No inventory items found</h5>
+
+                            <p className="text-muted mb-0">
+                                Add your first inventory item to get started.
+                            </p>
+                        </div>
+                    ) : (
+                        <div className="table-responsive">
+                            <table className="table table-hover align-middle">
+                                <thead>
+                                    <tr>
+                                        <th>Item</th>
+                                        <th>Category</th>
+                                        <th>SKU</th>
+                                        <th>Current Stock</th>
+                                        <th>Min. Stock</th>
+                                        <th>Purchase Price</th>
+                                        <th>Status</th>
+                                        <th className="text-end">Actions</th>
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+                                    {items.map((item) => {
+                                        const status = getStockStatus(item);
+
+                                        return (
+                                            <tr key={item._id}>
+                                                <td className="fw-semibold">
+                                                    {item.itemName}
+                                                </td>
+
+                                                <td>{item.category}</td>
+
+                                                <td>{item.sku || "—"}</td>
+
+                                                <td>
+                                                    {item.currentStock} {item.unit}
+                                                </td>
+
+                                                <td>
+                                                    {item.minimumStock} {item.unit}
+                                                </td>
+
+                                                <td>
+                                                    ₹{Number(
+                                                        item.purchasePrice || 0
+                                                    ).toFixed(2)}
+                                                </td>
+
+                                                <td>
+                                                    <span
+                                                        className={`badge ${status === "In Stock"
+                                                                ? "bg-success"
+                                                                : status === "Low Stock"
+                                                                    ? "bg-warning text-dark"
+                                                                    : "bg-danger"
+                                                            }`}
+                                                    >
+                                                        {status}
+                                                    </span>
+                                                </td>
+
+                                                <td className="text-end text-nowrap">
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-sm btn-outline-success me-2"
+                                                        onClick={() =>
+                                                            handleOpenPurchase(item)
+                                                        }
+                                                        title="Purchase Stock"
+                                                        disabled={purchaseLoading}
+                                                    >
+                                                        <FaShoppingCart />
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-sm btn-outline-primary me-2"
+                                                        onClick={() =>
+                                                            handleEdit(item)
+                                                        }
+                                                        title="Edit"
+                                                    >
+                                                        <FaEdit />
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-sm btn-outline-danger"
+                                                        onClick={() =>
+                                                            handleDelete(item._id)
+                                                        }
+                                                        title="Deactivate"
+                                                    >
+                                                        <FaTrash />
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default InventoryManagement;
