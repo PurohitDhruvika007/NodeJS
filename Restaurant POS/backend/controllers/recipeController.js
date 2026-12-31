@@ -3,9 +3,15 @@ import mongoose from "mongoose";
 import Recipe from "../models/Recipe.js";
 import Dish from "../models/Dish.js";
 import Inventory from "../models/Inventory.js";
+import { syncDishAvailability } from "../utils/dishAvailability.js";
 
 const getRestaurantId = (req) => {
-    return req.restaurant?._id || req.user?.restaurant;
+    return (
+        req.restaurant?._id ||
+        req.restaurant ||
+        req.user?.restaurant?._id ||
+        req.user?.restaurant
+    );
 };
 
 const validateRestaurantId = (restaurantId) => {
@@ -21,17 +27,19 @@ const prepareIngredients = async (ingredients, restaurantId) => {
     const prepared = [];
 
     for (const item of ingredients) {
-        const inventoryId = item.inventory;
+        const inventoryId = item.inventory || item.inventoryId;
 
         if (!mongoose.Types.ObjectId.isValid(inventoryId)) {
             throw new Error("Invalid inventory item ID.");
         }
 
-        if (seen.has(inventoryId.toString())) {
+        const inventoryKey = String(inventoryId);
+
+        if (seen.has(inventoryKey)) {
             throw new Error("Duplicate ingredients are not allowed.");
         }
 
-        seen.add(inventoryId.toString());
+        seen.add(inventoryKey);
 
         const quantity = Number(item.quantity);
 
@@ -63,6 +71,12 @@ const prepareIngredients = async (ingredients, restaurantId) => {
     }
 
     return prepared;
+};
+
+const parseBoolean = (value) => {
+    if (value === true || value === "true") return true;
+    if (value === false || value === "false") return false;
+    return null;
 };
 
 // CREATE RECIPE
@@ -106,7 +120,7 @@ export const createRecipe = async (req, res) => {
 
         const existingRecipe = await Recipe.findOne({
             restaurant: restaurantId,
-            dish
+            dish: dishItem._id
         });
 
         if (existingRecipe) {
@@ -128,21 +142,74 @@ export const createRecipe = async (req, res) => {
             ).toFixed(2)
         );
 
+        const parsedPreparationTime =
+            preparationTime === undefined || preparationTime === ""
+                ? 0
+                : Number(preparationTime);
+
+        const parsedServingSize =
+            servingSize === undefined || servingSize === ""
+                ? 1
+                : Number(servingSize);
+
+        if (
+            !Number.isFinite(parsedPreparationTime) ||
+            parsedPreparationTime < 0
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid preparation time."
+            });
+        }
+
+        if (
+            !Number.isInteger(parsedServingSize) ||
+            parsedServingSize < 1
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Serving size must be at least 1."
+            });
+        }
+
         const recipe = await Recipe.create({
             restaurant: restaurantId,
             dish: dishItem._id,
             dishName: dishItem.name,
             ingredients: preparedIngredients,
             preparationInstructions: preparationInstructions || "",
-            preparationTime: Number(preparationTime) || 0,
-            servingSize: Number(servingSize) || 1,
+            preparationTime: parsedPreparationTime,
+            servingSize: parsedServingSize,
             totalIngredientCost
         });
+
+        if (
+            Number(dishItem.costPrice || 0) === 0
+        ) {
+            dishItem.costPrice = totalIngredientCost;
+            await dishItem.save();
+        }
+
+        const updatedDish = await syncDishAvailability(
+            dishItem._id,
+            restaurantId
+        );
+
+        const populatedRecipe = await Recipe.findOne({
+            _id: recipe._id,
+            restaurant: restaurantId
+        })
+            .populate("dish", "name price isAvailable")
+            .populate(
+                "ingredients.inventory",
+                "itemName unit currentStock"
+            );
 
         return res.status(201).json({
             success: true,
             message: "Recipe created successfully.",
-            recipe
+            recipe: populatedRecipe,
+            dish: updatedDish
         });
     } catch (error) {
         return res.status(400).json({
@@ -179,11 +246,16 @@ export const getRecipes = async (req, res) => {
             filter.isActive = true;
         } else if (status === "inactive") {
             filter.isActive = false;
+        } else if (status !== "all") {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid recipe status."
+            });
         }
 
         if (search.trim()) {
             filter.dishName = {
-                $regex: search.trim(),
+                $regex: search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
                 $options: "i"
             };
         }
@@ -198,11 +270,15 @@ export const getRecipes = async (req, res) => {
 
         const [recipes, totalRecipes] = await Promise.all([
             Recipe.find(filter)
-                .populate("dish", "name price category")
-                .populate("ingredients.inventory", "itemName unit currentStock")
+                .populate("dish", "name price category isAvailable")
+                .populate(
+                    "ingredients.inventory",
+                    "itemName unit currentStock"
+                )
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limitNumber),
+
             Recipe.countDocuments(filter)
         ]);
 
@@ -234,12 +310,22 @@ export const getRecipeById = async (req, res) => {
             });
         }
 
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid recipe ID."
+            });
+        }
+
         const recipe = await Recipe.findOne({
             _id: req.params.id,
             restaurant: restaurantId
         })
-            .populate("dish", "name price category")
-            .populate("ingredients.inventory", "itemName unit currentStock purchasePrice");
+            .populate("dish", "name price category isAvailable")
+            .populate(
+                "ingredients.inventory",
+                "itemName unit currentStock purchasePrice"
+            );
 
         if (!recipe) {
             return res.status(404).json({
@@ -272,6 +358,13 @@ export const updateRecipe = async (req, res) => {
             });
         }
 
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid recipe ID."
+            });
+        }
+
         const recipe = await Recipe.findOne({
             _id: req.params.id,
             restaurant: restaurantId
@@ -283,6 +376,8 @@ export const updateRecipe = async (req, res) => {
                 message: "Recipe not found."
             });
         }
+
+        const oldDishId = recipe.dish.toString();
 
         const {
             dish,
@@ -315,7 +410,7 @@ export const updateRecipe = async (req, res) => {
 
             const duplicate = await Recipe.findOne({
                 restaurant: restaurantId,
-                dish,
+                dish: dishItem._id,
                 _id: { $ne: recipe._id }
             });
 
@@ -377,15 +472,56 @@ export const updateRecipe = async (req, res) => {
         }
 
         if (isActive !== undefined) {
-            recipe.isActive = Boolean(isActive);
+            const parsedActive = parseBoolean(isActive);
+
+            if (parsedActive === null) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid recipe active status."
+                });
+            }
+
+            recipe.isActive = parsedActive;
         }
 
         await recipe.save();
 
+        // Recalculate both old and new dishes if recipe was reassigned.
+        const dishIdsToSync = [
+            ...new Set([
+                oldDishId,
+                recipe.dish.toString()
+            ])
+        ];
+
+        const syncedDishes = [];
+
+        for (const dishId of dishIdsToSync) {
+            const updatedDish = await syncDishAvailability(
+                dishId,
+                restaurantId
+            );
+
+            if (updatedDish) {
+                syncedDishes.push(updatedDish);
+            }
+        }
+
+        const populatedRecipe = await Recipe.findOne({
+            _id: recipe._id,
+            restaurant: restaurantId
+        })
+            .populate("dish", "name price isAvailable")
+            .populate(
+                "ingredients.inventory",
+                "itemName unit currentStock"
+            );
+
         return res.status(200).json({
             success: true,
             message: "Recipe updated successfully.",
-            recipe
+            recipe: populatedRecipe,
+            dishes: syncedDishes
         });
     } catch (error) {
         return res.status(400).json({
@@ -407,6 +543,13 @@ export const deleteRecipe = async (req, res) => {
             });
         }
 
+        if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid recipe ID."
+            });
+        }
+
         const recipe = await Recipe.findOne({
             _id: req.params.id,
             restaurant: restaurantId
@@ -422,9 +565,15 @@ export const deleteRecipe = async (req, res) => {
         recipe.isActive = false;
         await recipe.save();
 
+        const updatedDish = await syncDishAvailability(
+            recipe.dish,
+            restaurantId
+        );
+
         return res.status(200).json({
             success: true,
-            message: "Recipe deactivated successfully."
+            message: "Recipe deactivated successfully.",
+            dish: updatedDish
         });
     } catch (error) {
         return res.status(500).json({

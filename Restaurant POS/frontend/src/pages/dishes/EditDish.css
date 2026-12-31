@@ -62,6 +62,7 @@
 }
 
 .edit-dish-card {
+    min-width: 0;
     padding: 24px;
     background: #ffffff;
     border: 1px solid #e9e8f0;
@@ -164,6 +165,198 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* Recipe section */
+
+.edit-dish-recipe-section {
+    width: 100%;
+    min-width: 0;
+}
+
+.edit-dish-loading {
+    padding: 15px;
+    color: #77778b;
+    font-size: 12px;
+}
+
+.edit-dish-ingredients-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.edit-dish-ingredients-heading strong {
+    color: #38354f;
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.edit-dish-add-ingredient {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    min-height: 37px;
+    padding: 0 15px;
+    border: 1px solid #51429a;
+    border-radius: 7px;
+    background: #51429a;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.edit-dish-add-ingredient:hover {
+    border-color: #352477;
+    background: #352477;
+}
+
+.edit-dish-add-ingredient:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.edit-dish-empty-ingredients {
+    padding: 15px;
+    margin: 0 0 15px;
+    border: 1px dashed #dedce9;
+    border-radius: 8px;
+    background: #faf9fc;
+    color: #88899b;
+    font-size: 11px;
+    text-align: center;
+}
+
+.edit-dish-ingredient-list {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+.edit-dish-ingredient-row {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid #e9e7f0;
+    border-radius: 10px;
+    background: #fbfaff;
+}
+
+.edit-dish-ingredient-number {
+    margin-bottom: 13px;
+    color: #51429a;
+    font-size: 11px;
+    font-weight: 650;
+}
+
+.edit-dish-ingredient-grid {
+    display: grid;
+    grid-template-columns: minmax(150px, 2fr) minmax(90px, 1fr) minmax(75px, 0.8fr) minmax(85px, 1fr) 38px;
+    align-items: end;
+    gap: 12px;
+}
+
+.edit-dish-ingredient-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.edit-dish-ingredient-field label {
+    color: #414258;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.edit-dish-ingredient-field input,
+.edit-dish-ingredient-field select {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 42px;
+    padding: 0 10px;
+    border: 1px solid #e1dfeb;
+    border-radius: 7px;
+    outline: none;
+    background: #ffffff;
+    color: #333249;
+    font-family: inherit;
+    font-size: 11px;
+}
+
+.edit-dish-ingredient-field input:focus,
+.edit-dish-ingredient-field select:focus {
+    border-color: #51429a;
+    box-shadow: 0 0 0 3px rgba(81, 66, 154, 0.08);
+}
+
+.edit-dish-ingredient-field input[readonly] {
+    background: #f3f2f7;
+    color: #77758b;
+    cursor: default;
+}
+
+.edit-dish-ingredient-field select {
+    cursor: pointer;
+}
+
+.edit-dish-delete-ingredient {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 42px;
+    padding: 0;
+    border: 1px solid #f0cbd0;
+    border-radius: 7px;
+    background: #fff3f4;
+    color: #c34858;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+.edit-dish-delete-ingredient:hover {
+    border-color: #c34858;
+    background: #c34858;
+    color: #ffffff;
+}
+
+.edit-dish-recipe-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 16px 0;
+    margin-top: 17px;
+    border-top: 1px solid #eae8f0;
+    border-bottom: 1px solid #eae8f0;
+    color: #39364f;
+    font-size: 12px;
+}
+
+.edit-dish-recipe-total strong {
+    color: #352477;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.edit-dish-recipe-extra {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 19px;
+    margin-top: 20px;
+}
+
+.edit-dish-recipe-extra .full-width {
+    grid-column: 1 / -1;
+}
+
+/* Image */
+
 .edit-dish-image-upload {
     width: 100%;
 }
@@ -260,6 +453,8 @@
     background: #efecf9;
 }
 
+/* Availability */
+
 .edit-dish-availability {
     display: flex;
     justify-content: space-between;
@@ -291,6 +486,8 @@
     accent-color: #51429a;
     cursor: pointer;
 }
+
+/* Errors and actions */
 
 .edit-dish-error {
     padding: 13px 16px;
@@ -347,6 +544,20 @@
     cursor: not-allowed;
 }
 
+/* Responsive */
+
+@media (max-width: 1100px) {
+    .edit-dish-ingredient-grid {
+        grid-template-columns: minmax(150px, 2fr) repeat(2, minmax(85px, 1fr));
+    }
+
+    .edit-dish-delete-ingredient {
+        grid-column: 1 / -1;
+        justify-self: end;
+        width: 42px;
+    }
+}
+
 @media (max-width: 900px) {
     .edit-dish-form-grid {
         grid-template-columns: 1fr;
@@ -372,17 +583,33 @@
     }
 
     .edit-dish-fields,
-    .pricing-fields {
+    .pricing-fields,
+    .edit-dish-recipe-extra {
         grid-template-columns: 1fr;
         gap: 17px;
     }
 
-    .edit-dish-field.full-width {
+    .edit-dish-field.full-width,
+    .edit-dish-recipe-extra .full-width {
         grid-column: auto;
     }
 
     .edit-dish-side-section {
         grid-template-columns: 1fr;
+    }
+
+    .edit-dish-ingredient-grid {
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+    }
+
+    .edit-dish-ingredient-grid .inventory-field {
+        grid-column: 1 / -1;
+    }
+
+    .edit-dish-delete-ingredient {
+        grid-column: 1 / -1;
+        justify-self: end;
     }
 
     .edit-dish-form-actions {
@@ -406,5 +633,13 @@
 
     .edit-dish-upload-label {
         min-height: 160px;
+    }
+
+    .edit-dish-ingredient-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .edit-dish-ingredient-grid .inventory-field {
+        grid-column: auto;
     }
 }

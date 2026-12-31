@@ -2,21 +2,26 @@
 import mongoose from "mongoose";
 import Inventory from "../models/Inventory.js";
 import StockTransaction from "../models/StockTransaction.js";
+import Notification from "../models/Notification.js";
+import User from "../models/User.js";
+import { syncDishesForInventory } from "../utils/dishAvailability.js";
 
-const getRestaurantId = (req) => {
-    return (
-        req.restaurant?._id ||
-        req.restaurant ||
-        req.user?.restaurant?._id ||
-        req.user?.restaurant
-    );
-};
+const getRestaurantId = (req) => (
+    req.restaurant?._id ||
+    req.restaurant ||
+    req.user?.restaurant?._id ||
+    req.user?.restaurant
+);
 
 const getValidRestaurantId = (req) => {
     const restaurantId = getRestaurantId(req);
 
     if (!restaurantId || !mongoose.Types.ObjectId.isValid(restaurantId)) {
-        throw new Error("Your account is not linked to a valid restaurant.");
+        const error = new Error(
+            "Your account is not linked to a valid restaurant."
+        );
+        error.statusCode = 400;
+        throw error;
     }
 
     return restaurantId;
@@ -53,6 +58,217 @@ const validatePositiveNumber = (value, fieldName, allowZero = false) => {
     }
 
     return number;
+};
+
+const validUnits = [
+    "kg",
+    "g",
+    "litre",
+    "ml",
+    "piece",
+    "packet",
+    "box",
+    "bottle",
+    "dozen",
+    "other"
+];
+
+// Standard conversion defaults.
+// Custom units such as packet, box and bottle
+// require Manager-defined conversion quantities.
+const getDefaultConversion = (unit) => {
+    const conversions = {
+        kg: {
+            enabled: true,
+            recipeUnit: "g",
+            quantity: 1000
+        },
+        g: {
+            enabled: true,
+            recipeUnit: "g",
+            quantity: 1
+        },
+        litre: {
+            enabled: true,
+            recipeUnit: "ml",
+            quantity: 1000
+        },
+        ml: {
+            enabled: true,
+            recipeUnit: "ml",
+            quantity: 1
+        },
+        piece: {
+            enabled: true,
+            recipeUnit: "piece",
+            quantity: 1
+        },
+        dozen: {
+            enabled: true,
+            recipeUnit: "piece",
+            quantity: 12
+        }
+    };
+
+    return conversions[unit] || {
+        enabled: false,
+        recipeUnit: "",
+        quantity: 1
+    };
+};
+
+const prepareConversion = (unit, conversion) => {
+    if (conversion === undefined || conversion === null) {
+        return getDefaultConversion(unit);
+    }
+
+    let value = conversion;
+
+    if (typeof value === "string") {
+        try {
+            value = JSON.parse(value);
+        } catch {
+            const error = new Error("Invalid conversion configuration.");
+            error.statusCode = 400;
+            throw error;
+        }
+    }
+
+    if (typeof value !== "object" || Array.isArray(value)) {
+        const error = new Error("Invalid conversion configuration.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const enabled =
+        value.enabled === true || value.enabled === "true";
+
+    if (!enabled) {
+        return {
+            enabled: false,
+            recipeUnit: "",
+            quantity: 1
+        };
+    }
+
+    const recipeUnit = String(value.recipeUnit || "").trim();
+
+    if (!recipeUnit) {
+        const error = new Error(
+            "Recipe unit is required when conversion is enabled."
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const quantity = validatePositiveNumber(
+        value.quantity,
+        "Conversion quantity"
+    );
+
+    return {
+        enabled: true,
+        recipeUnit,
+        quantity
+    };
+};
+
+// LOW STOCK NOTIFICATION
+const checkAndNotifyLowStock = async (inventoryId, restaurantId) => {
+    try {
+        const item = await Inventory.findOne({
+            _id: inventoryId,
+            restaurant: restaurantId,
+            isActive: true
+        });
+
+        if (!item) return;
+
+        const isLowStock = item.currentStock <= item.minimumStock;
+
+        if (!isLowStock) {
+            if (item.lowStockAlertActive) {
+                await Inventory.updateOne(
+                    {
+                        _id: item._id,
+                        restaurant: restaurantId
+                    },
+                    {
+                        $set: {
+                            lowStockAlertActive: false
+                        }
+                    }
+                );
+            }
+
+            return;
+        }
+
+        const activatedItem = await Inventory.findOneAndUpdate(
+            {
+                _id: item._id,
+                restaurant: restaurantId,
+                isActive: true,
+                lowStockAlertActive: { $ne: true },
+                $expr: {
+                    $lte: ["$currentStock", "$minimumStock"]
+                }
+            },
+            {
+                $set: {
+                    lowStockAlertActive: true
+                }
+            },
+            {
+                new: true
+            }
+        );
+
+        if (!activatedItem) return;
+
+        const managers = await User.find({
+            restaurant: restaurantId,
+            role: "Manager"
+        }).select("_id");
+
+        if (!managers.length) {
+            console.warn(
+                `Low-stock alert: no Manager found for inventory ${item.itemName}`
+            );
+            return;
+        }
+
+        const stockStatus = activatedItem.currentStock <= 0
+            ? "Out of Stock"
+            : "Low Stock";
+
+        const title = stockStatus === "Out of Stock"
+            ? "Inventory Item Out of Stock"
+            : "Low Inventory Stock Alert";
+
+        const message =
+            `${activatedItem.itemName} is ${stockStatus}. ` +
+            `Current stock: ${activatedItem.currentStock} ${activatedItem.unit}. ` +
+            `Minimum stock: ${activatedItem.minimumStock} ${activatedItem.unit}. ` +
+            `Please replenish the inventory.`;
+
+        const alertId = new mongoose.Types.ObjectId();
+
+        await Notification.insertMany(
+            managers.map((manager) => ({
+                restaurant: restaurantId,
+                recipient: manager._id,
+                title,
+                message,
+                type: "System",
+                relatedId: activatedItem._id,
+                dedupeKey:
+                    `LOW-STOCK-${restaurantId}-${activatedItem._id}-${alertId}`
+            }))
+        );
+    } catch (error) {
+        console.error("Low Stock Notification Error:", error);
+    }
 };
 
 // GET ALL INVENTORY ITEMS
@@ -192,6 +408,7 @@ export const createInventoryItem = async (req, res) => {
             category,
             sku,
             unit,
+            conversion,
             currentStock,
             minimumStock,
             maximumStock,
@@ -206,19 +423,6 @@ export const createInventoryItem = async (req, res) => {
             });
         }
 
-        const validUnits = [
-            "kg",
-            "g",
-            "litre",
-            "ml",
-            "piece",
-            "packet",
-            "box",
-            "bottle",
-            "dozen",
-            "other"
-        ];
-
         const selectedUnit = unit || "piece";
 
         if (!validUnits.includes(selectedUnit)) {
@@ -227,6 +431,11 @@ export const createInventoryItem = async (req, res) => {
                 message: "Invalid inventory unit."
             });
         }
+
+        const preparedConversion = prepareConversion(
+            selectedUnit,
+            conversion
+        );
 
         const initialStock = validatePositiveNumber(
             currentStock ?? 0,
@@ -274,6 +483,7 @@ export const createInventoryItem = async (req, res) => {
             category: category.trim(),
             sku: cleanSku,
             unit: selectedUnit,
+            conversion: preparedConversion,
             currentStock: initialStock,
             minimumStock: minStock,
             maximumStock: maxStock,
@@ -293,6 +503,8 @@ export const createInventoryItem = async (req, res) => {
                 performedBy: req.user._id
             });
         }
+
+        await checkAndNotifyLowStock(item._id, restaurantId);
 
         return res.status(201).json({
             success: true,
@@ -341,19 +553,6 @@ export const updateInventoryItem = async (req, res) => {
             "description"
         ];
 
-        const validUnits = [
-            "kg",
-            "g",
-            "litre",
-            "ml",
-            "piece",
-            "packet",
-            "box",
-            "bottle",
-            "dozen",
-            "other"
-        ];
-
         for (const field of allowedFields) {
             if (req.body[field] === undefined) continue;
 
@@ -381,7 +580,10 @@ export const updateInventoryItem = async (req, res) => {
                 }
 
                 item.unit = value;
-            } else if (field === "minimumStock" || field === "maximumStock") {
+            } else if (
+                field === "minimumStock" ||
+                field === "maximumStock"
+            ) {
                 item[field] =
                     value === "" || value === null
                         ? field === "maximumStock" ? null : 0
@@ -397,6 +599,18 @@ export const updateInventoryItem = async (req, res) => {
             }
         }
 
+        // Update conversion when supplied.
+        // If stock unit changes without conversion data,
+        // apply the standard conversion for the new unit.
+        if (req.body.conversion !== undefined) {
+            item.conversion = prepareConversion(
+                item.unit,
+                req.body.conversion
+            );
+        } else if (req.body.unit !== undefined) {
+            item.conversion = prepareConversion(item.unit);
+        }
+
         if (
             item.maximumStock !== null &&
             item.maximumStock < item.minimumStock
@@ -408,6 +622,8 @@ export const updateInventoryItem = async (req, res) => {
         }
 
         await item.save();
+
+        await checkAndNotifyLowStock(item._id, restaurantId);
 
         return res.status(200).json({
             success: true,
@@ -439,7 +655,10 @@ export const deleteInventoryItem = async (req, res) => {
                 isActive: true
             },
             {
-                $set: { isActive: false }
+                $set: {
+                    isActive: false,
+                    lowStockAlertActive: false
+                }
             },
             { new: true }
         );
@@ -451,9 +670,11 @@ export const deleteInventoryItem = async (req, res) => {
             });
         }
 
+        await syncDishesForInventory(item._id, restaurantId);
+
         return res.status(200).json({
             success: true,
-            message: "Inventory item deactivated successfully."
+            message: "Inventory item deactivated and related dish availability updated."
         });
     } catch (error) {
         return handleError(res, error);
@@ -510,7 +731,10 @@ export const manageStock = async (req, res) => {
             transactionType === "Adjustment"
         );
 
-        if (transactionType !== "Adjustment" && enteredQuantity <= 0) {
+        if (
+            transactionType !== "Adjustment" &&
+            enteredQuantity <= 0
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Quantity must be greater than zero."
@@ -584,7 +808,9 @@ export const manageStock = async (req, res) => {
                     isActive: true
                 },
                 {
-                    $set: { currentStock: newStock }
+                    $set: {
+                        currentStock: newStock
+                    }
                 },
                 {
                     new: true,
@@ -626,11 +852,26 @@ export const manageStock = async (req, res) => {
             updatedItem = updated;
         });
 
+        const updatedDishes = await syncDishesForInventory(
+            updatedItem._id,
+            restaurantId
+        );
+
+        await checkAndNotifyLowStock(
+            updatedItem._id,
+            restaurantId
+        );
+
         return res.status(200).json({
             success: true,
-            message: "Stock updated successfully.",
+            message: "Stock updated and related dish availability synchronized successfully.",
             inventory: updatedItem,
-            transaction
+            transaction,
+            updatedDishes: updatedDishes.map((dish) => ({
+                _id: dish._id,
+                name: dish.name,
+                isAvailable: dish.isAvailable
+            }))
         });
     } catch (error) {
         return handleError(res, error);
@@ -724,7 +965,10 @@ export const getStockHistory = async (req, res) => {
 
         const [transactions, totalTransactions] = await Promise.all([
             StockTransaction.find(query)
-                .populate("inventory", "itemName category unit sku")
+                .populate(
+                    "inventory",
+                    "itemName category unit sku conversion"
+                )
                 .populate("performedBy", "name username")
                 .sort({ transactionDate: -1 })
                 .skip((currentPage - 1) * pageLimit)

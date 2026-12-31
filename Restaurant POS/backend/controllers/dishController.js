@@ -6,6 +6,7 @@ import Category from "../models/Category.js";
 import Recipe from "../models/Recipe.js";
 import Inventory from "../models/Inventory.js";
 import { uploadImage, deleteImage } from "../config/cloudinary.js";
+import { syncDishAvailability } from "../utils/dishAvailability.js";
 
 const escapeRegex = (value) => {
     return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -228,6 +229,7 @@ const saveRecipeForDish = async ({
     return savedRecipe;
 };
 
+// CREATE DISH
 export const createDish = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
 
@@ -278,6 +280,11 @@ export const createDish = asyncHandler(async (req, res) => {
 
     const recipeData = parseRecipePayload(req.body.recipe, req.body);
 
+    const manuallyAvailable =
+        isAvailable === undefined
+            ? true
+            : isAvailable === true || isAvailable === "true";
+
     let image = "";
     let imagePublicId = "";
 
@@ -303,10 +310,8 @@ export const createDish = asyncHandler(async (req, res) => {
             price: numericPrice,
             gstRate: numericGst,
             costPrice: numericCost,
-            isAvailable:
-                isAvailable === undefined
-                    ? true
-                    : isAvailable === true || isAvailable === "true",
+            isManuallyAvailable: manuallyAvailable,
+            isAvailable: manuallyAvailable,
             image,
             imagePublicId
         });
@@ -322,6 +327,11 @@ export const createDish = asyncHandler(async (req, res) => {
                 dish.costPrice = createdRecipe.totalIngredientCost;
                 await dish.save();
             }
+
+            dish = await syncDishAvailability(
+                dish._id,
+                restaurantId
+            );
         }
     } catch (error) {
         if (dish?._id) {
@@ -365,6 +375,7 @@ export const createDish = asyncHandler(async (req, res) => {
     });
 });
 
+// GET ALL DISHES
 export const getDishes = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
 
@@ -404,7 +415,7 @@ export const getDishes = asyncHandler(async (req, res) => {
         .sort({ createdAt: -1 });
 
     if (req.user?.role !== "Manager") {
-        dishesQuery = dishesQuery.select("-costPrice");
+        dishesQuery = dishesQuery.select("-costPrice -isManuallyAvailable");
     }
 
     const dishes = await dishesQuery;
@@ -416,6 +427,7 @@ export const getDishes = asyncHandler(async (req, res) => {
     });
 });
 
+// GET SINGLE DISH
 export const getDishById = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
 
@@ -450,6 +462,7 @@ export const getDishById = asyncHandler(async (req, res) => {
     });
 });
 
+// UPDATE DISH
 export const updateDish = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
 
@@ -536,7 +549,7 @@ export const updateDish = asyncHandler(async (req, res) => {
             throw new Error("Invalid availability value");
         }
 
-        dish.isAvailable =
+        dish.isManuallyAvailable =
             isAvailable === true || isAvailable === "true";
     }
 
@@ -557,31 +570,34 @@ export const updateDish = asyncHandler(async (req, res) => {
 
     let updatedRecipe = null;
 
-    try {
-        await dish.save();
+    await dish.save();
 
-        if (recipeData) {
-            updatedRecipe = await saveRecipeForDish({
-                recipeData,
-                dish,
-                restaurantId
-            });
+    if (recipeData) {
+        updatedRecipe = await saveRecipeForDish({
+            recipeData,
+            dish,
+            restaurantId
+        });
 
-            if (costPrice === undefined) {
-                dish.costPrice = updatedRecipe.totalIngredientCost;
-                await dish.save();
-            }
+        if (costPrice === undefined) {
+            dish.costPrice = updatedRecipe.totalIngredientCost;
+            await dish.save();
         }
-    } catch (error) {
-        throw error;
     }
 
+    const syncedDish = await syncDishAvailability(
+        dish._id,
+        restaurantId
+    );
+
     if (oldImagePublicId) {
-        await deleteImage(oldImagePublicId);
+        await deleteImage(oldImagePublicId).catch((error) => {
+            console.error("Old dish image deletion failed:", error);
+        });
     }
 
     const updatedDish = await Dish.findOne({
-        _id: dish._id,
+        _id: syncedDish?._id || dish._id,
         restaurant: restaurantId
     }).populate("category", "name");
 
@@ -608,6 +624,7 @@ export const updateDish = asyncHandler(async (req, res) => {
     });
 });
 
+// MANUAL DISH AVAILABILITY
 export const updateDishAvailability = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
 
@@ -623,27 +640,36 @@ export const updateDishAvailability = asyncHandler(async (req, res) => {
         throw new Error("Invalid dish ID");
     }
 
-    const dish = await Dish.findOneAndUpdate(
-        {
-            _id: req.params.id,
-            restaurant: restaurantId
-        },
-        { isAvailable },
-        { new: true, runValidators: true }
-    ).populate("category", "name");
+    const dish = await Dish.findOne({
+        _id: req.params.id,
+        restaurant: restaurantId
+    });
 
     if (!dish) {
         res.status(404);
         throw new Error("Dish not found");
     }
 
+    dish.isManuallyAvailable = isAvailable;
+    await dish.save();
+
+    const updatedDish = await syncDishAvailability(
+        dish._id,
+        restaurantId
+    );
+
     res.status(200).json({
         success: true,
-        message: "Dish availability updated",
-        dish
+        message: updatedDish.isAvailable
+            ? "Dish is now available"
+            : isAvailable
+                ? "Dish is unavailable because recipe stock is insufficient"
+                : "Dish manually deactivated",
+        dish: updatedDish
     });
 });
 
+// DELETE DISH
 export const deleteDish = asyncHandler(async (req, res) => {
     const restaurantId = getRestaurantId(req);
 
@@ -663,7 +689,9 @@ export const deleteDish = asyncHandler(async (req, res) => {
     }
 
     if (dish.imagePublicId) {
-        await deleteImage(dish.imagePublicId);
+        await deleteImage(dish.imagePublicId).catch((error) => {
+            console.error("Dish image deletion failed:", error);
+        });
     }
 
     await Recipe.updateOne(

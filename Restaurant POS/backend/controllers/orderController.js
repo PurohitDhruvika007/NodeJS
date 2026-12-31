@@ -1,3 +1,4 @@
+
 import asyncHandler from "express-async-handler";
 import mongoose from "mongoose";
 import crypto from "crypto";
@@ -9,7 +10,12 @@ import Table from "../models/Table.js";
 import WaitingList from "../models/WaitingList.js";
 import User from "../models/User.js";
 import Notification from "../models/Notification.js";
+import Inventory from "../models/Inventory.js";
+import Recipe from "../models/Recipe.js";
+import StockTransaction from "../models/StockTransaction.js";
+
 import syncCustomerFromOrder from "../services/customerService.js";
+import { syncDishesForInventory } from "../utils/dishAvailability.js";
 
 const getRestaurantId = (req) => {
     const id = req.user?.restaurant?._id || req.user?.restaurant;
@@ -224,6 +230,278 @@ const notifyOrder = async (
         type: "New Order",
         relatedId
     });
+};
+
+// Deduct inventory using active dish recipes.
+// Recipe ingredient quantity is calculated per one dish serving.
+const deductRecipeInventory = async (
+    order,
+    restaurantId,
+    userId,
+    mongoSession
+) => {
+    if (order.stockDeducted) {
+        const error = new Error("Inventory has already been deducted for this order.");
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const dishIds = order.items.map((item) => item.dish);
+
+    const recipes = await Recipe.find({
+        restaurant: restaurantId,
+        dish: { $in: dishIds },
+        isActive: true
+    }).session(mongoSession);
+
+    // Dishes without active recipes are not inventory-tracked.
+    if (!recipes.length) {
+        order.stockDeducted = true;
+        order.stockDeductedAt = new Date();
+        await order.save({ session: mongoSession });
+
+        return [];
+    }
+
+    const recipeMap = new Map(
+        recipes.map((recipe) => [String(recipe.dish), recipe])
+    );
+
+    const requiredInventory = new Map();
+
+    for (const orderItem of order.items) {
+        const recipe = recipeMap.get(String(orderItem.dish));
+
+        if (!recipe) continue;
+
+        for (const ingredient of recipe.ingredients || []) {
+            const inventoryId = String(ingredient.inventory);
+            const requiredQuantity =
+                Number(ingredient.quantity) * Number(orderItem.quantity);
+
+            if (!Number.isFinite(requiredQuantity) || requiredQuantity <= 0) {
+                const error = new Error(
+                    `Invalid recipe quantity for ${ingredient.ingredientName || "an ingredient"}.`
+                );
+                error.statusCode = 400;
+                throw error;
+            }
+
+            const existing = requiredInventory.get(inventoryId);
+
+            if (existing) {
+                existing.quantity += requiredQuantity;
+            } else {
+                requiredInventory.set(inventoryId, {
+                    inventory: ingredient.inventory,
+                    name: ingredient.ingredientName || "Ingredient",
+                    quantity: requiredQuantity
+                });
+            }
+        }
+    }
+
+    const inventoryChanges = [];
+
+    for (const required of requiredInventory.values()) {
+        const inventory = await Inventory.findOne({
+            _id: required.inventory,
+            restaurant: restaurantId,
+            isActive: true
+        }).session(mongoSession);
+
+        if (!inventory) {
+            const error = new Error(
+                `Inventory item "${required.name}" was not found or is inactive.`
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const previousStock = Number(inventory.currentStock || 0);
+        const requiredQuantity = Number(required.quantity);
+
+        if (previousStock < requiredQuantity) {
+            const error = new Error(
+                `Insufficient stock for "${inventory.itemName}". Available: ${previousStock} ${inventory.unit}, Required: ${requiredQuantity} ${inventory.unit}.`
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        // Atomic stock update prevents negative stock during concurrent orders.
+        const updatedInventory = await Inventory.findOneAndUpdate(
+            {
+                _id: inventory._id,
+                restaurant: restaurantId,
+                isActive: true,
+                currentStock: { $gte: requiredQuantity }
+            },
+            {
+                $inc: {
+                    currentStock: -requiredQuantity
+                }
+            },
+            {
+                new: true,
+                session: mongoSession,
+                runValidators: true
+            }
+        );
+
+        if (!updatedInventory) {
+            const error = new Error(
+                `Insufficient stock for "${inventory.itemName}". Please refresh inventory and try again.`
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const newStock = Number(updatedInventory.currentStock || 0);
+
+        await StockTransaction.create(
+            [{
+                restaurant: restaurantId,
+                inventory: inventory._id,
+                transactionType: "Stock Out",
+                quantity: requiredQuantity,
+                previousStock,
+                newStock,
+                reason: `Recipe consumption for completed order ${order.orderId}`,
+                reference: order.orderId,
+                performedBy: userId,
+                transactionDate: new Date()
+            }],
+            { session: mongoSession }
+        );
+
+        inventoryChanges.push({
+            inventoryId: inventory._id,
+            itemName: updatedInventory.itemName,
+            currentStock: newStock,
+            minimumStock: Number(updatedInventory.minimumStock || 0),
+            unit: updatedInventory.unit
+        });
+    }
+
+    order.stockDeducted = true;
+    order.stockDeductedAt = new Date();
+
+    await order.save({ session: mongoSession });
+
+    return inventoryChanges;
+};
+
+// Notify Managers once when inventory reaches or falls below minimum stock.
+const checkAndNotifyLowStock = async (inventoryId, restaurantId) => {
+    try {
+        const inventory = await Inventory.findOne({
+            _id: inventoryId,
+            restaurant: restaurantId,
+            isActive: true
+        });
+
+        if (!inventory) return;
+
+        const currentStock = Number(inventory.currentStock || 0);
+        const minimumStock = Number(inventory.minimumStock || 0);
+
+        if (currentStock > minimumStock) {
+            await Inventory.updateOne(
+                {
+                    _id: inventoryId,
+                    restaurant: restaurantId
+                },
+                {
+                    $set: {
+                        lowStockAlertActive: false
+                    }
+                }
+            );
+
+            return;
+        }
+
+        const claimedInventory = await Inventory.findOneAndUpdate(
+            {
+                _id: inventoryId,
+                restaurant: restaurantId,
+                isActive: true,
+                lowStockAlertActive: { $ne: true },
+                $expr: {
+                    $lte: ["$currentStock", "$minimumStock"]
+                }
+            },
+            {
+                $set: {
+                    lowStockAlertActive: true
+                }
+            },
+            {
+                new: true
+            }
+        );
+
+        if (!claimedInventory) return;
+
+        const managers = await User.find({
+            restaurant: restaurantId,
+            role: "Manager",
+            isActive: true
+        }).select("_id");
+
+        if (!managers.length) return;
+
+        const isOutOfStock = Number(claimedInventory.currentStock) <= 0;
+
+        const title = isOutOfStock
+            ? "Inventory Out of Stock"
+            : "Low Inventory Stock Alert";
+
+        const message =
+            `${claimedInventory.itemName} ${isOutOfStock ? "is out of stock" : "has reached low stock"}. ` +
+            `Current stock: ${claimedInventory.currentStock} ${claimedInventory.unit}. ` +
+            `Minimum stock: ${claimedInventory.minimumStock} ${claimedInventory.unit}.`;
+
+        await Notification.insertMany(
+            managers.map((manager) => ({
+                restaurant: restaurantId,
+                recipient: manager._id,
+                title,
+                message,
+                type: "System",
+                relatedId: claimedInventory._id
+            }))
+        );
+    } catch (error) {
+        console.error("Low stock notification error:", error.message);
+    }
+};
+
+const processCompletedOrderInventory = async (
+    restaurantId,
+    inventoryChanges
+) => {
+    if (!inventoryChanges?.length) return;
+
+    const inventoryIds = [
+        ...new Map(
+            inventoryChanges.map((item) => [
+                String(item.inventoryId),
+                item.inventoryId
+            ])
+        ).values()
+    ];
+
+    try {
+        await syncDishesForInventory(inventoryIds, restaurantId);
+    } catch (error) {
+        console.error("Dish availability sync error:", error.message);
+    }
+
+    for (const inventoryId of inventoryIds) {
+        await checkAndNotifyLowStock(inventoryId, restaurantId);
+    }
 };
 
 const reconcileKitchenItems = (order, newItems) => {
@@ -510,7 +788,6 @@ export const createOrder = asyncHandler(async (req, res) => {
                 { session: mongoSession }
             );
 
-            // Automatically create or update the restaurant's customer record.
             await syncCustomerFromOrder(order, mongoSession);
 
             if (table) {
@@ -814,6 +1091,7 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
     const mongoSession = await mongoose.startSession();
 
     let updatedOrder;
+    let inventoryChanges = [];
 
     try {
         await mongoSession.withTransaction(async () => {
@@ -838,12 +1116,28 @@ export const updateOrderStatus = asyncHandler(async (req, res) => {
                 throw error;
             }
 
+            if (status === "Completed") {
+                inventoryChanges = await deductRecipeInventory(
+                    order,
+                    restaurantId,
+                    req.user._id,
+                    mongoSession
+                );
+            }
+
             order.status = status;
 
             await order.save({ session: mongoSession });
 
             updatedOrder = order;
         });
+
+        if (status === "Completed") {
+            await processCompletedOrderInventory(
+                restaurantId,
+                inventoryChanges
+            );
+        }
 
         await notifyOrder(
             restaurantId,

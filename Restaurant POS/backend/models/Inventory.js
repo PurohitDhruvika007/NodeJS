@@ -31,6 +31,7 @@ const inventorySchema = new mongoose.Schema(
             default: null
         },
 
+        // Original inventory stock unit
         unit: {
             type: String,
             required: true,
@@ -47,6 +48,30 @@ const inventorySchema = new mongoose.Schema(
                 "other"
             ],
             default: "piece"
+        },
+
+        // Recipe usage conversion configuration
+        conversion: {
+            enabled: {
+                type: Boolean,
+                default: false
+            },
+
+            // Unit used for recipe quantities
+            recipeUnit: {
+                type: String,
+                trim: true,
+                default: ""
+            },
+
+            // Number of recipe units in one inventory unit.
+            // Example: 1 kg = 1000 g
+            // Example: 1 packet = 10 slices
+            quantity: {
+                type: Number,
+                default: 1,
+                min: 0.000001
+            }
         },
 
         currentStock: {
@@ -82,6 +107,11 @@ const inventorySchema = new mongoose.Schema(
             default: ""
         },
 
+        lowStockAlertActive: {
+            type: Boolean,
+            default: false
+        },
+
         isActive: {
             type: Boolean,
             default: true
@@ -92,13 +122,39 @@ const inventorySchema = new mongoose.Schema(
     }
 );
 
-inventorySchema.index(
-    { restaurant: 1, itemName: 1 }
-);
+// Validate conversion configuration
+inventorySchema.pre("validate", function () {
+    if (!this.conversion?.enabled) {
+        return;
+    }
 
-inventorySchema.index(
-    { restaurant: 1, category: 1 }
-);
+    if (!this.conversion.recipeUnit?.trim()) {
+        this.invalidate(
+            "conversion.recipeUnit",
+            "Recipe unit is required when conversion is enabled."
+        );
+    }
+
+    if (
+        !Number.isFinite(this.conversion.quantity) ||
+        this.conversion.quantity <= 0
+    ) {
+        this.invalidate(
+            "conversion.quantity",
+            "Conversion quantity must be greater than zero."
+        );
+    }
+});
+
+inventorySchema.index({
+    restaurant: 1,
+    itemName: 1
+});
+
+inventorySchema.index({
+    restaurant: 1,
+    category: 1
+});
 
 inventorySchema.index(
     { restaurant: 1, sku: 1 },

@@ -56,6 +56,13 @@ const dishSchema = new mongoose.Schema(
             min: 0
         },
 
+        // Manager's manual availability setting
+        isManuallyAvailable: {
+            type: Boolean,
+            default: true
+        },
+
+        // Final availability after checking recipe stock
         isAvailable: {
             type: Boolean,
             default: true
@@ -68,6 +75,7 @@ const dishSchema = new mongoose.Schema(
 
 dishSchema.index({ restaurant: 1, category: 1 });
 dishSchema.index({ restaurant: 1, name: 1 });
+dishSchema.index({ restaurant: 1, isAvailable: 1 });
 
 const Dish = mongoose.model("Dish", dishSchema);
 

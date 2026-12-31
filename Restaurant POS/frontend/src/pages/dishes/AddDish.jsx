@@ -15,10 +15,7 @@ import {
     resetDishStatus
 } from "../../redux/slices/dishSlice";
 
-import {
-    fetchCategories
-} from "../../redux/slices/categorySlice";
-
+import { fetchCategories } from "../../redux/slices/categorySlice";
 import inventoryService from "../../services/inventoryService";
 
 import "./AddDish.css";
@@ -74,14 +71,17 @@ function AddDish() {
             try {
                 setInventoryLoading(true);
 
-                const response = await inventoryService.getInventoryItems({
-                    limit: 1000,
-                    isActive: true
-                });
+                const response =
+                    await inventoryService.getInventoryItems({
+                        limit: 1000,
+                        isActive: true
+                    });
 
                 const items =
+                    response?.inventory ||
                     response?.inventoryItems ||
                     response?.items ||
+                    response?.data?.inventory ||
                     response?.data?.inventoryItems ||
                     response?.data?.items ||
                     [];
@@ -107,7 +107,7 @@ function AddDish() {
             }
         };
 
-        Promise.resolve().then(loadInventory);
+        loadInventory();
 
         return () => {
             isActive = false;
@@ -126,18 +126,19 @@ function AddDish() {
 
             if (!inventory) return total;
 
-            const quantity = Number(ingredient.quantity) || 0;
-            const price = Number(inventory.purchasePrice) || 0;
-
-            return total + quantity * price;
+            return (
+                total +
+                (Number(ingredient.quantity) || 0) *
+                (Number(inventory.purchasePrice) || 0)
+            );
         }, 0);
     }, [ingredients, inventoryItems]);
 
     const handleChange = (event) => {
         const { name, value, type, checked } = event.target;
 
-        setFormData((prev) => ({
-            ...prev,
+        setFormData((previous) => ({
+            ...previous,
             [name]: type === "checkbox" ? checked : value
         }));
     };
@@ -167,8 +168,8 @@ function AddDish() {
 
         setError("");
 
-        setFormData((prev) => ({
-            ...prev,
+        setFormData((previous) => ({
+            ...previous,
             image: file
         }));
 
@@ -188,8 +189,8 @@ function AddDish() {
     };
 
     const handleRemoveImage = () => {
-        setFormData((prev) => ({
-            ...prev,
+        setFormData((previous) => ({
+            ...previous,
             image: null
         }));
 
@@ -203,25 +204,28 @@ function AddDish() {
     };
 
     const handleAddIngredient = () => {
-        setIngredients((prev) => [
-            ...prev,
-            { ...initialIngredient }
+        setIngredients((previous) => [
+            ...previous,
+            {
+                ...initialIngredient,
+                id: `${Date.now()}-${previous.length}`
+            }
         ]);
     };
 
-    const handleIngredientChange = (index, field, value) => {
-        setIngredients((prev) =>
-            prev.map((ingredient, ingredientIndex) =>
-                ingredientIndex === index
+    const handleIngredientChange = (id, field, value) => {
+        setIngredients((previous) =>
+            previous.map((ingredient) =>
+                ingredient.id === id
                     ? { ...ingredient, [field]: value }
                     : ingredient
             )
         );
     };
 
-    const handleRemoveIngredient = (index) => {
-        setIngredients((prev) =>
-            prev.filter((_, ingredientIndex) => ingredientIndex !== index)
+    const handleRemoveIngredient = (id) => {
+        setIngredients((previous) =>
+            previous.filter((ingredient) => ingredient.id !== id)
         );
     };
 
@@ -264,14 +268,20 @@ function AddDish() {
             return "Please enter a valid GST rate.";
         }
 
-        const selectedInventoryIds = ingredients
-            .filter((ingredient) => ingredient.inventory)
-            .map((ingredient) => ingredient.inventory);
-
         if (ingredients.length > 0) {
+            const selectedInventoryIds = [];
+
             for (const ingredient of ingredients) {
                 if (!ingredient.inventory) {
                     return "Please select inventory for every recipe ingredient.";
+                }
+
+                const inventory = inventoryItems.find(
+                    (item) => item._id === ingredient.inventory
+                );
+
+                if (!inventory || inventory.isActive === false) {
+                    return "One or more selected inventory items are unavailable.";
                 }
 
                 if (
@@ -281,6 +291,8 @@ function AddDish() {
                 ) {
                     return "Please enter a valid quantity for every ingredient.";
                 }
+
+                selectedInventoryIds.push(ingredient.inventory);
             }
 
             if (
@@ -289,6 +301,12 @@ function AddDish() {
             ) {
                 return "Duplicate inventory items are not allowed in a recipe.";
             }
+        } else if (
+            formData.costPrice === "" ||
+            !Number.isFinite(Number(formData.costPrice)) ||
+            Number(formData.costPrice) < 0
+        ) {
+            return "Please enter a valid cost price.";
         }
 
         if (
@@ -331,7 +349,11 @@ function AddDish() {
             price: Number(formData.price),
             gstRate: Number(formData.gstRate),
             isAvailable: formData.isAvailable,
-            image: formData.image
+            image: formData.image,
+            costPrice:
+                ingredients.length > 0
+                    ? Number(totalRecipeCost.toFixed(2))
+                    : Number(formData.costPrice)
         };
 
         if (ingredients.length > 0) {
@@ -340,12 +362,11 @@ function AddDish() {
                     inventory: ingredient.inventory,
                     quantity: Number(ingredient.quantity)
                 })),
-                preparationInstructions: preparationInstructions.trim(),
+                preparationInstructions:
+                    preparationInstructions.trim(),
                 preparationTime: Number(preparationTime) || 0,
                 servingSize: Number(servingSize)
             });
-        } else {
-            dishData.costPrice = Number(formData.costPrice) || 0;
         }
 
         try {
@@ -391,10 +412,7 @@ function AddDish() {
                 </div>
             </div>
 
-            <form
-                className="add-dish-form"
-                onSubmit={handleSubmit}
-            >
+            <form className="add-dish-form" onSubmit={handleSubmit}>
                 {error && (
                     <div className="add-dish-error">
                         {error}
@@ -403,6 +421,7 @@ function AddDish() {
 
                 <div className="add-dish-form-grid">
                     <div className="add-dish-main-section">
+
                         <div className="add-dish-card">
                             <div className="add-dish-card-header">
                                 <h2>Dish Information</h2>
@@ -439,9 +458,7 @@ function AddDish() {
                                         onChange={handleChange}
                                         required
                                     >
-                                        <option value="">
-                                            Select category
-                                        </option>
+                                        <option value="">Select category</option>
 
                                         {activeCategories.map((category) => (
                                             <option
@@ -455,7 +472,8 @@ function AddDish() {
 
                                     {activeCategories.length === 0 && (
                                         <small>
-                                            No active categories available. Create a category first.
+                                            No active categories available.
+                                            Create a category first.
                                         </small>
                                     )}
                                 </div>
@@ -557,46 +575,59 @@ function AddDish() {
                             </div>
                         </div>
 
-                        {/* Recipe Management */}
+                        {/* Recipe and Ingredients */}
+
                         <div className="add-dish-card">
                             <div className="add-dish-card-header">
                                 <h2>Recipe & Ingredients</h2>
                                 <p>
-                                    Add the inventory items and quantities required to prepare this dish.
+                                    Add inventory items and quantities required
+                                    to prepare this dish.
                                 </p>
                             </div>
 
-                            <div className="add-dish-fields">
-                                {inventoryLoading ? (
-                                    <p>Loading inventory items...</p>
-                                ) : inventoryItems.length === 0 ? (
-                                    <div className="add-dish-error full-width">
-                                        No active inventory items found. Add inventory items before creating a recipe.
+                            {inventoryLoading ? (
+                                <p className="add-dish-loading">
+                                    Loading inventory items...
+                                </p>
+                            ) : (
+                                <div className="add-dish-recipe-section">
+                                    {inventoryItems.length === 0 && (
+                                        <div className="add-dish-error">
+                                            No active inventory items found.
+                                            You can save the dish without a recipe,
+                                            or add inventory items first.
+                                        </div>
+                                    )}
+
+                                    <div className="add-dish-ingredients-heading">
+                                        <div>
+                                            <h3>Recipe Ingredients</h3>
+                                            <p>
+                                                Add the ingredients required for one serving.
+                                            </p>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            className="add-dish-add-ingredient"
+                                            onClick={handleAddIngredient}
+                                            disabled={inventoryItems.length === 0}
+                                        >
+                                            <FaPlus />
+                                            Add Ingredient
+                                        </button>
                                     </div>
-                                ) : (
-                                    <>
-                                        <div className="full-width">
-                                            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                                                <strong>
-                                                    Recipe Ingredients
-                                                </strong>
 
-                                                <button
-                                                    type="button"
-                                                    className="btn btn-primary btn-sm"
-                                                    onClick={handleAddIngredient}
-                                                >
-                                                    <FaPlus className="me-2" />
-                                                    Add Ingredient
-                                                </button>
-                                            </div>
-
-                                            {ingredients.length === 0 && (
-                                                <p className="text-muted">
-                                                    No ingredients added. Recipe is optional.
-                                                </p>
-                                            )}
-
+                                    {ingredients.length === 0 ? (
+                                        <div className="add-dish-empty-ingredients">
+                                            <span>No ingredients added yet.</span>
+                                            <p>
+                                                Click Add Ingredient to create your recipe.
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div className="add-dish-ingredient-list">
                                             {ingredients.map((ingredient, index) => {
                                                 const selectedItem =
                                                     inventoryItems.find(
@@ -606,25 +637,29 @@ function AddDish() {
 
                                                 return (
                                                     <div
-                                                        className="border rounded p-3 mb-3"
-                                                        key={`ingredient-${index}`}
+                                                        className="add-dish-ingredient-row"
+                                                        key={ingredient.id}
                                                     >
-                                                        <div className="row g-3 align-items-end">
-                                                            <div className="col-md-5">
-                                                                <label className="form-label">
-                                                                    Inventory Item
+                                                        <div className="add-dish-ingredient-number">
+                                                            Ingredient {index + 1}
+                                                        </div>
+
+                                                        <div className="add-dish-ingredient-grid">
+                                                            <div className="add-dish-ingredient-field inventory-field">
+                                                                <label>
+                                                                    Inventory Item <span>*</span>
                                                                 </label>
 
                                                                 <select
-                                                                    className="form-select"
                                                                     value={ingredient.inventory}
                                                                     onChange={(event) =>
                                                                         handleIngredientChange(
-                                                                            index,
+                                                                            ingredient.id,
                                                                             "inventory",
                                                                             event.target.value
                                                                         )
                                                                     }
+                                                                    required
                                                                 >
                                                                     <option value="">
                                                                         Select inventory item
@@ -641,85 +676,79 @@ function AddDish() {
                                                                 </select>
                                                             </div>
 
-                                                            <div className="col-md-2">
-                                                                <label className="form-label">
-                                                                    Quantity
+                                                            <div className="add-dish-ingredient-field">
+                                                                <label>
+                                                                    Quantity <span>*</span>
                                                                 </label>
 
                                                                 <input
                                                                     type="number"
-                                                                    className="form-control"
                                                                     min="0.001"
                                                                     step="0.001"
-                                                                    placeholder="Quantity"
+                                                                    placeholder="Enter quantity"
                                                                     value={ingredient.quantity}
                                                                     onChange={(event) =>
                                                                         handleIngredientChange(
-                                                                            index,
+                                                                            ingredient.id,
                                                                             "quantity",
                                                                             event.target.value
                                                                         )
                                                                     }
+                                                                    required
                                                                 />
                                                             </div>
 
-                                                            <div className="col-md-2">
-                                                                <label className="form-label">
-                                                                    Unit
-                                                                </label>
+                                                            <div className="add-dish-ingredient-field">
+                                                                <label>Unit</label>
 
                                                                 <input
                                                                     type="text"
-                                                                    className="form-control"
                                                                     value={selectedItem?.unit || ""}
                                                                     readOnly
                                                                     placeholder="Unit"
                                                                 />
                                                             </div>
 
-                                                            <div className="col-md-2">
-                                                                <label className="form-label">
-                                                                    Cost (₹)
-                                                                </label>
+                                                            <div className="add-dish-ingredient-field">
+                                                                <label>Cost (₹)</label>
 
                                                                 <input
                                                                     type="text"
-                                                                    className="form-control"
-                                                                    value={getIngredientCost(ingredient).toFixed(2)}
+                                                                    value={getIngredientCost(
+                                                                        ingredient
+                                                                    ).toFixed(2)}
                                                                     readOnly
                                                                 />
                                                             </div>
 
-                                                            <div className="col-md-1">
-                                                                <button
-                                                                    type="button"
-                                                                    className="btn btn-outline-danger"
-                                                                    onClick={() =>
-                                                                        handleRemoveIngredient(index)
-                                                                    }
-                                                                    title="Remove ingredient"
-                                                                >
-                                                                    <FaTrash />
-                                                                </button>
-                                                            </div>
+                                                            <button
+                                                                type="button"
+                                                                className="add-dish-delete-ingredient"
+                                                                onClick={() =>
+                                                                    handleRemoveIngredient(
+                                                                        ingredient.id
+                                                                    )
+                                                                }
+                                                                title="Remove ingredient"
+                                                                aria-label={`Remove ingredient ${index + 1}`}
+                                                            >
+                                                                <FaTrash />
+                                                            </button>
                                                         </div>
                                                     </div>
                                                 );
                                             })}
                                         </div>
+                                    )}
 
-                                        <div className="full-width border-top pt-3">
-                                            <div className="d-flex justify-content-between align-items-center">
-                                                <strong>
-                                                    Total Recipe Cost
-                                                </strong>
+                                    <div className="add-dish-recipe-total">
+                                        <span>Total Recipe Cost</span>
+                                        <strong>
+                                            ₹{totalRecipeCost.toFixed(2)}
+                                        </strong>
+                                    </div>
 
-                                                <strong>
-                                                    ₹{totalRecipeCost.toFixed(2)}
-                                                </strong>
-                                            </div>
-                                        </div>
-
+                                    <div className="add-dish-fields add-dish-recipe-extra">
                                         <div className="add-dish-field full-width">
                                             <label htmlFor="preparation-instructions">
                                                 Preparation Instructions
@@ -732,7 +761,9 @@ function AddDish() {
                                                 placeholder="Enter cooking and preparation instructions..."
                                                 value={preparationInstructions}
                                                 onChange={(event) =>
-                                                    setPreparationInstructions(event.target.value)
+                                                    setPreparationInstructions(
+                                                        event.target.value
+                                                    )
                                                 }
                                             />
                                         </div>
@@ -750,7 +781,9 @@ function AddDish() {
                                                 placeholder="Example: 20"
                                                 value={preparationTime}
                                                 onChange={(event) =>
-                                                    setPreparationTime(event.target.value)
+                                                    setPreparationTime(
+                                                        event.target.value
+                                                    )
                                                 }
                                             />
                                         </div>
@@ -767,15 +800,19 @@ function AddDish() {
                                                 step="1"
                                                 value={servingSize}
                                                 onChange={(event) =>
-                                                    setServingSize(event.target.value)
+                                                    setServingSize(
+                                                        event.target.value
+                                                    )
                                                 }
                                             />
                                         </div>
-                                    </>
-                                )}
-                            </div>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     </div>
+
+                    {/* Side Section */}
 
                     <div className="add-dish-side-section">
                         <div className="add-dish-card">
@@ -812,13 +849,8 @@ function AddDish() {
                                             Click to upload image
                                         </strong>
 
-                                        <span>
-                                            JPG, PNG or WEBP
-                                        </span>
-
-                                        <span>
-                                            Maximum size: 5 MB
-                                        </span>
+                                        <span>JPG, PNG or WEBP</span>
+                                        <span>Maximum size: 5 MB</span>
                                     </label>
                                 )}
 

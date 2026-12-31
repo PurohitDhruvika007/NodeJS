@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
     FaPlus,
     FaTimes,
@@ -6,12 +7,26 @@ import {
     FaMoneyBillWave,
     FaBan,
     FaShoppingCart,
-    FaTrash
+    FaTrash,
+    FaSearch,
+    FaHistory
 } from "react-icons/fa";
+
 import "./ManagerModules.css";
+
 import purchaseService from "../../services/purchaseService";
 import supplierService from "../../services/supplierService";
 import inventoryService from "../../services/inventoryService";
+
+const getTodayDate = () => {
+    const today = new Date();
+
+    return [
+        today.getFullYear(),
+        String(today.getMonth() + 1).padStart(2, "0"),
+        String(today.getDate()).padStart(2, "0")
+    ].join("-");
+};
 
 const initialItem = {
     inventory: "",
@@ -20,24 +35,26 @@ const initialItem = {
     gstPercentage: 0
 };
 
-const initialForm = {
+const createInitialForm = () => ({
     supplier: "",
-    purchaseDate: new Date().toISOString().split("T")[0],
+    purchaseDate: getTodayDate(),
     items: [{ ...initialItem }],
     discount: 0,
     paidAmount: 0,
     paymentMethod: "Cash",
     invoiceNumber: "",
     notes: ""
-};
+});
 
 const PurchaseManagement = () => {
     const [purchases, setPurchases] = useState([]);
     const [suppliers, setSuppliers] = useState([]);
     const [inventory, setInventory] = useState([]);
-    const [form, setForm] = useState(initialForm);
+
+    const [form, setForm] = useState(createInitialForm);
 
     const [selectedPurchase, setSelectedPurchase] = useState(null);
+
     const [paymentForm, setPaymentForm] = useState({
         amount: "",
         paymentMethod: "Cash"
@@ -62,24 +79,22 @@ const PurchaseManagement = () => {
             setLoading(true);
             setError("");
 
-            const [purchaseResponse, supplierResponse, inventoryResponse] =
-                await Promise.all([
-                    purchaseService.getPurchases({
-                        search,
-                        paymentStatus: paymentFilter,
-                        purchaseStatus: statusFilter
-                    }),
-                    supplierService.getSuppliers(),
-                    inventoryService.getInventoryItems()
-                ]);
+            const [
+                purchaseResponse,
+                supplierResponse,
+                inventoryResponse
+            ] = await Promise.all([
+                purchaseService.getPurchases({
+                    search,
+                    paymentStatus: paymentFilter,
+                    purchaseStatus: statusFilter
+                }),
+                supplierService.getSuppliers(),
+                inventoryService.getInventoryItems()
+            ]);
 
-            setPurchases(
-                purchaseResponse.purchases || []
-            );
-
-            setSuppliers(
-                supplierResponse.suppliers || []
-            );
+            setPurchases(purchaseResponse.purchases || []);
+            setSuppliers(supplierResponse.suppliers || []);
 
             setInventory(
                 inventoryResponse.inventory ||
@@ -99,7 +114,7 @@ const PurchaseManagement = () => {
     useEffect(() => {
         let active = true;
 
-        const fetchData = async () => {
+        const request = Promise.resolve().then(async () => {
             try {
                 setError("");
 
@@ -121,6 +136,7 @@ const PurchaseManagement = () => {
 
                 setPurchases(purchaseResponse.purchases || []);
                 setSuppliers(supplierResponse.suppliers || []);
+
                 setInventory(
                     inventoryResponse.inventory ||
                     inventoryResponse.items ||
@@ -134,17 +150,31 @@ const PurchaseManagement = () => {
                     "Unable to load purchase data."
                 );
             } finally {
-                if (active) setLoading(false);
+                if (active) {
+                    setLoading(false);
+                }
             }
-        };
-
-        const request = Promise.resolve().then(fetchData);
+        });
 
         return () => {
             active = false;
             void request;
         };
     }, [search, paymentFilter, statusFilter]);
+
+    const activeSuppliers = useMemo(
+        () => suppliers.filter(
+            (supplier) => supplier.isActive !== false
+        ),
+        [suppliers]
+    );
+
+    const activeInventory = useMemo(
+        () => inventory.filter(
+            (item) => item.isActive !== false
+        ),
+        [inventory]
+    );
 
     const handleItemChange = (index, field, value) => {
         setForm((previous) => {
@@ -191,36 +221,42 @@ const PurchaseManagement = () => {
     };
 
     const calculateItemTotal = (item) => {
-        const subtotal =
+        const itemSubtotal =
             Number(item.quantity || 0) *
             Number(item.purchasePrice || 0);
 
         const gst =
-            subtotal *
+            itemSubtotal *
             Number(item.gstPercentage || 0) / 100;
 
-        return subtotal + gst;
+        return itemSubtotal + gst;
     };
 
-    const subtotal = form.items.reduce(
-        (total, item) =>
-            total +
-            Number(item.quantity || 0) *
-            Number(item.purchasePrice || 0),
-        0
+    const subtotal = useMemo(
+        () => form.items.reduce(
+            (total, item) =>
+                total +
+                Number(item.quantity || 0) *
+                Number(item.purchasePrice || 0),
+            0
+        ),
+        [form.items]
     );
 
-    const totalGST = form.items.reduce(
-        (total, item) => {
-            const itemSubtotal =
-                Number(item.quantity || 0) *
-                Number(item.purchasePrice || 0);
+    const totalGST = useMemo(
+        () => form.items.reduce(
+            (total, item) => {
+                const itemSubtotal =
+                    Number(item.quantity || 0) *
+                    Number(item.purchasePrice || 0);
 
-            return total +
-                itemSubtotal *
-                Number(item.gstPercentage || 0) / 100;
-        },
-        0
+                return total +
+                    itemSubtotal *
+                    Number(item.gstPercentage || 0) / 100;
+            },
+            0
+        ),
+        [form.items]
     );
 
     const grandTotal = Math.max(
@@ -228,18 +264,87 @@ const PurchaseManagement = () => {
         subtotal + totalGST - Number(form.discount || 0)
     );
 
-    const resetForm = () => {
-        setForm({
-            ...initialForm,
-            purchaseDate: new Date().toISOString().split("T")[0],
-            items: [{ ...initialItem }]
-        });
+    const dueAmount = Math.max(
+        0,
+        grandTotal - Number(form.paidAmount || 0)
+    );
 
+    const resetForm = () => {
+        setForm(createInitialForm());
         setShowForm(false);
     };
 
     const handleCreatePurchase = async (event) => {
         event.preventDefault();
+
+        if (!form.supplier) {
+            setError("Please select a supplier.");
+            return;
+        }
+
+        if (!activeSuppliers.some(
+            (supplier) => supplier._id === form.supplier
+        )) {
+            setError("Please select a valid active supplier.");
+            return;
+        }
+
+        if (!form.items.length) {
+            setError("Please add at least one purchase item.");
+            return;
+        }
+
+        for (const item of form.items) {
+            if (!item.inventory) {
+                setError("Please select inventory item for every row.");
+                return;
+            }
+
+            if (!activeInventory.some(
+                (entry) => entry._id === item.inventory
+            )) {
+                setError("One selected inventory item is not active.");
+                return;
+            }
+
+            if (
+                !Number.isFinite(Number(item.quantity)) ||
+                Number(item.quantity) <= 0
+            ) {
+                setError("Purchase quantity must be greater than zero.");
+                return;
+            }
+
+            if (
+                !Number.isFinite(Number(item.purchasePrice)) ||
+                Number(item.purchasePrice) < 0
+            ) {
+                setError("Purchase price cannot be negative.");
+                return;
+            }
+
+            if (
+                !Number.isFinite(Number(item.gstPercentage)) ||
+                Number(item.gstPercentage) < 0 ||
+                Number(item.gstPercentage) > 100
+            ) {
+                setError("GST must be between 0 and 100.");
+                return;
+            }
+        }
+
+        if (Number(form.discount) < 0) {
+            setError("Discount cannot be negative.");
+            return;
+        }
+
+        if (
+            Number(form.paidAmount) < 0 ||
+            Number(form.paidAmount) > grandTotal
+        ) {
+            setError("Paid amount cannot exceed the grand total.");
+            return;
+        }
 
         try {
             setSaving(true);
@@ -247,15 +352,19 @@ const PurchaseManagement = () => {
             setSuccess("");
 
             const payload = {
-                ...form,
-                discount: Number(form.discount),
-                paidAmount: Number(form.paidAmount),
+                supplier: form.supplier,
+                purchaseDate: form.purchaseDate,
                 items: form.items.map((item) => ({
                     inventory: item.inventory,
                     quantity: Number(item.quantity),
                     purchasePrice: Number(item.purchasePrice),
                     gstPercentage: Number(item.gstPercentage)
-                }))
+                })),
+                discount: Number(form.discount),
+                paidAmount: Number(form.paidAmount),
+                paymentMethod: form.paymentMethod,
+                invoiceNumber: form.invoiceNumber.trim(),
+                notes: form.notes.trim()
             };
 
             await purchaseService.createPurchase(payload);
@@ -286,6 +395,7 @@ const PurchaseManagement = () => {
             );
 
             setShowDetails(true);
+            setShowPayment(false);
         } catch (err) {
             setError(
                 err.response?.data?.message ||
@@ -302,13 +412,38 @@ const PurchaseManagement = () => {
             paymentMethod: "Cash"
         });
 
+        setShowDetails(false);
         setShowPayment(true);
+        setError("");
+    };
+
+    const closePayment = () => {
+        setShowPayment(false);
+        setSelectedPurchase(null);
+
+        setPaymentForm({
+            amount: "",
+            paymentMethod: "Cash"
+        });
     };
 
     const handlePayment = async (event) => {
         event.preventDefault();
 
         if (!selectedPurchase) return;
+
+        const amount = Number(paymentForm.amount);
+        const due = Number(selectedPurchase.dueAmount || 0);
+
+        if (!Number.isFinite(amount) || amount <= 0) {
+            setError("Payment amount must be greater than zero.");
+            return;
+        }
+
+        if (amount > due) {
+            setError("Payment cannot exceed the due amount.");
+            return;
+        }
 
         try {
             setSaving(true);
@@ -318,16 +453,14 @@ const PurchaseManagement = () => {
             await purchaseService.addPurchasePayment(
                 selectedPurchase._id,
                 {
-                    amount: Number(paymentForm.amount),
+                    amount,
                     paymentMethod: paymentForm.paymentMethod
                 }
             );
 
             setSuccess("Purchase payment added successfully.");
 
-            setShowPayment(false);
-            setSelectedPurchase(null);
-
+            closePayment();
             await loadData();
         } catch (err) {
             setError(
@@ -354,7 +487,9 @@ const PurchaseManagement = () => {
 
             await purchaseService.cancelPurchase(purchase._id);
 
-            setSuccess("Purchase cancelled successfully.");
+            setSuccess(
+                "Purchase cancelled successfully. Inventory stock has been reversed."
+            );
 
             await loadData();
         } catch (err) {
@@ -369,12 +504,13 @@ const PurchaseManagement = () => {
         `₹${Number(amount || 0).toFixed(2)}`;
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid py-4 purchase-page">
             <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
                 <div>
                     <h3 className="fw-bold mb-1">
                         Purchase Management
                     </h3>
+
                     <p className="text-muted mb-0">
                         Manage supplier purchases and payments.
                     </p>
@@ -384,15 +520,12 @@ const PurchaseManagement = () => {
                     type="button"
                     className="btn btn-primary"
                     onClick={() => {
-                        setForm({
-                            ...initialForm,
-                            purchaseDate: new Date()
-                                .toISOString()
-                                .split("T")[0],
-                            items: [{ ...initialItem }]
-                        });
-
+                        setForm(createInitialForm());
                         setShowForm(true);
+                        setShowDetails(false);
+                        setShowPayment(false);
+                        setError("");
+                        setSuccess("");
                     }}
                 >
                     <FaPlus className="me-2" />
@@ -401,14 +534,28 @@ const PurchaseManagement = () => {
             </div>
 
             {error && (
-                <div className="alert alert-danger">
+                <div className="alert alert-danger alert-dismissible">
                     {error}
+
+                    <button
+                        type="button"
+                        className="btn-close"
+                        onClick={() => setError("")}
+                        aria-label="Close error"
+                    />
                 </div>
             )}
 
             {success && (
-                <div className="alert alert-success">
+                <div className="alert alert-success alert-dismissible">
                     {success}
+
+                    <button
+                        type="button"
+                        className="btn-close"
+                        onClick={() => setSuccess("")}
+                        aria-label="Close success"
+                    />
                 </div>
             )}
 
@@ -416,14 +563,20 @@ const PurchaseManagement = () => {
                 <div className="card-body">
                     <div className="row g-3">
                         <div className="col-md-5">
-                            <input
-                                className="form-control"
-                                placeholder="Search purchase number..."
-                                value={search}
-                                onChange={(event) =>
-                                    setSearch(event.target.value)
-                                }
-                            />
+                            <div className="input-group">
+                                <span className="input-group-text">
+                                    <FaSearch />
+                                </span>
+
+                                <input
+                                    className="form-control"
+                                    placeholder="Search purchase number..."
+                                    value={search}
+                                    onChange={(event) =>
+                                        setSearch(event.target.value)
+                                    }
+                                />
+                            </div>
                         </div>
 
                         <div className="col-md-3">
@@ -434,9 +587,7 @@ const PurchaseManagement = () => {
                                     setPaymentFilter(event.target.value)
                                 }
                             >
-                                <option value="">
-                                    All Payment Status
-                                </option>
+                                <option value="">All Payment Status</option>
                                 <option value="Unpaid">Unpaid</option>
                                 <option value="Partially Paid">
                                     Partially Paid
@@ -453,9 +604,7 @@ const PurchaseManagement = () => {
                                     setStatusFilter(event.target.value)
                                 }
                             >
-                                <option value="">
-                                    All Purchase Status
-                                </option>
+                                <option value="">All Purchase Status</option>
                                 <option value="Received">Received</option>
                                 <option value="Cancelled">Cancelled</option>
                             </select>
@@ -466,8 +615,9 @@ const PurchaseManagement = () => {
                                 type="button"
                                 className="btn btn-outline-secondary w-100"
                                 onClick={loadData}
+                                title="Refresh"
                             >
-                                ↻
+                                <FaHistory />
                             </button>
                         </div>
                     </div>
@@ -485,6 +635,7 @@ const PurchaseManagement = () => {
                             type="button"
                             className="btn btn-light btn-sm"
                             onClick={resetForm}
+                            disabled={saving}
                         >
                             <FaTimes />
                         </button>
@@ -513,17 +664,21 @@ const PurchaseManagement = () => {
                                             Select Supplier
                                         </option>
 
-                                        {suppliers
-                                            .filter((supplier) => supplier.isActive)
-                                            .map((supplier) => (
-                                                <option
-                                                    key={supplier._id}
-                                                    value={supplier._id}
-                                                >
-                                                    {supplier.supplierName}
-                                                </option>
-                                            ))}
+                                        {activeSuppliers.map((supplier) => (
+                                            <option
+                                                key={supplier._id}
+                                                value={supplier._id}
+                                            >
+                                                {supplier.supplierName}
+                                            </option>
+                                        ))}
                                     </select>
+
+                                    {activeSuppliers.length === 0 && (
+                                        <small className="text-danger">
+                                            Add an active supplier first.
+                                        </small>
+                                    )}
                                 </div>
 
                                 <div className="col-md-6">
@@ -605,16 +760,14 @@ const PurchaseManagement = () => {
                                                     Select Item
                                                 </option>
 
-                                                {inventory
-                                                    .filter((entry) => entry.isActive)
-                                                    .map((entry) => (
-                                                        <option
-                                                            key={entry._id}
-                                                            value={entry._id}
-                                                        >
-                                                            {entry.itemName} ({entry.unit})
-                                                        </option>
-                                                    ))}
+                                                {activeInventory.map((entry) => (
+                                                    <option
+                                                        key={entry._id}
+                                                        value={entry._id}
+                                                    >
+                                                        {entry.itemName} ({entry.unit})
+                                                    </option>
+                                                ))}
                                             </select>
                                         </div>
 
@@ -822,7 +975,7 @@ const PurchaseManagement = () => {
 
                                     <hr />
 
-                                    <div className="d-flex justify-content-between">
+                                    <div className="d-flex justify-content-between mb-2">
                                         <h5 className="fw-bold mb-0">
                                             Grand Total
                                         </h5>
@@ -830,6 +983,11 @@ const PurchaseManagement = () => {
                                         <h5 className="fw-bold mb-0">
                                             {formatCurrency(grandTotal)}
                                         </h5>
+                                    </div>
+
+                                    <div className="d-flex justify-content-between">
+                                        <span>Due Amount</span>
+                                        <strong>{formatCurrency(dueAmount)}</strong>
                                     </div>
                                 </div>
                             </div>
@@ -839,6 +997,7 @@ const PurchaseManagement = () => {
                                     type="button"
                                     className="btn btn-light"
                                     onClick={resetForm}
+                                    disabled={saving}
                                 >
                                     Cancel
                                 </button>
@@ -846,11 +1005,13 @@ const PurchaseManagement = () => {
                                 <button
                                     type="submit"
                                     className="btn btn-primary"
-                                    disabled={saving}
+                                    disabled={
+                                        saving ||
+                                        activeSuppliers.length === 0 ||
+                                        activeInventory.length === 0
+                                    }
                                 >
-                                    {saving
-                                        ? "Saving..."
-                                        : "Save Purchase"}
+                                    {saving ? "Saving..." : "Save Purchase"}
                                 </button>
                             </div>
                         </form>
@@ -870,6 +1031,7 @@ const PurchaseManagement = () => {
                                 size={35}
                                 className="text-muted mb-3"
                             />
+
                             <h5>No purchases found</h5>
                         </div>
                     ) : (
@@ -897,8 +1059,7 @@ const PurchaseManagement = () => {
                                             </td>
 
                                             <td>
-                                                {purchase.supplier?.supplierName ||
-                                                    "—"}
+                                                {purchase.supplier?.supplierName || "—"}
                                             </td>
 
                                             <td>
@@ -910,30 +1071,24 @@ const PurchaseManagement = () => {
                                             </td>
 
                                             <td>
-                                                {formatCurrency(
-                                                    purchase.grandTotal
-                                                )}
+                                                {formatCurrency(purchase.grandTotal)}
                                             </td>
 
                                             <td>
-                                                {formatCurrency(
-                                                    purchase.paidAmount
-                                                )}
+                                                {formatCurrency(purchase.paidAmount)}
                                             </td>
 
                                             <td>
-                                                {formatCurrency(
-                                                    purchase.dueAmount
-                                                )}
+                                                {formatCurrency(purchase.dueAmount)}
                                             </td>
 
                                             <td>
                                                 <span
                                                     className={`badge ${purchase.paymentStatus === "Paid"
-                                                        ? "bg-success"
-                                                        : purchase.paymentStatus === "Partially Paid"
-                                                            ? "bg-warning text-dark"
-                                                            : "bg-danger"
+                                                            ? "bg-success"
+                                                            : purchase.paymentStatus === "Partially Paid"
+                                                                ? "bg-warning text-dark"
+                                                                : "bg-danger"
                                                         }`}
                                                 >
                                                     {purchase.paymentStatus}
@@ -943,23 +1098,21 @@ const PurchaseManagement = () => {
                                             <td>
                                                 <span
                                                     className={`badge ${purchase.purchaseStatus === "Received"
-                                                        ? "bg-success"
-                                                        : "bg-secondary"
+                                                            ? "bg-success"
+                                                            : "bg-secondary"
                                                         }`}
                                                 >
                                                     {purchase.purchaseStatus}
                                                 </span>
                                             </td>
 
-                                            <td>
+                                            <td className="text-nowrap">
                                                 <button
                                                     type="button"
                                                     className="btn btn-sm btn-outline-primary me-1"
                                                     title="View Details"
                                                     onClick={() =>
-                                                        handleViewPurchase(
-                                                            purchase._id
-                                                        )
+                                                        handleViewPurchase(purchase._id)
                                                     }
                                                 >
                                                     <FaEye />
@@ -972,9 +1125,7 @@ const PurchaseManagement = () => {
                                                             className="btn btn-sm btn-outline-success me-1"
                                                             title="Add Payment"
                                                             onClick={() =>
-                                                                handleOpenPayment(
-                                                                    purchase
-                                                                )
+                                                                handleOpenPayment(purchase)
                                                             }
                                                         >
                                                             <FaMoneyBillWave />
@@ -988,9 +1139,7 @@ const PurchaseManagement = () => {
                                                             className="btn btn-sm btn-outline-danger"
                                                             title="Cancel Purchase"
                                                             onClick={() =>
-                                                                handleCancelPurchase(
-                                                                    purchase
-                                                                )
+                                                                handleCancelPurchase(purchase)
                                                             }
                                                         >
                                                             <FaBan />
@@ -1072,21 +1221,15 @@ const PurchaseManagement = () => {
                                                         </td>
 
                                                         <td>
-                                                            {formatCurrency(
-                                                                item.purchasePrice
-                                                            )}
+                                                            {formatCurrency(item.purchasePrice)}
                                                         </td>
 
                                                         <td>
-                                                            {Number(
-                                                                item.gstPercentage || 0
-                                                            )}%
+                                                            {Number(item.gstPercentage || 0)}%
                                                         </td>
 
                                                         <td>
-                                                            {formatCurrency(
-                                                                item.totalAmount
-                                                            )}
+                                                            {formatCurrency(item.totalAmount)}
                                                         </td>
                                                     </tr>
                                                 )
@@ -1099,48 +1242,45 @@ const PurchaseManagement = () => {
                                     <p>
                                         Subtotal:{" "}
                                         <strong>
-                                            {formatCurrency(
-                                                selectedPurchase.subtotal
-                                            )}
+                                            {formatCurrency(selectedPurchase.subtotal)}
                                         </strong>
                                     </p>
 
                                     <p>
                                         GST:{" "}
                                         <strong>
-                                            {formatCurrency(
-                                                selectedPurchase.totalGST
-                                            )}
+                                            {formatCurrency(selectedPurchase.totalGST)}
                                         </strong>
                                     </p>
 
                                     <p>
                                         Grand Total:{" "}
                                         <strong>
-                                            {formatCurrency(
-                                                selectedPurchase.grandTotal
-                                            )}
+                                            {formatCurrency(selectedPurchase.grandTotal)}
                                         </strong>
                                     </p>
 
                                     <p>
                                         Paid:{" "}
                                         <strong>
-                                            {formatCurrency(
-                                                selectedPurchase.paidAmount
-                                            )}
+                                            {formatCurrency(selectedPurchase.paidAmount)}
                                         </strong>
                                     </p>
 
                                     <p>
                                         Due:{" "}
                                         <strong>
-                                            {formatCurrency(
-                                                selectedPurchase.dueAmount
-                                            )}
+                                            {formatCurrency(selectedPurchase.dueAmount)}
                                         </strong>
                                     </p>
                                 </div>
+
+                                {selectedPurchase.notes && (
+                                    <p>
+                                        <strong>Notes:</strong>{" "}
+                                        {selectedPurchase.notes}
+                                    </p>
+                                )}
                             </div>
 
                             <div className="modal-footer">
@@ -1177,10 +1317,8 @@ const PurchaseManagement = () => {
                                     <button
                                         type="button"
                                         className="btn-close"
-                                        onClick={() => {
-                                            setShowPayment(false);
-                                            setSelectedPurchase(null);
-                                        }}
+                                        onClick={closePayment}
+                                        disabled={saving}
                                     />
                                 </div>
 
@@ -1195,9 +1333,7 @@ const PurchaseManagement = () => {
                                     <p>
                                         Due Amount:{" "}
                                         <strong>
-                                            {formatCurrency(
-                                                selectedPurchase.dueAmount
-                                            )}
+                                            {formatCurrency(selectedPurchase.dueAmount)}
                                         </strong>
                                     </p>
 
@@ -1254,10 +1390,8 @@ const PurchaseManagement = () => {
                                     <button
                                         type="button"
                                         className="btn btn-light"
-                                        onClick={() => {
-                                            setShowPayment(false);
-                                            setSelectedPurchase(null);
-                                        }}
+                                        onClick={closePayment}
+                                        disabled={saving}
                                     >
                                         Cancel
                                     </button>

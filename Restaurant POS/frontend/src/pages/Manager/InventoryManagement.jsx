@@ -324,6 +324,19 @@ const InventoryManagement = () => {
         }
 
         if (
+            Number(purchaseForm.gstPercentage) < 0 ||
+            Number(purchaseForm.gstPercentage) > 100
+        ) {
+            setError("GST must be between 0 and 100.");
+            return;
+        }
+
+        if (Number(purchaseForm.discount) < 0) {
+            setError("Discount cannot be negative.");
+            return;
+        }
+
+        if (
             Number(purchaseForm.paidAmount) < 0 ||
             Number(purchaseForm.paidAmount) > purchaseTotals.grandTotal
         ) {
@@ -335,6 +348,9 @@ const InventoryManagement = () => {
             setPurchaseLoading(true);
             setError("");
             setSuccess("");
+
+            // Save item name before closing the purchase form.
+            const purchasedItemName = selectedPurchaseItem.itemName;
 
             const payload = {
                 supplier: purchaseForm.supplier,
@@ -356,11 +372,11 @@ const InventoryManagement = () => {
 
             await purchaseService.createPurchase(payload);
 
-            closePurchaseForm();
-
             setSuccess(
-                `Purchase saved successfully. ${selectedPurchaseItem.itemName} stock has been updated.`
+                `Purchase saved successfully. ${purchasedItemName} stock has been updated.`
             );
+
+            closePurchaseForm();
 
             await loadInventory();
         } catch (err) {

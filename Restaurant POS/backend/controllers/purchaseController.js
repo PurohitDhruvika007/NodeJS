@@ -4,6 +4,10 @@ import Purchase from "../models/Purchase.js";
 import Supplier from "../models/Supplier.js";
 import Inventory from "../models/Inventory.js";
 import StockTransaction from "../models/StockTransaction.js";
+import Recipe from "../models/Recipe.js";
+import Dish from "../models/Dish.js";
+import Notification from "../models/Notification.js";
+import User from "../models/User.js";
 
 const getRestaurantId = (req) => (
     req.restaurant?._id ||
@@ -59,7 +63,8 @@ const numberValue = (value, field, allowZero = true) => {
     return number;
 };
 
-const roundMoney = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
+const roundMoney = (value) =>
+    Math.round((value + Number.EPSILON) * 100) / 100;
 
 const generatePurchaseNumber = () => (
     `PUR-${Date.now()}-${Math.floor(Math.random() * 10000)}`
@@ -69,6 +74,205 @@ const calculatePaymentStatus = (paid, total) => {
     if (paid >= total) return "Paid";
     if (paid > 0) return "Partially Paid";
     return "Unpaid";
+};
+
+// CHECK AND SYNC DISH AVAILABILITY
+const syncDishAvailability = async (restaurantId, inventoryIds) => {
+    try {
+        const validIds = [
+            ...new Set(inventoryIds.map((id) => String(id)))
+        ];
+
+        if (!validIds.length) return;
+
+        const recipes = await Recipe.find({
+            restaurant: restaurantId,
+            isActive: true,
+            "ingredients.inventory": {
+                $in: validIds
+            }
+        }).select("dish ingredients");
+
+        const affectedDishIds = [];
+
+        for (const recipe of recipes) {
+            const ingredientIds = recipe.ingredients.map(
+                (ingredient) => ingredient.inventory
+            );
+
+            const inventoryItems = await Inventory.find({
+                _id: { $in: ingredientIds },
+                restaurant: restaurantId
+            }).select("_id currentStock isActive");
+
+            const inventoryMap = new Map(
+                inventoryItems.map((item) => [
+                    String(item._id),
+                    item
+                ])
+            );
+
+            const hasInsufficientStock = recipe.ingredients.some(
+                (ingredient) => {
+                    const inventory = inventoryMap.get(
+                        String(ingredient.inventory)
+                    );
+
+                    return (
+                        !inventory ||
+                        !inventory.isActive ||
+                        inventory.currentStock < ingredient.quantity
+                    );
+                }
+            );
+
+            if (hasInsufficientStock) {
+                await Dish.updateOne(
+                    {
+                        _id: recipe.dish,
+                        restaurant: restaurantId
+                    },
+                    {
+                        $set: {
+                            isAvailable: false
+                        }
+                    }
+                );
+
+                affectedDishIds.push(recipe.dish);
+            }
+        }
+
+        return affectedDishIds;
+    } catch (error) {
+        console.error("Dish availability sync error:", error);
+    }
+};
+
+// LOW STOCK NOTIFICATION
+const checkAndNotifyLowStock = async (inventoryId, restaurantId) => {
+    try {
+        const item = await Inventory.findOne({
+            _id: inventoryId,
+            restaurant: restaurantId,
+            isActive: true
+        });
+
+        if (!item) return;
+
+        const isLowStock =
+            item.currentStock <= item.minimumStock;
+
+        // Reset alert when stock is replenished.
+        if (!isLowStock) {
+            if (item.lowStockAlertActive) {
+                await Inventory.updateOne(
+                    {
+                        _id: item._id,
+                        restaurant: restaurantId
+                    },
+                    {
+                        $set: {
+                            lowStockAlertActive: false
+                        }
+                    }
+                );
+            }
+
+            return;
+        }
+
+        // Activate only once during the current low-stock period.
+        const activatedItem = await Inventory.findOneAndUpdate(
+            {
+                _id: item._id,
+                restaurant: restaurantId,
+                isActive: true,
+                lowStockAlertActive: { $ne: true },
+                $expr: {
+                    $lte: ["$currentStock", "$minimumStock"]
+                }
+            },
+            {
+                $set: {
+                    lowStockAlertActive: true
+                }
+            },
+            {
+                new: true
+            }
+        );
+
+        if (!activatedItem) return;
+
+        const managers = await User.find({
+            restaurant: restaurantId,
+            role: "Manager"
+        }).select("_id");
+
+        if (!managers.length) {
+            console.warn(
+                `No Manager found for low-stock item: ${item.itemName}`
+            );
+            return;
+        }
+
+        const stockStatus = activatedItem.currentStock <= 0
+            ? "Out of Stock"
+            : "Low Stock";
+
+        const title = stockStatus === "Out of Stock"
+            ? "Inventory Item Out of Stock"
+            : "Low Inventory Stock Alert";
+
+        const message =
+            `${activatedItem.itemName} is ${stockStatus}. ` +
+            `Current stock: ${activatedItem.currentStock} ${activatedItem.unit}. ` +
+            `Minimum stock: ${activatedItem.minimumStock} ${activatedItem.unit}. ` +
+            "Please replenish the inventory.";
+
+        const alertId = new mongoose.Types.ObjectId();
+
+        await Notification.insertMany(
+            managers.map((manager) => ({
+                restaurant: restaurantId,
+                recipient: manager._id,
+                title,
+                message,
+                type: "System",
+                relatedId: activatedItem._id,
+                dedupeKey:
+                    `LOW-STOCK-${restaurantId}-${activatedItem._id}-${alertId}`
+            }))
+        );
+    } catch (error) {
+        console.error(
+            "Purchase Low Stock Notification Error:",
+            error
+        );
+    }
+};
+
+// PROCESS STOCK ALERTS AFTER PURCHASE STOCK CHANGES
+const processInventoryChanges = async (
+    restaurantId,
+    inventoryIds
+) => {
+    const uniqueIds = [
+        ...new Set(inventoryIds.map((id) => String(id)))
+    ];
+
+    for (const inventoryId of uniqueIds) {
+        await checkAndNotifyLowStock(
+            inventoryId,
+            restaurantId
+        );
+    }
+
+    await syncDishAvailability(
+        restaurantId,
+        uniqueIds
+    );
 };
 
 // CREATE PURCHASE
@@ -390,9 +594,19 @@ export const createPurchase = async (req, res) => {
             }
         });
 
+        // Run after transaction commits successfully.
+        const affectedInventoryIds = createdPurchase.items.map(
+            (item) => item.inventory
+        );
+
+        await processInventoryChanges(
+            restaurantId,
+            affectedInventoryIds
+        );
+
         return res.status(201).json({
             success: true,
-            message: "Purchase created and inventory stock updated successfully.",
+            message: "Purchase created, inventory stock updated and stock alerts synchronized successfully.",
             purchase: createdPurchase
         });
     } catch (error) {
@@ -729,7 +943,9 @@ export const cancelPurchase = async (req, res) => {
                         isActive: true
                     },
                     {
-                        $set: { currentStock: newStock }
+                        $set: {
+                            currentStock: newStock
+                        }
                     },
                     {
                         new: true,
@@ -768,9 +984,19 @@ export const cancelPurchase = async (req, res) => {
             cancelledPurchase = await purchase.save({ session });
         });
 
+        // Run after stock reversal transaction commits.
+        const affectedInventoryIds = cancelledPurchase.items.map(
+            (item) => item.inventory
+        );
+
+        await processInventoryChanges(
+            restaurantId,
+            affectedInventoryIds
+        );
+
         return res.status(200).json({
             success: true,
-            message: "Purchase cancelled and stock reversed successfully.",
+            message: "Purchase cancelled, stock reversed, dish availability synchronized and low-stock alerts checked successfully.",
             purchase: cancelledPurchase
         });
     } catch (error) {
