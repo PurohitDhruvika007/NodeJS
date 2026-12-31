@@ -5,20 +5,153 @@ import Dish from "../models/Dish.js";
 import Inventory from "../models/Inventory.js";
 import { syncDishAvailability } from "../utils/dishAvailability.js";
 
-const getRestaurantId = (req) => {
-    return (
-        req.restaurant?._id ||
-        req.restaurant ||
-        req.user?.restaurant?._id ||
-        req.user?.restaurant
+const getRestaurantId = (req) => (
+    req.restaurant?._id ||
+    req.restaurant ||
+    req.user?.restaurant?._id ||
+    req.user?.restaurant
+);
+
+const validateRestaurantId = (restaurantId) => (
+    mongoose.Types.ObjectId.isValid(restaurantId)
+);
+
+const normalizeUnit = (unit) => (
+    String(unit || "").trim().toLowerCase()
+);
+
+/**
+ * Resolve selected recipe unit and conversion quantity.
+ *
+ * Example:
+ * Stock unit: kg
+ * 1 kg = 1000 g
+ * 1 kg = 1000000 mg
+ *
+ * Selecting kg returns factor 1.
+ * Selecting g returns factor 1000.
+ * Selecting mg returns factor 1000000.
+ */
+const getSelectedUnitDetails = (
+    inventoryItem,
+    requestedUnit
+) => {
+    const stockUnit = normalizeUnit(inventoryItem.unit);
+
+    if (!stockUnit) {
+        throw new Error(
+            `Stock unit is missing for ${inventoryItem.itemName}.`
+        );
+    }
+
+    const conversion = inventoryItem.conversion;
+
+    const selectedUnit = normalizeUnit(
+        requestedUnit || (
+            conversion?.enabled
+                ? (
+                    conversion.units?.[0]?.unit ||
+                    conversion.recipeUnit ||
+                    stockUnit
+                )
+                : stockUnit
+        )
+    );
+
+    if (!selectedUnit) {
+        throw new Error(
+            `Recipe unit is required for ${inventoryItem.itemName}.`
+        );
+    }
+
+    if (selectedUnit === stockUnit) {
+        return {
+            unit: stockUnit,
+            conversionQuantity: 1
+        };
+    }
+
+    if (!conversion?.enabled) {
+        throw new Error(
+            `${inventoryItem.itemName} does not have a configured unit conversion.`
+        );
+    }
+
+    // New multiple-unit conversion structure.
+    const configuredUnits = Array.isArray(conversion.units)
+        ? conversion.units
+        : [];
+
+    const matchingUnit = configuredUnits.find(
+        (item) => (
+            normalizeUnit(item.unit) === selectedUnit
+        )
+    );
+
+    if (matchingUnit) {
+        const conversionQuantity = Number(
+            matchingUnit.quantity
+        );
+
+        if (
+            !Number.isFinite(conversionQuantity) ||
+            conversionQuantity <= 0
+        ) {
+            throw new Error(
+                `Invalid conversion quantity for ${selectedUnit}.`
+            );
+        }
+
+        return {
+            unit: selectedUnit,
+            conversionQuantity
+        };
+    }
+
+    // Backward compatibility with legacy conversion fields.
+    const legacyUnit = normalizeUnit(
+        conversion.recipeUnit
+    );
+
+    const legacyQuantity = Number(
+        conversion.quantity
+    );
+
+    if (
+        selectedUnit === legacyUnit &&
+        Number.isFinite(legacyQuantity) &&
+        legacyQuantity > 0
+    ) {
+        return {
+            unit: selectedUnit,
+            conversionQuantity: legacyQuantity
+        };
+    }
+
+    const allowedUnits = [
+        stockUnit,
+        ...configuredUnits.map((item) =>
+            normalizeUnit(item.unit)
+        )
+    ];
+
+    if (legacyUnit) {
+        allowedUnits.push(legacyUnit);
+    }
+
+    throw new Error(
+        `Invalid recipe unit for ${inventoryItem.itemName}. ` +
+        `Allowed units: ${[...new Set(allowedUnits)].join(", ")}.`
     );
 };
 
-const validateRestaurantId = (restaurantId) => {
-    return mongoose.Types.ObjectId.isValid(restaurantId);
-};
-
-const prepareIngredients = async (ingredients, restaurantId) => {
+/**
+ * Prepare recipe ingredients and calculate converted costs.
+ */
+const prepareIngredients = async (
+    ingredients,
+    restaurantId
+) => {
     if (!Array.isArray(ingredients) || ingredients.length === 0) {
         throw new Error("At least one ingredient is required.");
     }
@@ -44,7 +177,9 @@ const prepareIngredients = async (ingredients, restaurantId) => {
         const quantity = Number(item.quantity);
 
         if (!Number.isFinite(quantity) || quantity <= 0) {
-            throw new Error("Ingredient quantity must be greater than zero.");
+            throw new Error(
+                "Ingredient quantity must be greater than zero."
+            );
         }
 
         const inventoryItem = await Inventory.findOne({
@@ -54,17 +189,47 @@ const prepareIngredients = async (ingredients, restaurantId) => {
         });
 
         if (!inventoryItem) {
-            throw new Error("Inventory item not found or inactive.");
+            throw new Error(
+                "Inventory item not found or inactive."
+            );
         }
 
-        const costPerUnit = Number(inventoryItem.purchasePrice || 0);
-        const totalCost = Number((quantity * costPerUnit).toFixed(2));
+        const {
+            unit,
+            conversionQuantity
+        } = getSelectedUnitDetails(
+            inventoryItem,
+            item.unit
+        );
+
+        // Purchase price is always per inventory stock unit.
+        const stockUnitPrice = Number(
+            inventoryItem.purchasePrice || 0
+        );
+
+        if (
+            !Number.isFinite(stockUnitPrice) ||
+            stockUnitPrice < 0
+        ) {
+            throw new Error(
+                `Invalid purchase price for ${inventoryItem.itemName}.`
+            );
+        }
+
+        // Convert stock-unit price to selected recipe-unit price.
+        const costPerUnit = Number(
+            (stockUnitPrice / conversionQuantity).toFixed(6)
+        );
+
+        const totalCost = Number(
+            (quantity * costPerUnit).toFixed(2)
+        );
 
         prepared.push({
             inventory: inventoryItem._id,
             ingredientName: inventoryItem.itemName,
             quantity,
-            unit: inventoryItem.unit,
+            unit,
             costPerUnit,
             totalCost
         });
@@ -73,11 +238,65 @@ const prepareIngredients = async (ingredients, restaurantId) => {
     return prepared;
 };
 
+const calculateTotalIngredientCost = (ingredients) => (
+    Number(
+        ingredients.reduce(
+            (total, item) => (
+                total + Number(item.totalCost || 0)
+            ),
+            0
+        ).toFixed(2)
+    )
+);
+
 const parseBoolean = (value) => {
     if (value === true || value === "true") return true;
     if (value === false || value === "false") return false;
     return null;
 };
+
+/**
+ * Update dish cost price.
+ */
+const syncDishCostPrice = async (
+    dishId,
+    restaurantId,
+    totalIngredientCost,
+    forceUpdate = false
+) => {
+    const dish = await Dish.findOne({
+        _id: dishId,
+        restaurant: restaurantId
+    });
+
+    if (!dish) return null;
+
+    const currentCostPrice = Number(
+        dish.costPrice || 0
+    );
+
+    if (forceUpdate || currentCostPrice <= 0) {
+        dish.costPrice = Number(
+            totalIngredientCost || 0
+        );
+
+        await dish.save();
+    }
+
+    return dish;
+};
+
+const populateRecipe = (query) => (
+    query
+        .populate(
+            "dish",
+            "name price category isAvailable costPrice"
+        )
+        .populate(
+            "ingredients.inventory",
+            "itemName unit currentStock purchasePrice conversion"
+        )
+);
 
 // CREATE RECIPE
 export const createRecipe = async (req, res) => {
@@ -135,12 +354,8 @@ export const createRecipe = async (req, res) => {
             restaurantId
         );
 
-        const totalIngredientCost = Number(
-            preparedIngredients.reduce(
-                (total, item) => total + item.totalCost,
-                0
-            ).toFixed(2)
-        );
+        const totalIngredientCost =
+            calculateTotalIngredientCost(preparedIngredients);
 
         const parsedPreparationTime =
             preparationTime === undefined || preparationTime === ""
@@ -183,33 +398,29 @@ export const createRecipe = async (req, res) => {
             totalIngredientCost
         });
 
-        if (
-            Number(dishItem.costPrice || 0) === 0
-        ) {
-            dishItem.costPrice = totalIngredientCost;
-            await dishItem.save();
-        }
+        const costDish = await syncDishCostPrice(
+            dishItem._id,
+            restaurantId,
+            totalIngredientCost
+        );
 
         const updatedDish = await syncDishAvailability(
             dishItem._id,
             restaurantId
         );
 
-        const populatedRecipe = await Recipe.findOne({
-            _id: recipe._id,
-            restaurant: restaurantId
-        })
-            .populate("dish", "name price isAvailable")
-            .populate(
-                "ingredients.inventory",
-                "itemName unit currentStock"
-            );
+        const populatedRecipe = await populateRecipe(
+            Recipe.findOne({
+                _id: recipe._id,
+                restaurant: restaurantId
+            })
+        );
 
         return res.status(201).json({
             success: true,
             message: "Recipe created successfully.",
             recipe: populatedRecipe,
-            dish: updatedDish
+            dish: updatedDish || costDish
         });
     } catch (error) {
         return res.status(400).json({
@@ -253,14 +464,20 @@ export const getRecipes = async (req, res) => {
             });
         }
 
-        if (search.trim()) {
+        if (String(search).trim()) {
             filter.dishName = {
-                $regex: search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+                $regex: String(search)
+                    .trim()
+                    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
                 $options: "i"
             };
         }
 
-        const pageNumber = Math.max(Number(page) || 1, 1);
+        const pageNumber = Math.max(
+            Number(page) || 1,
+            1
+        );
+
         const limitNumber = Math.min(
             Math.max(Number(limit) || 10, 1),
             100
@@ -269,15 +486,12 @@ export const getRecipes = async (req, res) => {
         const skip = (pageNumber - 1) * limitNumber;
 
         const [recipes, totalRecipes] = await Promise.all([
-            Recipe.find(filter)
-                .populate("dish", "name price category isAvailable")
-                .populate(
-                    "ingredients.inventory",
-                    "itemName unit currentStock"
-                )
-                .sort({ createdAt: -1 })
-                .skip(skip)
-                .limit(limitNumber),
+            populateRecipe(
+                Recipe.find(filter)
+                    .sort({ createdAt: -1 })
+                    .skip(skip)
+                    .limit(limitNumber)
+            ),
 
             Recipe.countDocuments(filter)
         ]);
@@ -287,7 +501,9 @@ export const getRecipes = async (req, res) => {
             count: recipes.length,
             totalRecipes,
             currentPage: pageNumber,
-            totalPages: Math.ceil(totalRecipes / limitNumber),
+            totalPages: Math.ceil(
+                totalRecipes / limitNumber
+            ),
             recipes
         });
     } catch (error) {
@@ -317,15 +533,12 @@ export const getRecipeById = async (req, res) => {
             });
         }
 
-        const recipe = await Recipe.findOne({
-            _id: req.params.id,
-            restaurant: restaurantId
-        })
-            .populate("dish", "name price category isAvailable")
-            .populate(
-                "ingredients.inventory",
-                "itemName unit currentStock purchasePrice"
-            );
+        const recipe = await populateRecipe(
+            Recipe.findOne({
+                _id: req.params.id,
+                restaurant: restaurantId
+            })
+        );
 
         if (!recipe) {
             return res.status(404).json({
@@ -377,7 +590,7 @@ export const updateRecipe = async (req, res) => {
             });
         }
 
-        const oldDishId = recipe.dish.toString();
+        const oldDishId = String(recipe.dish);
 
         const {
             dish,
@@ -387,6 +600,8 @@ export const updateRecipe = async (req, res) => {
             servingSize,
             isActive
         } = req.body;
+
+        let ingredientsChanged = false;
 
         if (dish !== undefined) {
             if (!mongoose.Types.ObjectId.isValid(dish)) {
@@ -433,16 +648,15 @@ export const updateRecipe = async (req, res) => {
 
             recipe.ingredients = preparedIngredients;
 
-            recipe.totalIngredientCost = Number(
-                preparedIngredients.reduce(
-                    (total, item) => total + item.totalCost,
-                    0
-                ).toFixed(2)
-            );
+            recipe.totalIngredientCost =
+                calculateTotalIngredientCost(preparedIngredients);
+
+            ingredientsChanged = true;
         }
 
         if (preparationInstructions !== undefined) {
-            recipe.preparationInstructions = preparationInstructions;
+            recipe.preparationInstructions =
+                preparationInstructions;
         }
 
         if (preparationTime !== undefined) {
@@ -486,11 +700,27 @@ export const updateRecipe = async (req, res) => {
 
         await recipe.save();
 
-        // Recalculate both old and new dishes if recipe was reassigned.
+        const newDishId = String(recipe.dish);
+
+        if (ingredientsChanged) {
+            await syncDishCostPrice(
+                newDishId,
+                restaurantId,
+                recipe.totalIngredientCost,
+                true
+            );
+        } else if (oldDishId !== newDishId) {
+            await syncDishCostPrice(
+                newDishId,
+                restaurantId,
+                recipe.totalIngredientCost
+            );
+        }
+
         const dishIdsToSync = [
             ...new Set([
                 oldDishId,
-                recipe.dish.toString()
+                newDishId
             ])
         ];
 
@@ -507,15 +737,12 @@ export const updateRecipe = async (req, res) => {
             }
         }
 
-        const populatedRecipe = await Recipe.findOne({
-            _id: recipe._id,
-            restaurant: restaurantId
-        })
-            .populate("dish", "name price isAvailable")
-            .populate(
-                "ingredients.inventory",
-                "itemName unit currentStock"
-            );
+        const populatedRecipe = await populateRecipe(
+            Recipe.findOne({
+                _id: recipe._id,
+                restaurant: restaurantId
+            })
+        );
 
         return res.status(200).json({
             success: true,
@@ -563,6 +790,7 @@ export const deleteRecipe = async (req, res) => {
         }
 
         recipe.isActive = false;
+
         await recipe.save();
 
         const updatedDish = await syncDishAvailability(

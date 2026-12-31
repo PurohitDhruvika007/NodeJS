@@ -1,33 +1,78 @@
 
+import mongoose from "mongoose";
 import Dish from "../models/Dish.js";
 import Recipe from "../models/Recipe.js";
 import Inventory from "../models/Inventory.js";
 
-/**
- * Get how many recipe units are available
- * in one inventory stock unit.
- *
- * Example:
- * Inventory: 1 kg
- * Recipe unit: g
- * Conversion quantity: 1000
- */
-const getConversionQuantity = (inventoryItem) => {
-    if (!inventoryItem?.conversion?.enabled) {
-        return 1;
-    }
+const normalizeUnit = (unit) =>
+    String(unit || "").trim().toLowerCase();
 
-    const quantity = Number(
-        inventoryItem.conversion.quantity || 1
+/**
+ * Returns how many recipe units are available
+ * in one inventory stock unit.
+ */
+const getIngredientConversionQuantity = (
+    inventoryItem,
+    ingredientUnit
+) => {
+    const stockUnit = normalizeUnit(inventoryItem?.unit);
+    const selectedUnit = normalizeUnit(ingredientUnit);
+
+    if (!stockUnit || !selectedUnit) return null;
+
+    // Same stock unit requires no conversion.
+    if (stockUnit === selectedUnit) return 1;
+
+    const conversion = inventoryItem?.conversion;
+
+    if (!conversion?.enabled) return null;
+
+    // New multiple-unit conversion support.
+    const configuredUnits = Array.isArray(conversion.units)
+        ? conversion.units
+        : [];
+
+    const matchingUnit = configuredUnits.find(
+        (item) =>
+            normalizeUnit(item.unit) === selectedUnit
     );
 
-    return quantity > 0 ? quantity : 1;
+    if (matchingUnit) {
+        const quantity = Number(matchingUnit.quantity);
+
+        return Number.isFinite(quantity) && quantity > 0
+            ? quantity
+            : null;
+    }
+
+    // Legacy single-unit conversion support.
+    if (
+        normalizeUnit(conversion.recipeUnit) === selectedUnit
+    ) {
+        const quantity = Number(conversion.quantity);
+
+        return Number.isFinite(quantity) && quantity > 0
+            ? quantity
+            : null;
+    }
+
+    return null;
 };
 
 /**
- * Recalculate availability of one dish.
+ * Recalculate availability for one restaurant-owned dish.
  */
-export const syncDishAvailability = async (dishId, restaurantId) => {
+export const syncDishAvailability = async (
+    dishId,
+    restaurantId
+) => {
+    if (
+        !mongoose.Types.ObjectId.isValid(dishId) ||
+        !mongoose.Types.ObjectId.isValid(restaurantId)
+    ) {
+        return null;
+    }
+
     const dish = await Dish.findOne({
         _id: dishId,
         restaurant: restaurantId
@@ -41,15 +86,20 @@ export const syncDishAvailability = async (dishId, restaurantId) => {
         isActive: true
     });
 
-    // No active recipe: respect Manager's manual setting.
+    // Without an active recipe, use manual availability.
     if (!recipe || !recipe.ingredients?.length) {
-        dish.isAvailable = dish.isManuallyAvailable;
+        dish.isAvailable = Boolean(
+            dish.isManuallyAvailable
+        );
+
         await dish.save();
         return dish;
     }
 
     const inventoryIds = recipe.ingredients.map(
-        (ingredient) => ingredient.inventory
+        (ingredient) =>
+            ingredient.inventory?._id ||
+            ingredient.inventory
     );
 
     const inventoryItems = await Inventory.find({
@@ -61,38 +111,58 @@ export const syncDishAvailability = async (dishId, restaurantId) => {
     const inventoryMap = new Map(
         inventoryItems.map((item) => [
             String(item._id),
-            {
-                currentStock: Number(item.currentStock || 0),
-                conversionQuantity: getConversionQuantity(item)
-            }
+            item
         ])
     );
 
-    const allIngredientsAvailable = recipe.ingredients.every(
-        (ingredient) => {
+    const allIngredientsAvailable =
+        recipe.ingredients.every((ingredient) => {
+            const inventoryId =
+                ingredient.inventory?._id ||
+                ingredient.inventory;
+
             const inventory = inventoryMap.get(
-                String(ingredient.inventory)
+                String(inventoryId)
             );
 
             if (!inventory) return false;
 
-            const availableRecipeQuantity =
-                inventory.currentStock *
-                inventory.conversionQuantity;
+            const conversionQuantity =
+                getIngredientConversionQuantity(
+                    inventory,
+                    ingredient.unit
+                );
 
-            const requiredRecipeQuantity = Number(
-                ingredient.quantity || 0
+            if (conversionQuantity === null) {
+                return false;
+            }
+
+            const currentStock = Number(
+                inventory.currentStock
             );
 
-            return (
-                requiredRecipeQuantity > 0 &&
-                availableRecipeQuantity >= requiredRecipeQuantity
+            const requiredQuantity = Number(
+                ingredient.quantity
             );
-        }
-    );
+
+            if (
+                !Number.isFinite(currentStock) ||
+                currentStock < 0 ||
+                !Number.isFinite(requiredQuantity) ||
+                requiredQuantity <= 0
+            ) {
+                return false;
+            }
+
+            const availableQuantity =
+                currentStock * conversionQuantity;
+
+            return availableQuantity >= requiredQuantity;
+        });
 
     dish.isAvailable =
-        dish.isManuallyAvailable && allIngredientsAvailable;
+        Boolean(dish.isManuallyAvailable) &&
+        allIngredientsAvailable;
 
     await dish.save();
 
@@ -100,12 +170,16 @@ export const syncDishAvailability = async (dishId, restaurantId) => {
 };
 
 /**
- * Recalculate dishes affected by one or multiple inventory items.
+ * Recalculate dishes using the supplied inventory items.
  */
 export const syncDishesForInventory = async (
     inventoryIds,
     restaurantId
 ) => {
+    if (!mongoose.Types.ObjectId.isValid(restaurantId)) {
+        return [];
+    }
+
     const ids = Array.isArray(inventoryIds)
         ? inventoryIds
         : [inventoryIds];
@@ -113,17 +187,31 @@ export const syncDishesForInventory = async (
     const validIds = [
         ...new Set(
             ids
-                .filter(Boolean)
+                .filter((id) =>
+                    mongoose.Types.ObjectId.isValid(id)
+                )
                 .map((id) => String(id))
         )
     ];
 
     if (!validIds.length) return [];
 
+    const inventoryItems = await Inventory.find({
+        _id: { $in: validIds },
+        restaurant: restaurantId
+    }).select("_id");
+
+    const restaurantInventoryIds =
+        inventoryItems.map((item) => item._id);
+
+    if (!restaurantInventoryIds.length) return [];
+
     const recipes = await Recipe.find({
         restaurant: restaurantId,
         isActive: true,
-        "ingredients.inventory": { $in: validIds }
+        "ingredients.inventory": {
+            $in: restaurantInventoryIds
+        }
     }).select("dish");
 
     const dishIds = [
@@ -149,9 +237,16 @@ export const syncDishesForInventory = async (
 };
 
 /**
- * Recalculate every active recipe-based dish in one restaurant.
+ * Recalculate every active recipe-based dish
+ * belonging to one restaurant.
  */
-export const syncAllRestaurantDishes = async (restaurantId) => {
+export const syncAllRestaurantDishes = async (
+    restaurantId
+) => {
+    if (!mongoose.Types.ObjectId.isValid(restaurantId)) {
+        return [];
+    }
+
     const recipes = await Recipe.find({
         restaurant: restaurantId,
         isActive: true

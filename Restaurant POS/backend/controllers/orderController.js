@@ -232,8 +232,90 @@ const notifyOrder = async (
     });
 };
 
+// Convert recipe quantity into inventory stock unit.
+
+// Convert recipe quantity into inventory stock unit.
+const convertRecipeQuantityToStockUnit = (ingredient, inventory) => {
+    const recipeQuantity = Number(ingredient.quantity);
+
+    if (!Number.isFinite(recipeQuantity) || recipeQuantity <= 0) {
+        const error = new Error(
+            `Invalid recipe quantity for ${ingredient.ingredientName || "an ingredient"}.`
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const stockUnit = String(inventory.unit || "").trim();
+    const selectedUnit = String(
+        ingredient.unit || stockUnit
+    ).trim();
+
+    if (!stockUnit || !selectedUnit) {
+        const error = new Error(
+            `Missing unit information for "${inventory.itemName}".`
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+
+    // Recipe quantity is already in the inventory stock unit.
+    // No conversion is needed.
+    if (
+        selectedUnit.toLowerCase() === stockUnit.toLowerCase()
+    ) {
+        return recipeQuantity;
+    }
+
+    const conversion = inventory.conversion;
+
+    if (!conversion?.enabled) {
+        const error = new Error(
+            `Unit mismatch for "${inventory.itemName}". Recipe unit is ${selectedUnit}, but inventory unit is ${stockUnit}. Configure inventory conversion.`
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+
+    const recipeUnit = String(
+        conversion.recipeUnit || ""
+    ).trim();
+
+    const conversionQuantity = Number(conversion.quantity);
+
+    if (
+        !recipeUnit ||
+        !Number.isFinite(conversionQuantity) ||
+        conversionQuantity <= 0
+    ) {
+        const error = new Error(
+            `Invalid unit conversion configured for "${inventory.itemName}".`
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+
+    if (
+        selectedUnit.toLowerCase() !== recipeUnit.toLowerCase()
+    ) {
+        const error = new Error(
+            `Recipe unit mismatch for "${inventory.itemName}". Allowed units: ${stockUnit} or ${recipeUnit}.`
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+
+    // Example:
+    // Recipe requires 250 g.
+    // Inventory stock unit is kg.
+    // 1 kg = 1000 g.
+    // Deduct 250 / 1000 = 0.25 kg.
+    return recipeQuantity / conversionQuantity;
+};
+
+
 // Deduct inventory using active dish recipes.
-// Recipe ingredient quantity is calculated per one dish serving.
+
 const deductRecipeInventory = async (
     order,
     restaurantId,
@@ -241,7 +323,9 @@ const deductRecipeInventory = async (
     mongoSession
 ) => {
     if (order.stockDeducted) {
-        const error = new Error("Inventory has already been deducted for this order.");
+        const error = new Error(
+            "Inventory has already been deducted for this order."
+        );
         error.statusCode = 400;
         throw error;
     }
@@ -254,12 +338,10 @@ const deductRecipeInventory = async (
         isActive: true
     }).session(mongoSession);
 
-    // Dishes without active recipes are not inventory-tracked.
     if (!recipes.length) {
         order.stockDeducted = true;
         order.stockDeductedAt = new Date();
         await order.save({ session: mongoSession });
-
         return [];
     }
 
@@ -267,6 +349,7 @@ const deductRecipeInventory = async (
         recipes.map((recipe) => [String(recipe.dish), recipe])
     );
 
+    // Collect ingredient quantities per inventory item.
     const requiredInventory = new Map();
 
     for (const orderItem of order.items) {
@@ -274,12 +357,19 @@ const deductRecipeInventory = async (
 
         if (!recipe) continue;
 
+        const dishQuantity = Number(orderItem.quantity);
+
         for (const ingredient of recipe.ingredients || []) {
             const inventoryId = String(ingredient.inventory);
-            const requiredQuantity =
-                Number(ingredient.quantity) * Number(orderItem.quantity);
 
-            if (!Number.isFinite(requiredQuantity) || requiredQuantity <= 0) {
+            const recipeQuantity = Number(ingredient.quantity);
+
+            if (
+                !Number.isFinite(recipeQuantity) ||
+                recipeQuantity <= 0 ||
+                !Number.isFinite(dishQuantity) ||
+                dishQuantity <= 0
+            ) {
                 const error = new Error(
                     `Invalid recipe quantity for ${ingredient.ingredientName || "an ingredient"}.`
                 );
@@ -287,17 +377,18 @@ const deductRecipeInventory = async (
                 throw error;
             }
 
-            const existing = requiredInventory.get(inventoryId);
-
-            if (existing) {
-                existing.quantity += requiredQuantity;
-            } else {
+            if (!requiredInventory.has(inventoryId)) {
                 requiredInventory.set(inventoryId, {
                     inventory: ingredient.inventory,
                     name: ingredient.ingredientName || "Ingredient",
-                    quantity: requiredQuantity
+                    ingredients: []
                 });
             }
+
+            requiredInventory.get(inventoryId).ingredients.push({
+                ingredient,
+                dishQuantity
+            });
         }
     }
 
@@ -318,28 +409,57 @@ const deductRecipeInventory = async (
             throw error;
         }
 
-        const previousStock = Number(inventory.currentStock || 0);
-        const requiredQuantity = Number(required.quantity);
+        // Convert each recipe ingredient separately into stock units.
+        let requiredStockQuantity = 0;
 
-        if (previousStock < requiredQuantity) {
+        for (const entry of required.ingredients) {
+            const convertedQuantity =
+                convertRecipeQuantityToStockUnit(
+                    entry.ingredient,
+                    inventory
+                );
+
+            requiredStockQuantity +=
+                convertedQuantity * entry.dishQuantity;
+        }
+
+        requiredStockQuantity = Number(
+            requiredStockQuantity.toFixed(6)
+        );
+
+        if (
+            !Number.isFinite(requiredStockQuantity) ||
+            requiredStockQuantity <= 0
+        ) {
             const error = new Error(
-                `Insufficient stock for "${inventory.itemName}". Available: ${previousStock} ${inventory.unit}, Required: ${requiredQuantity} ${inventory.unit}.`
+                `Invalid converted stock quantity for "${inventory.itemName}".`
             );
             error.statusCode = 400;
             throw error;
         }
 
-        // Atomic stock update prevents negative stock during concurrent orders.
+        const previousStock = Number(inventory.currentStock || 0);
+
+        if (previousStock < requiredStockQuantity) {
+            const error = new Error(
+                `Insufficient stock for "${inventory.itemName}". Available: ${previousStock} ${inventory.unit}, Required: ${requiredStockQuantity} ${inventory.unit}.`
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
         const updatedInventory = await Inventory.findOneAndUpdate(
             {
                 _id: inventory._id,
                 restaurant: restaurantId,
                 isActive: true,
-                currentStock: { $gte: requiredQuantity }
+                currentStock: {
+                    $gte: requiredStockQuantity
+                }
             },
             {
                 $inc: {
-                    currentStock: -requiredQuantity
+                    currentStock: -requiredStockQuantity
                 }
             },
             {
@@ -357,14 +477,16 @@ const deductRecipeInventory = async (
             throw error;
         }
 
-        const newStock = Number(updatedInventory.currentStock || 0);
+        const newStock = Number(
+            updatedInventory.currentStock || 0
+        );
 
         await StockTransaction.create(
             [{
                 restaurant: restaurantId,
                 inventory: inventory._id,
                 transactionType: "Stock Out",
-                quantity: requiredQuantity,
+                quantity: requiredStockQuantity,
                 previousStock,
                 newStock,
                 reason: `Recipe consumption for completed order ${order.orderId}`,
@@ -379,7 +501,9 @@ const deductRecipeInventory = async (
             inventoryId: inventory._id,
             itemName: updatedInventory.itemName,
             currentStock: newStock,
-            minimumStock: Number(updatedInventory.minimumStock || 0),
+            minimumStock: Number(
+                updatedInventory.minimumStock || 0
+            ),
             unit: updatedInventory.unit
         });
     }
@@ -391,6 +515,7 @@ const deductRecipeInventory = async (
 
     return inventoryChanges;
 };
+
 
 // Notify Managers once when inventory reaches or falls below minimum stock.
 const checkAndNotifyLowStock = async (inventoryId, restaurantId) => {

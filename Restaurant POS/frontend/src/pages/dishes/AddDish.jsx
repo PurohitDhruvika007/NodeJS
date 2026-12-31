@@ -34,7 +34,8 @@ const initialFormData = {
 
 const initialIngredient = {
     inventory: "",
-    quantity: ""
+    quantity: "",
+    unit: ""
 };
 
 function AddDish() {
@@ -118,19 +119,99 @@ function AddDish() {
         (category) => category.isActive !== false
     );
 
+    const getInventoryItem = (inventoryId) => {
+        return inventoryItems.find(
+            (item) => item._id === inventoryId
+        );
+    };
+
+    // Recipe dropdown contains only the selected inventory stock unit.
+    const getRecipeUnitOptions = (inventory) => {
+        if (!inventory) return [];
+
+        const stockUnit = String(inventory.unit || "").trim();
+
+        return stockUnit ? [stockUnit] : [];
+    };
+
+    // Default recipe unit is always the inventory stock unit.
+    const getDefaultRecipeUnit = (inventory) => {
+        if (!inventory) return "";
+
+        return String(inventory.unit || "").trim();
+    };
+
+    // No conversion is needed because recipe uses the stock unit directly.
+    const getConversionFactor = (inventory, selectedUnit) => {
+        if (!inventory || !selectedUnit) return 0;
+
+        const stockUnit = String(inventory.unit || "").trim();
+
+        return selectedUnit.toLowerCase() === stockUnit.toLowerCase()
+            ? 1
+            : 0;
+    };
+
+    const getRecipeUnitPrice = (inventory, selectedUnit) => {
+        if (!inventory || !selectedUnit) return 0;
+
+        const purchasePrice = Number(inventory.purchasePrice) || 0;
+
+        const conversionFactor = getConversionFactor(
+            inventory,
+            selectedUnit
+        );
+
+        if (conversionFactor <= 0) return 0;
+
+        return purchasePrice / conversionFactor;
+    };
+
+    const getIngredientCost = (ingredient) => {
+        const inventory = getInventoryItem(ingredient.inventory);
+
+        if (!inventory) return 0;
+
+        const quantity = Number(ingredient.quantity) || 0;
+
+        const unitPrice = getRecipeUnitPrice(
+            inventory,
+            ingredient.unit
+        );
+
+        return quantity * unitPrice;
+    };
+
     const totalRecipeCost = useMemo(() => {
         return ingredients.reduce((total, ingredient) => {
             const inventory = inventoryItems.find(
                 (item) => item._id === ingredient.inventory
             );
 
-            if (!inventory) return total;
+            if (!inventory || !ingredient.unit) {
+                return total;
+            }
 
-            return (
-                total +
-                (Number(ingredient.quantity) || 0) *
-                (Number(inventory.purchasePrice) || 0)
-            );
+            const quantity = Number(ingredient.quantity) || 0;
+            const purchasePrice =
+                Number(inventory.purchasePrice) || 0;
+
+            const stockUnit = String(
+                inventory.unit || ""
+            ).trim();
+
+            const selectedUnit = String(
+                ingredient.unit || ""
+            ).trim();
+
+            if (
+                !stockUnit ||
+                selectedUnit.toLowerCase() !== stockUnit.toLowerCase()
+            ) {
+                return total;
+            }
+
+            return total + quantity * purchasePrice;
         }, 0);
     }, [ingredients, inventoryItems]);
 
@@ -215,30 +296,32 @@ function AddDish() {
 
     const handleIngredientChange = (id, field, value) => {
         setIngredients((previous) =>
-            previous.map((ingredient) =>
-                ingredient.id === id
-                    ? { ...ingredient, [field]: value }
-                    : ingredient
-            )
+            previous.map((ingredient) => {
+                if (ingredient.id !== id) {
+                    return ingredient;
+                }
+
+                if (field === "inventory") {
+                    const selectedInventory = getInventoryItem(value);
+
+                    return {
+                        ...ingredient,
+                        inventory: value,
+                        unit: getDefaultRecipeUnit(selectedInventory)
+                    };
+                }
+
+                return {
+                    ...ingredient,
+                    [field]: value
+                };
+            })
         );
     };
 
     const handleRemoveIngredient = (id) => {
         setIngredients((previous) =>
             previous.filter((ingredient) => ingredient.id !== id)
-        );
-    };
-
-    const getIngredientCost = (ingredient) => {
-        const inventory = inventoryItems.find(
-            (item) => item._id === ingredient.inventory
-        );
-
-        if (!inventory) return 0;
-
-        return (
-            (Number(ingredient.quantity) || 0) *
-            (Number(inventory.purchasePrice) || 0)
         );
     };
 
@@ -276,8 +359,8 @@ function AddDish() {
                     return "Please select inventory for every recipe ingredient.";
                 }
 
-                const inventory = inventoryItems.find(
-                    (item) => item._id === ingredient.inventory
+                const inventory = getInventoryItem(
+                    ingredient.inventory
                 );
 
                 if (!inventory || inventory.isActive === false) {
@@ -290,6 +373,25 @@ function AddDish() {
                     Number(ingredient.quantity) <= 0
                 ) {
                     return "Please enter a valid quantity for every ingredient.";
+                }
+
+                const availableUnits = getRecipeUnitOptions(inventory);
+
+                if (
+                    !ingredient.unit ||
+                    !availableUnits.some(
+                        (unit) =>
+                            unit.toLowerCase() ===
+                            ingredient.unit.toLowerCase()
+                    )
+                ) {
+                    return `Please select a valid recipe unit for ${inventory.itemName}.`;
+                }
+
+                if (
+                    getConversionFactor(inventory, ingredient.unit) <= 0
+                ) {
+                    return `Invalid recipe unit for ${inventory.itemName}.`;
                 }
 
                 selectedInventoryIds.push(ingredient.inventory);
@@ -360,7 +462,8 @@ function AddDish() {
             dishData.recipe = JSON.stringify({
                 ingredients: ingredients.map((ingredient) => ({
                     inventory: ingredient.inventory,
-                    quantity: Number(ingredient.quantity)
+                    quantity: Number(ingredient.quantity),
+                    unit: ingredient.unit
                 })),
                 preparationInstructions:
                     preparationInstructions.trim(),
@@ -575,8 +678,6 @@ function AddDish() {
                             </div>
                         </div>
 
-                        {/* Recipe and Ingredients */}
-
                         <div className="add-dish-card">
                             <div className="add-dish-card-header">
                                 <h2>Recipe & Ingredients</h2>
@@ -630,10 +731,21 @@ function AddDish() {
                                         <div className="add-dish-ingredient-list">
                                             {ingredients.map((ingredient, index) => {
                                                 const selectedItem =
-                                                    inventoryItems.find(
-                                                        (item) =>
-                                                            item._id === ingredient.inventory
+                                                    getInventoryItem(
+                                                        ingredient.inventory
                                                     );
+
+                                                const recipeUnitOptions =
+                                                    getRecipeUnitOptions(selectedItem);
+
+                                                const recipeUnitPrice =
+                                                    getRecipeUnitPrice(
+                                                        selectedItem,
+                                                        ingredient.unit
+                                                    );
+
+                                                const ingredientCost =
+                                                    getIngredientCost(ingredient);
 
                                                 return (
                                                     <div
@@ -699,24 +811,68 @@ function AddDish() {
                                                             </div>
 
                                                             <div className="add-dish-ingredient-field">
-                                                                <label>Unit</label>
+                                                                <label>
+                                                                    Recipe Unit <span>*</span>
+                                                                </label>
+
+                                                                <select
+                                                                    value={ingredient.unit}
+                                                                    onChange={(event) =>
+                                                                        handleIngredientChange(
+                                                                            ingredient.id,
+                                                                            "unit",
+                                                                            event.target.value
+                                                                        )
+                                                                    }
+                                                                    disabled={!selectedItem}
+                                                                    required
+                                                                >
+                                                                    <option value="">
+                                                                        Select unit
+                                                                    </option>
+
+                                                                    {recipeUnitOptions.map((unit) => (
+                                                                        <option
+                                                                            key={unit}
+                                                                            value={unit}
+                                                                        >
+                                                                            {unit}
+                                                                        </option>
+                                                                    ))}
+                                                                </select>
+
+                                                                {selectedItem && (
+                                                                    <small>
+                                                                        Stock unit: {selectedItem.unit}
+                                                                    </small>
+                                                                )}
+                                                            </div>
+
+                                                            <div className="add-dish-ingredient-field">
+                                                                <label>
+                                                                    Price per {ingredient.unit || "unit"} (₹)
+                                                                </label>
 
                                                                 <input
                                                                     type="text"
-                                                                    value={selectedItem?.unit || ""}
+                                                                    value={
+                                                                        selectedItem
+                                                                            ? recipeUnitPrice.toFixed(4)
+                                                                            : ""
+                                                                    }
                                                                     readOnly
-                                                                    placeholder="Unit"
+                                                                    placeholder="0.0000"
                                                                 />
                                                             </div>
 
                                                             <div className="add-dish-ingredient-field">
-                                                                <label>Cost (₹)</label>
+                                                                <label>
+                                                                    Ingredient Cost (₹)
+                                                                </label>
 
                                                                 <input
                                                                     type="text"
-                                                                    value={getIngredientCost(
-                                                                        ingredient
-                                                                    ).toFixed(2)}
+                                                                    value={ingredientCost.toFixed(2)}
                                                                     readOnly
                                                                 />
                                                             </div>
@@ -811,8 +967,6 @@ function AddDish() {
                             )}
                         </div>
                     </div>
-
-                    {/* Side Section */}
 
                     <div className="add-dish-side-section">
                         <div className="add-dish-card">

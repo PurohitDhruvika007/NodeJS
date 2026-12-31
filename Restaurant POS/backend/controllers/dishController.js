@@ -76,6 +76,78 @@ const parseRecipePayload = (recipeInput, body) => {
     return recipe;
 };
 
+/**
+ * Get conversion factor between inventory stock unit
+ * and the unit selected for recipe usage.
+ *
+ * Example:
+ * Inventory unit: kg
+ * Recipe unit: g
+ * Conversion quantity: 1000
+ *
+ * One kg contains 1000 g.
+ */
+const getRecipeUnitDetails = (inventoryItem, requestedUnit) => {
+    const stockUnit = String(inventoryItem.unit || "")
+        .trim()
+        .toLowerCase();
+
+    const recipeUnit = String(requestedUnit || stockUnit)
+        .trim()
+        .toLowerCase();
+
+    if (!stockUnit || !recipeUnit) {
+        const error = new Error(
+            `Invalid unit configuration for ${inventoryItem.itemName}.`
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+
+    // Recipe uses the original inventory stock unit.
+    if (recipeUnit === stockUnit) {
+        return {
+            unit: stockUnit,
+            conversionFactor: 1
+        };
+    }
+
+    const conversion = inventoryItem.conversion;
+
+    // Recipe uses the configured alternative unit.
+    if (
+        conversion?.enabled &&
+        String(conversion.recipeUnit || "").trim().toLowerCase() === recipeUnit
+    ) {
+        const conversionFactor = Number(conversion.quantity);
+
+        if (
+            !Number.isFinite(conversionFactor) ||
+            conversionFactor <= 0
+        ) {
+            const error = new Error(
+                `Invalid conversion configuration for ${inventoryItem.itemName}.`
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        return {
+            unit: recipeUnit,
+            conversionFactor
+        };
+    }
+
+    const error = new Error(
+        `Recipe unit "${requestedUnit}" is not configured for inventory item "${inventoryItem.itemName}".`
+    );
+    error.statusCode = 400;
+    throw error;
+};
+
+/**
+ * Validate ingredients and calculate their actual recipe costs.
+ */
 const prepareRecipeIngredients = async (ingredients, restaurantId) => {
     if (!Array.isArray(ingredients) || ingredients.length === 0) {
         const error = new Error(
@@ -94,7 +166,10 @@ const prepareRecipeIngredients = async (ingredients, restaurantId) => {
             ingredient.inventory ||
             ingredient.inventoryId;
 
-        if (!mongoose.Types.ObjectId.isValid(inventoryId)) {
+        if (
+            !inventoryId ||
+            !mongoose.Types.ObjectId.isValid(inventoryId)
+        ) {
             const error = new Error("Invalid inventory item ID in recipe.");
             error.statusCode = 400;
             throw error;
@@ -136,7 +211,36 @@ const prepareRecipeIngredients = async (ingredients, restaurantId) => {
             throw error;
         }
 
-        const costPerUnit = Number(inventoryItem.purchasePrice || 0);
+        // Use the unit actually selected in the recipe form.
+        const requestedUnit =
+            ingredient.unit || inventoryItem.unit;
+
+        const unitDetails = getRecipeUnitDetails(
+            inventoryItem,
+            requestedUnit
+        );
+
+        const purchasePrice = Number(
+            inventoryItem.purchasePrice || 0
+        );
+
+        if (
+            !Number.isFinite(purchasePrice) ||
+            purchasePrice < 0
+        ) {
+            const error = new Error(
+                `Invalid purchase price for ${inventoryItem.itemName}.`
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        // Purchase price is for one inventory stock unit.
+        // Divide by conversion factor to get price per recipe unit.
+        const costPerUnit = Number(
+            (purchasePrice / unitDetails.conversionFactor).toFixed(6)
+        );
+
         const totalCost = Number(
             (quantity * costPerUnit).toFixed(2)
         );
@@ -147,7 +251,7 @@ const prepareRecipeIngredients = async (ingredients, restaurantId) => {
             inventory: inventoryItem._id,
             ingredientName: inventoryItem.itemName,
             quantity,
-            unit: inventoryItem.unit,
+            unit: unitDetails.unit,
             costPerUnit,
             totalCost
         });
@@ -155,10 +259,15 @@ const prepareRecipeIngredients = async (ingredients, restaurantId) => {
 
     return {
         ingredients: preparedIngredients,
-        totalIngredientCost: Number(totalIngredientCost.toFixed(2))
+        totalIngredientCost: Number(
+            totalIngredientCost.toFixed(2)
+        )
     };
 };
 
+/**
+ * Create or update the recipe associated with a dish.
+ */
 const saveRecipeForDish = async ({
     recipeData,
     dish,
@@ -362,7 +471,10 @@ export const createDish = asyncHandler(async (req, res) => {
         createdRecipe = await Recipe.findOne({
             _id: createdRecipe._id,
             restaurant: restaurantId
-        }).populate("ingredients.inventory", "itemName unit currentStock");
+        }).populate(
+            "ingredients.inventory",
+            "itemName unit currentStock conversion purchasePrice"
+        );
     }
 
     res.status(201).json({
@@ -452,7 +564,7 @@ export const getDishById = asyncHandler(async (req, res) => {
         isActive: true
     }).populate(
         "ingredients.inventory",
-        "itemName unit currentStock"
+        "itemName unit currentStock conversion purchasePrice"
     );
 
     res.status(200).json({
@@ -605,13 +717,19 @@ export const updateDish = asyncHandler(async (req, res) => {
         updatedRecipe = await Recipe.findOne({
             _id: updatedRecipe._id,
             restaurant: restaurantId
-        }).populate("ingredients.inventory", "itemName unit currentStock");
+        }).populate(
+            "ingredients.inventory",
+            "itemName unit currentStock conversion purchasePrice"
+        );
     } else {
         updatedRecipe = await Recipe.findOne({
             dish: dish._id,
             restaurant: restaurantId,
             isActive: true
-        }).populate("ingredients.inventory", "itemName unit currentStock");
+        }).populate(
+            "ingredients.inventory",
+            "itemName unit currentStock conversion purchasePrice"
+        );
     }
 
     res.status(200).json({

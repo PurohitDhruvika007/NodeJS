@@ -4,6 +4,8 @@ import Inventory from "../models/Inventory.js";
 import StockTransaction from "../models/StockTransaction.js";
 import Notification from "../models/Notification.js";
 import User from "../models/User.js";
+import Recipe from "../models/Recipe.js";
+import Dish from "../models/Dish.js";
 import { syncDishesForInventory } from "../utils/dishAvailability.js";
 
 const getRestaurantId = (req) => (
@@ -73,9 +75,9 @@ const validUnits = [
     "other"
 ];
 
-// Standard conversion defaults.
-// Custom units such as packet, box and bottle
-// require Manager-defined conversion quantities.
+const normalizeUnit = (unit) =>
+    String(unit || "").trim().toLowerCase();
+
 const getDefaultConversion = (unit) => {
     const conversions = {
         kg: {
@@ -113,10 +115,12 @@ const getDefaultConversion = (unit) => {
     return conversions[unit] || {
         enabled: false,
         recipeUnit: "",
-        quantity: 1
+        quantity: 1,
+        units: []
     };
 };
 
+// Supports legacy conversion and multiple conversion units.
 const prepareConversion = (unit, conversion) => {
     if (conversion === undefined || conversion === null) {
         return getDefaultConversion(unit);
@@ -147,29 +151,257 @@ const prepareConversion = (unit, conversion) => {
         return {
             enabled: false,
             recipeUnit: "",
-            quantity: 1
+            quantity: 1,
+            units: []
         };
     }
 
     const recipeUnit = String(value.recipeUnit || "").trim();
 
-    if (!recipeUnit) {
+    const quantity = value.quantity === undefined ||
+        value.quantity === null ||
+        value.quantity === ""
+        ? 1
+        : validatePositiveNumber(
+            value.quantity,
+            "Conversion quantity"
+        );
+
+    let units = value.units || [];
+
+    if (typeof units === "string") {
+        try {
+            units = JSON.parse(units);
+        } catch {
+            const error = new Error(
+                "Invalid multiple conversion units configuration."
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+    }
+
+    if (!Array.isArray(units)) {
         const error = new Error(
-            "Recipe unit is required when conversion is enabled."
+            "Conversion units must be an array."
         );
         error.statusCode = 400;
         throw error;
     }
 
-    const quantity = validatePositiveNumber(
-        value.quantity,
-        "Conversion quantity"
-    );
+    const preparedUnits = [];
+    const seenUnits = new Set();
+
+    for (const entry of units) {
+        const selectedRecipeUnit = String(
+            entry?.unit || ""
+        ).trim();
+
+        if (!selectedRecipeUnit) {
+            const error = new Error(
+                "Every conversion entry must have a unit."
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        const normalized = normalizeUnit(selectedRecipeUnit);
+
+        if (seenUnits.has(normalized)) {
+            const error = new Error(
+                `Duplicate conversion unit: ${selectedRecipeUnit}.`
+            );
+            error.statusCode = 400;
+            throw error;
+        }
+
+        seenUnits.add(normalized);
+
+        preparedUnits.push({
+            unit: selectedRecipeUnit,
+            quantity: validatePositiveNumber(
+                entry.quantity,
+                `Conversion quantity for ${selectedRecipeUnit}`
+            )
+        });
+    }
+
+    if (!recipeUnit && preparedUnits.length === 0) {
+        const error = new Error(
+            "At least one recipe conversion unit is required when conversion is enabled."
+        );
+        error.statusCode = 400;
+        throw error;
+    }
 
     return {
         enabled: true,
         recipeUnit,
-        quantity
+        quantity,
+        units: preparedUnits
+    };
+};
+
+// Get conversion quantity for one recipe unit.
+const getIngredientConversionQuantity = (inventory, recipeUnit) => {
+    const selectedUnit = normalizeUnit(recipeUnit);
+    const stockUnit = normalizeUnit(inventory.unit);
+
+    if (!selectedUnit || !stockUnit) return null;
+
+    if (selectedUnit === stockUnit) {
+        return 1;
+    }
+
+    const conversion = inventory.conversion || {};
+
+    if (!conversion.enabled) {
+        return null;
+    }
+
+    const conversionUnits = Array.isArray(conversion.units)
+        ? conversion.units
+        : [];
+
+    const matchingUnit = conversionUnits.find(
+        (entry) =>
+            normalizeUnit(entry.unit) === selectedUnit
+    );
+
+    if (matchingUnit) {
+        const quantity = Number(matchingUnit.quantity);
+
+        return Number.isFinite(quantity) && quantity > 0
+            ? quantity
+            : null;
+    }
+
+    if (
+        normalizeUnit(conversion.recipeUnit) === selectedUnit
+    ) {
+        const quantity = Number(conversion.quantity);
+
+        return Number.isFinite(quantity) && quantity > 0
+            ? quantity
+            : null;
+    }
+
+    return null;
+};
+
+const roundMoney = (value) =>
+    Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+
+// Recalculate recipe ingredient costs using updated inventory details.
+const recalculateRecipesForInventory = async (
+    inventory,
+    restaurantId
+) => {
+    const recipes = await Recipe.find({
+        restaurant: restaurantId,
+        "ingredients.inventory": inventory._id
+    });
+
+    const affectedDishIds = new Set();
+
+    // Validate all dependent recipe units before changing recipe costs.
+    for (const recipe of recipes) {
+        for (const ingredient of recipe.ingredients) {
+            if (
+                String(ingredient.inventory) !==
+                String(inventory._id)
+            ) {
+                continue;
+            }
+
+            const conversionQuantity =
+                getIngredientConversionQuantity(
+                    inventory,
+                    ingredient.unit
+                );
+
+            if (!conversionQuantity) {
+                const error = new Error(
+                    `Cannot update inventory conversion. Recipe "${recipe.dishName}" uses unit "${ingredient.unit}", which is not supported by the updated inventory conversion.`
+                );
+
+                error.statusCode = 400;
+                throw error;
+            }
+        }
+    }
+
+    for (const recipe of recipes) {
+        let totalIngredientCost = 0;
+
+        for (const ingredient of recipe.ingredients) {
+            const ingredientInventoryId =
+                String(ingredient.inventory);
+
+            if (ingredientInventoryId === String(inventory._id)) {
+                const conversionQuantity =
+                    getIngredientConversionQuantity(
+                        inventory,
+                        ingredient.unit
+                    );
+
+                const costPerUnit = roundMoney(
+                    Number(inventory.purchasePrice || 0) /
+                    conversionQuantity
+                );
+
+                ingredient.costPerUnit = costPerUnit;
+
+                ingredient.totalCost = roundMoney(
+                    Number(ingredient.quantity || 0) *
+                    costPerUnit
+                );
+            }
+
+            totalIngredientCost += Number(
+                ingredient.totalCost || 0
+            );
+        }
+
+        recipe.totalIngredientCost = roundMoney(
+            totalIngredientCost
+        );
+
+        await recipe.save();
+
+        if (recipe.dish) {
+            affectedDishIds.add(String(recipe.dish));
+        }
+    }
+
+    // Update dish cost prices within the same restaurant.
+    for (const dishId of affectedDishIds) {
+        const latestRecipe = await Recipe.findOne({
+            restaurant: restaurantId,
+            dish: dishId,
+            isActive: true
+        }).sort({ updatedAt: -1 });
+
+        if (!latestRecipe) continue;
+
+        await Dish.updateOne(
+            {
+                _id: dishId,
+                restaurant: restaurantId
+            },
+            {
+                $set: {
+                    costPrice: roundMoney(
+                        latestRecipe.totalIngredientCost || 0
+                    )
+                }
+            }
+        );
+    }
+
+    return {
+        updatedRecipes: recipes.length,
+        updatedDishes: affectedDishIds.size
     };
 };
 
@@ -587,7 +819,11 @@ export const updateInventoryItem = async (req, res) => {
                 item[field] =
                     value === "" || value === null
                         ? field === "maximumStock" ? null : 0
-                        : validatePositiveNumber(value, field, true);
+                        : validatePositiveNumber(
+                            value,
+                            field,
+                            true
+                        );
             } else if (field === "purchasePrice") {
                 item.purchasePrice = validatePositiveNumber(
                     value,
@@ -599,9 +835,6 @@ export const updateInventoryItem = async (req, res) => {
             }
         }
 
-        // Update conversion when supplied.
-        // If stock unit changes without conversion data,
-        // apply the standard conversion for the new unit.
         if (req.body.conversion !== undefined) {
             item.conversion = prepareConversion(
                 item.unit,
@@ -621,14 +854,72 @@ export const updateInventoryItem = async (req, res) => {
             });
         }
 
+        // Check dependent recipes before saving the new inventory details.
+        const dependentRecipes = await Recipe.find({
+            restaurant: restaurantId,
+            "ingredients.inventory": item._id
+        });
+
+        for (const recipe of dependentRecipes) {
+            for (const ingredient of recipe.ingredients) {
+                if (
+                    String(ingredient.inventory) !== String(item._id)
+                ) {
+                    continue;
+                }
+
+                const conversionQuantity =
+                    getIngredientConversionQuantity(
+                        item,
+                        ingredient.unit
+                    );
+
+                if (!conversionQuantity) {
+                    return res.status(400).json({
+                        success: false,
+                        message:
+                            `Cannot update inventory conversion. Recipe "${recipe.dishName}" uses "${ingredient.unit}", which is not available in the new conversion settings. Add that conversion unit before saving.`
+                    });
+                }
+            }
+        }
+
         await item.save();
 
-        await checkAndNotifyLowStock(item._id, restaurantId);
+        // Recalculate every recipe that uses this inventory item.
+        const costUpdate = await recalculateRecipesForInventory(
+            item,
+            restaurantId
+        );
+
+        // Synchronize all dishes using this inventory item.
+        const updatedDishes = await syncDishesForInventory(
+            item._id,
+            restaurantId
+        );
+
+        await checkAndNotifyLowStock(
+            item._id,
+            restaurantId
+        );
+
+        const updatedItem = await Inventory.findOne({
+            _id: item._id,
+            restaurant: restaurantId,
+            isActive: true
+        });
 
         return res.status(200).json({
             success: true,
-            message: "Inventory item updated successfully.",
-            inventory: item
+            message:
+                "Inventory item updated. Related recipe costs, dish costs and dish availability synchronized successfully.",
+            inventory: updatedItem,
+            updatedRecipes: costUpdate.updatedRecipes,
+            updatedDishes: updatedDishes.map((dish) => ({
+                _id: dish._id,
+                name: dish.name,
+                isAvailable: dish.isAvailable
+            }))
         });
     } catch (error) {
         return handleError(res, error);
