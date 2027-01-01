@@ -1,77 +1,92 @@
 .empty-state {
     width: 100%;
-    min-height: 260px;
+    min-height: 280px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 30px 20px;
+    padding: 36px 24px;
     text-align: center;
-    background: var(--card-background);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
+    background: #ffffff;
+    border: 1px solid #e9eaf2;
+    border-radius: 18px;
+    box-shadow: 0 3px 14px rgba(31, 33, 58, 0.035);
 }
 
 .empty-state-icon {
-    width: 58px;
-    height: 58px;
+    width: 66px;
+    height: 66px;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 18px;
-    border-radius: 50%;
-    background: var(--primary-light);
-    color: var(--primary-color);
-    font-size: 23px;
+    margin-bottom: 20px;
+    border-radius: 20px;
+    background: #eeecff;
+    color: #5145cd;
+    font-size: 25px;
 }
 
 .empty-state h3 {
-    margin: 0 0 8px;
-    color: var(--heading-color);
+    margin: 0 0 9px;
+    color: #20213a;
+    font-family: "Poppins", sans-serif;
     font-size: 17px;
     font-weight: 600;
+    line-height: 1.5;
 }
 
 .empty-state p {
-    max-width: 360px;
+    max-width: 380px;
     margin: 0;
-    color: var(--secondary-text);
+    color: #77798d;
+    font-family: "Poppins", sans-serif;
     font-size: 12px;
-    line-height: 1.7;
+    font-weight: 400;
+    line-height: 1.8;
 }
 
 .empty-state-action {
-    min-height: 40px;
-    margin-top: 20px;
-    padding: 0 20px;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: var(--primary-color);
+    min-height: 42px;
+    margin-top: 22px;
+    padding: 0 22px;
+    border: 1px solid #5145cd;
+    border-radius: 10px;
+    background: #5145cd;
     color: #ffffff;
+    font-family: "Poppins", sans-serif;
     font-size: 12px;
     font-weight: 500;
-    transition: background 0.2s ease;
+    transition: background 0.2s ease, box-shadow 0.2s ease,
+        transform 0.2s ease;
 }
 
 .empty-state-action:hover {
-    background: var(--primary-hover);
+    background: #4035b5;
+    box-shadow: 0 5px 14px rgba(81, 69, 205, 0.2);
+}
+
+.empty-state-action:active {
+    transform: scale(0.97);
 }
 
 .empty-state-action:focus-visible {
-    outline: 2px solid var(--primary-color);
+    outline: 2px solid #5145cd;
     outline-offset: 3px;
 }
 
 @media (max-width: 600px) {
     .empty-state {
-        min-height: 230px;
-        padding: 24px 16px;
+        min-height: 240px;
+        padding: 28px 18px;
+        border-radius: 15px;
     }
 
     .empty-state-icon {
-        width: 50px;
-        height: 50px;
-        font-size: 20px;
+        width: 56px;
+        height: 56px;
+        margin-bottom: 16px;
+        border-radius: 16px;
+        font-size: 22px;
     }
 
     .empty-state h3 {
@@ -85,6 +100,7 @@
 
 @media (max-width: 380px) {
     .empty-state {
-        padding: 20px 12px;
+        min-height: 220px;
+        padding: 24px 14px;
     }
 }

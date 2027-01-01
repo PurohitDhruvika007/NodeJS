@@ -1,51 +1,69 @@
 .form-select-group {
     width: 100%;
     margin-bottom: 20px;
+    font-family: "Poppins", sans-serif;
 }
 
 .form-select-label {
     display: block;
     margin-bottom: 8px;
-    color: var(--text-color);
+    color: #303149;
     font-size: 13px;
     font-weight: 500;
+    line-height: 1.5;
+}
+
+.form-select-label .required-mark {
+    color: #dc4545;
 }
 
 .form-select-group select {
     width: 100%;
     min-height: 46px;
-    padding: 0 13px;
-    border: 1px solid var(--input-border);
-    border-radius: var(--radius-md);
+    padding: 0 38px 0 14px;
+    border: 1px solid #e3e4ed;
+    border-radius: 9px;
     outline: none;
     background-color: #ffffff;
-    color: var(--text-color);
+    color: #292a42;
+    font-family: "Poppins", sans-serif;
     font-size: 12px;
+    font-weight: 400;
     cursor: pointer;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
+.form-select-group select:hover:not(:disabled) {
+    border-color: #c9c9dc;
+}
+
 .form-select-group select:focus {
-    border-color: var(--primary-color);
-    box-shadow: 0 0 0 3px rgba(28, 7, 112, 0.08);
+    border-color: #5145cd;
+    box-shadow: 0 0 0 3px rgba(81, 69, 205, 0.10);
 }
 
 .form-select-group select:disabled {
-    background-color: #f4f3f6;
+    background-color: #f3f3f7;
+    color: #999aaa;
     cursor: not-allowed;
 }
 
 .form-select-group select:invalid {
-    color: var(--muted-text);
+    color: #a0a1b1;
 }
 
 .form-select-group select option {
-    color: var(--text-color);
+    color: #292a42;
     background: #ffffff;
+    font-family: "Poppins", sans-serif;
 }
 
 .form-select-group select.form-select-error-border {
-    border-color: var(--danger-color);
+    border-color: #dc4545;
+}
+
+.form-select-group select.form-select-error-border:focus {
+    box-shadow: 0 0 0 3px rgba(220, 69, 69, 0.09);
 }
 
 .form-select-error,
@@ -53,14 +71,16 @@
     display: block;
     margin-top: 6px;
     font-size: 11px;
+    font-weight: 400;
+    line-height: 1.5;
 }
 
 .form-select-error {
-    color: var(--danger-color);
+    color: #d94343;
 }
 
 .form-select-helper {
-    color: var(--secondary-text);
+    color: #85869a;
 }
 
 @media (max-width: 600px) {
@@ -69,11 +89,19 @@
     }
 
     .form-select-label {
+        margin-bottom: 7px;
         font-size: 12px;
     }
 
     .form-select-group select {
         min-height: 44px;
+        padding-left: 12px;
         font-size: 12px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .form-select-group select {
+        transition: none;
     }
 }

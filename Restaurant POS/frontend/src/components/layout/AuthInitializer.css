@@ -1,7 +1,11 @@
 .auth-initializer {
-    min-height: 100vh;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--body-background);
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 24px;
+    background: #f7f8fc;
+    font-family: "Poppins", sans-serif;
 }

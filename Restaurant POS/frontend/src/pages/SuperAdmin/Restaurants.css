@@ -1,7 +1,8 @@
 .sa-restaurants-page {
     width: 100%;
+    padding: 28px;
     font-family: "Poppins", sans-serif;
-    color: #29243d;
+    color: #25263f;
 }
 
 .sa-restaurants-heading {
@@ -14,13 +15,14 @@
 
 .sa-restaurants-heading h1 {
     margin: 0 0 6px;
-    font-size: 25px;
-    font-weight: 650;
+    color: #25263f;
+    font-size: 26px;
+    font-weight: 700;
 }
 
 .sa-restaurants-heading p {
     margin: 0;
-    color: #858096;
+    color: #85869a;
     font-size: 13px;
 }
 
@@ -30,20 +32,21 @@
     justify-content: center;
     gap: 8px;
     min-height: 41px;
-    padding: 0 15px;
-    color: #5b5471;
-    background: #f0edf7;
-    border: none;
+    padding: 0 16px;
+    color: #5145cd;
+    background: #eeecff;
+    border: 1px solid #e1ddff;
     border-radius: 9px;
     font-family: inherit;
     font-size: 12px;
+    font-weight: 600;
     cursor: pointer;
-    transition: 0.2s ease;
+    transition: all 0.2s ease;
 }
 
-.sa-restaurant-refresh:hover {
-    background: #e6e1f1;
-    color: #493b78;
+.sa-restaurant-refresh:hover:not(:disabled) {
+    background: #e2dfff;
+    border-color: #d2ccff;
 }
 
 .sa-restaurant-refresh:disabled {
@@ -63,18 +66,25 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    width: min(100%, 400px);
-    height: 43px;
-    padding: 0 13px;
-    color: #938da4;
+    width: min(100%, 430px);
+    height: 44px;
+    padding: 0 14px;
+    color: #85869a;
     background: #fff;
-    border: 1px solid #e9e6ef;
+    border: 1px solid #e5e6ee;
     border-radius: 9px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sa-restaurant-search:focus-within {
+    border-color: #8d85e6;
+    box-shadow: 0 0 0 3px rgba(81, 69, 205, 0.08);
 }
 
 .sa-restaurant-search input {
     width: 100%;
-    color: #302b43;
+    min-width: 0;
+    color: #25263f;
     background: transparent;
     border: none;
     outline: none;
@@ -82,13 +92,17 @@
     font-size: 12px;
 }
 
+.sa-restaurant-search input::placeholder {
+    color: #a1a2b1;
+}
+
 .sa-restaurant-filter {
-    min-width: 155px;
-    height: 43px;
-    padding: 0 12px;
-    color: #514b62;
+    min-width: 160px;
+    height: 44px;
+    padding: 0 13px;
+    color: #55566c;
     background: #fff;
-    border: 1px solid #e9e6ef;
+    border: 1px solid #e5e6ee;
     border-radius: 9px;
     outline: none;
     font-family: inherit;
@@ -96,29 +110,37 @@
     cursor: pointer;
 }
 
+.sa-restaurant-filter:focus {
+    border-color: #8d85e6;
+    box-shadow: 0 0 0 3px rgba(81, 69, 205, 0.08);
+}
+
 .sa-restaurant-alert {
-    padding: 12px 15px;
+    padding: 13px 16px;
     margin-bottom: 16px;
-    border-radius: 8px;
+    border-radius: 9px;
     font-size: 12px;
+    line-height: 1.6;
 }
 
 .sa-restaurant-alert.error {
-    color: #a33b43;
-    background: #fff0f0;
+    color: #b34444;
+    background: #fff2f2;
+    border: 1px solid #f3dada;
 }
 
 .sa-restaurant-alert.success {
-    color: #27734d;
-    background: #eaf8f0;
+    color: #287b50;
+    background: #edf8f1;
+    border: 1px solid #d7efdf;
 }
 
 .sa-restaurant-table-card {
     overflow: hidden;
     background: #fff;
-    border: 1px solid #eeeaf3;
-    border-radius: 13px;
-    box-shadow: 0 3px 14px rgba(45, 35, 75, 0.035);
+    border: 1px solid #e5e6ee;
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(37, 38, 63, 0.035);
 }
 
 .sa-restaurant-table-heading {
@@ -126,19 +148,25 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding: 19px 20px;
-    border-bottom: 1px solid #f0edf4;
+    padding: 20px 22px;
+    border-bottom: 1px solid #e9eaf2;
 }
 
 .sa-restaurant-table-heading h3 {
     margin: 0;
-    font-size: 14px;
-    font-weight: 600;
+    color: #25263f;
+    font-size: 15px;
+    font-weight: 650;
 }
 
 .sa-restaurant-table-heading span {
-    color: #898397;
+    padding: 6px 11px;
+    color: #5145cd;
+    background: #eeecff;
+    border-radius: 7px;
     font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
 }
 
 .sa-restaurant-table-wrapper {
@@ -154,18 +182,25 @@
 }
 
 .sa-restaurant-table th {
-    padding: 14px 17px;
-    color: #898397;
-    background: #faf9fc;
+    padding: 15px 17px;
+    color: #77788d;
+    background: #f8f9fc;
+    border-bottom: 1px solid #e9eaf2;
     font-size: 10px;
-    font-weight: 550;
+    font-weight: 600;
+    letter-spacing: 0.2px;
 }
 
 .sa-restaurant-table td {
-    padding: 15px 17px;
-    color: #686277;
-    border-top: 1px solid #f2eff5;
+    padding: 16px 17px;
+    color: #66677c;
+    border-bottom: 1px solid #eff0f5;
     font-size: 11px;
+    vertical-align: middle;
+}
+
+.sa-restaurant-table tbody tr:last-child td {
+    border-bottom: none;
 }
 
 .sa-restaurant-table tbody tr {
@@ -173,42 +208,40 @@
 }
 
 .sa-restaurant-table tbody tr:hover {
-    background: #fcfbfe;
+    background: #fafaff;
 }
 
 .sa-restaurant-name {
-    color: #373149;
+    color: #303149;
     font-weight: 600;
 }
 
-/* Status badges */
 .sa-restaurant-status {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 76px;
-    padding: 5px 11px;
+    min-width: 78px;
+    padding: 6px 11px;
     border-radius: 20px;
     font-size: 10px;
     font-weight: 600;
 }
 
 .sa-restaurant-status.pending {
-    color: #94651b;
-    background: #fff5df;
+    color: #a16e20;
+    background: #fff5e5;
 }
 
 .sa-restaurant-status.active {
-    color: #28744e;
+    color: #258451;
     background: #e9f7ef;
 }
 
 .sa-restaurant-status.suspended {
-    color: #a34c4c;
+    color: #bd4d4d;
     background: #fff0f0;
 }
 
-/* Action buttons */
 .sa-restaurant-actions {
     display: flex;
     align-items: center;
@@ -220,12 +253,12 @@
     display: grid;
     place-items: center;
     flex-shrink: 0;
-    width: 33px;
-    height: 33px;
+    width: 34px;
+    height: 34px;
     padding: 0;
-    color: #706987;
-    background: #f5f3f9;
-    border: 1px solid transparent;
+    color: #66677c;
+    background: #f5f5fa;
+    border: 1px solid #e9eaf2;
     border-radius: 8px;
     cursor: pointer;
     text-decoration: none;
@@ -233,52 +266,54 @@
 }
 
 .sa-restaurant-actions .view:hover {
-    color: #514187;
-    background: #ece8f5;
-    border-color: #ded7ee;
+    color: #5145cd;
+    background: #eeecff;
+    border-color: #d8d3ff;
 }
 
 .sa-restaurant-actions .suspend:hover,
 .sa-restaurant-actions .delete:hover {
-    color: #c34d55;
+    color: #bd4d4d;
     background: #fff0f0;
-    border-color: #f5dada;
+    border-color: #f2d4d4;
 }
 
 .sa-restaurant-actions .activate:hover {
-    color: #28744e;
+    color: #258451;
     background: #e9f7ef;
     border-color: #ccebd9;
 }
 
 .sa-restaurant-actions button:focus-visible,
 .sa-restaurant-actions a:focus-visible {
-    outline: 2px solid #7663b2;
+    outline: 2px solid #766de0;
     outline-offset: 2px;
 }
 
 .sa-restaurant-loading,
 .sa-restaurant-empty {
-    padding: 50px 20px;
+    padding: 55px 20px;
     text-align: center;
-    color: #817b91;
+    color: #85869a;
     font-size: 12px;
 }
 
 .sa-restaurant-empty h3 {
     margin: 0 0 7px;
-    color: #39334d;
+    color: #303149;
     font-size: 15px;
+    font-weight: 650;
 }
 
 .sa-restaurant-empty p {
     margin: 0;
+    color: #85869a;
+    font-size: 12px;
 }
 
-@media (max-width: 650px) {
-    .sa-restaurants-heading {
-        align-items: flex-start;
-        flex-direction: column;
+@media (max-width: 768px) {
+    .sa-restaurants-page {
+        padding: 20px;
     }
 
     .sa-restaurant-toolbar {
@@ -293,13 +328,32 @@
     .sa-restaurant-filter {
         width: 100%;
     }
+}
+
+@media (max-width: 480px) {
+    .sa-restaurants-page {
+        padding: 14px;
+    }
+
+    .sa-restaurants-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .sa-restaurants-heading h1 {
+        font-size: 22px;
+    }
+
+    .sa-restaurant-refresh {
+        width: 100%;
+    }
 
     .sa-restaurant-table-heading {
-        padding: 15px;
+        padding: 16px;
     }
 
     .sa-restaurant-table th,
     .sa-restaurant-table td {
-        padding: 12px;
+        padding: 13px 14px;
     }
 }

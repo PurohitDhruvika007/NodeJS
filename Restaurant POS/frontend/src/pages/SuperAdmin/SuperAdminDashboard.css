@@ -1,7 +1,7 @@
 .super-dashboard {
     width: 100%;
     min-width: 0;
-    color: #292b3a;
+    color: #25263f;
     font-family: "Poppins", sans-serif;
 }
 
@@ -15,23 +15,23 @@
 
 .super-dashboard-eyebrow {
     display: inline-block;
-    color: #7771b8;
+    color: #5145cd;
     font-size: 11px;
     font-weight: 700;
-    letter-spacing: 1.5px;
+    letter-spacing: 1.4px;
     margin-bottom: 8px;
 }
 
 .super-dashboard-header h1 {
     margin: 0;
-    color: #292b3a;
+    color: #25263f;
     font-size: 27px;
     font-weight: 700;
 }
 
 .super-dashboard-header p {
     margin: 7px 0 0;
-    color: #858594;
+    color: #85869a;
     font-size: 13px;
 }
 
@@ -40,21 +40,21 @@
     align-items: center;
     justify-content: center;
     gap: 9px;
-    padding: 11px 17px;
-    border: 1px solid #e5e3f1;
+    padding: 11px 18px;
+    border: 1px solid #e4e5ef;
     border-radius: 9px;
     background: #fff;
-    color: #625c9f;
+    color: #5145cd;
     font-family: inherit;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    transition: 0.2s ease;
+    transition: all 0.2s ease;
 }
 
 .super-dashboard-refresh:hover {
-    background: #f3f1fb;
-    border-color: #c9c5e8;
+    background: #eeecff;
+    border-color: #c9c5f4;
 }
 
 .super-dashboard-refresh:disabled {
@@ -79,7 +79,7 @@
     padding: 13px 16px;
     margin-bottom: 20px;
     border: 1px solid #f1d3d7;
-    border-radius: 9px;
+    border-radius: 10px;
     background: #fff5f6;
     color: #b64a5a;
     font-size: 13px;
@@ -94,19 +94,20 @@
 
 .super-dashboard-stat-card {
     min-width: 0;
-    padding: 19px;
-    border: 1px solid #eeedf4;
+    padding: 20px;
+    border: 1px solid #e9eaf2;
     border-radius: 13px;
     background: #fff;
     text-align: left;
     font-family: inherit;
     cursor: pointer;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .super-dashboard-stat-card:hover {
     transform: translateY(-3px);
-    box-shadow: 0 9px 24px rgba(48, 43, 90, 0.08);
+    border-color: #d6d2fa;
+    box-shadow: 0 10px 28px rgba(48, 43, 90, 0.07);
 }
 
 .super-dashboard-stat-top {
@@ -127,38 +128,38 @@
 }
 
 .super-dashboard-stat-arrow {
-    color: #b4b2c2;
+    color: #a8a9ba;
     font-size: 12px;
 }
 
 .super-dashboard-stat-card.restaurants .super-dashboard-stat-icon {
-    background: #efedfb;
-    color: #746bb6;
+    background: #eeecff;
+    color: #5145cd;
 }
 
 .super-dashboard-stat-card.subscriptions .super-dashboard-stat-icon {
-    background: #e9f4f0;
-    color: #4b9a7b;
+    background: #e9f5ef;
+    color: #438a6c;
 }
 
 .super-dashboard-stat-card.trials .super-dashboard-stat-icon {
-    background: #fff3e5;
-    color: #d99443;
+    background: #fff4e5;
+    color: #c58a3c;
 }
 
 .super-dashboard-stat-card.revenue .super-dashboard-stat-icon {
-    background: #eaf0fb;
-    color: #5879b8;
+    background: #eaf1ff;
+    color: #5078bd;
 }
 
 .super-dashboard-stat-card.expired .super-dashboard-stat-icon {
-    background: #fbecee;
-    color: #c66b78;
+    background: #fceeee;
+    color: #c46a76;
 }
 
 .super-dashboard-stat-value {
     overflow-wrap: anywhere;
-    color: #292b3a;
+    color: #25263f;
     font-size: 25px;
     font-weight: 700;
     line-height: 1.3;
@@ -166,14 +167,14 @@
 
 .super-dashboard-stat-card h3 {
     margin: 7px 0 4px;
-    color: #464657;
+    color: #414258;
     font-size: 12px;
     font-weight: 600;
 }
 
 .super-dashboard-stat-card p {
     margin: 0;
-    color: #9998a5;
+    color: #9293a4;
     font-size: 10px;
 }
 
@@ -188,7 +189,7 @@
     min-width: 0;
     padding: 22px;
     margin-bottom: 20px;
-    border: 1px solid #eeedf4;
+    border: 1px solid #e9eaf2;
     border-radius: 13px;
     background: #fff;
 }
@@ -207,14 +208,14 @@
 
 .super-dashboard-panel-header h2 {
     margin: 0;
-    color: #303044;
+    color: #292a43;
     font-size: 15px;
     font-weight: 700;
 }
 
 .super-dashboard-panel-header p {
     margin: 5px 0 0;
-    color: #9998a5;
+    color: #9293a4;
     font-size: 11px;
 }
 
@@ -226,8 +227,8 @@
     height: 38px;
     flex-shrink: 0;
     border-radius: 10px;
-    background: #f0eff9;
-    color: #7770b2;
+    background: #eeecff;
+    color: #5145cd;
 }
 
 .super-dashboard-status-list {
@@ -250,18 +251,19 @@
 
 .super-dashboard-status-info {
     gap: 10px;
-    color: #686879;
+    color: #686a80;
     font-size: 12px;
 }
 
 .super-dashboard-status-item strong {
-    color: #303044;
+    color: #292a43;
     font-size: 13px;
 }
 
 .super-dashboard-status-dot {
     width: 9px;
     height: 9px;
+    flex-shrink: 0;
     border-radius: 50%;
 }
 
@@ -285,16 +287,17 @@
     padding: 0;
     border: none;
     background: transparent;
-    color: #746bb6;
+    color: #5145cd;
     font-family: inherit;
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
+    transition: color 0.2s ease;
 }
 
 .super-dashboard-text-link:hover,
 .super-dashboard-view-all:hover {
-    color: #51478f;
+    color: #4035b5;
 }
 
 .super-dashboard-quick-actions {
@@ -309,18 +312,18 @@
     gap: 12px;
     width: 100%;
     padding: 12px;
-    border: 1px solid #f0eff5;
-    border-radius: 9px;
+    border: 1px solid #e9eaf2;
+    border-radius: 10px;
     background: #fff;
     text-align: left;
     font-family: inherit;
     cursor: pointer;
-    transition: 0.2s ease;
+    transition: all 0.2s ease;
 }
 
 .super-dashboard-quick-actions button:hover {
-    border-color: #d8d4ed;
-    background: #faf9fe;
+    border-color: #d3cff6;
+    background: #f9f8ff;
 }
 
 .quick-action-icon {
@@ -331,8 +334,8 @@
     height: 36px;
     flex-shrink: 0;
     border-radius: 9px;
-    background: #f0eff9;
-    color: #746bb6;
+    background: #eeecff;
+    color: #5145cd;
     font-size: 14px;
 }
 
@@ -345,19 +348,19 @@
 }
 
 .super-dashboard-quick-actions strong {
-    color: #454456;
+    color: #414258;
     font-size: 11px;
     font-weight: 600;
 }
 
 .super-dashboard-quick-actions small {
-    color: #9998a5;
+    color: #9293a4;
     font-size: 10px;
 }
 
 .quick-action-arrow {
     flex-shrink: 0;
-    color: #aaa8b8;
+    color: #a8a9ba;
     font-size: 11px;
 }
 
@@ -368,6 +371,8 @@
 .super-dashboard-table-wrapper {
     width: 100%;
     overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #d5d3e8 transparent;
 }
 
 .super-dashboard-table {
@@ -377,10 +382,10 @@
 }
 
 .super-dashboard-table th {
-    padding: 12px 14px;
-    border-bottom: 1px solid #eeedf4;
-    background: #faf9fc;
-    color: #888797;
+    padding: 13px 14px;
+    border-bottom: 1px solid #e9eaf2;
+    background: #f8f8fc;
+    color: #77798e;
     font-size: 10px;
     font-weight: 600;
     white-space: nowrap;
@@ -388,10 +393,18 @@
 
 .super-dashboard-table td {
     padding: 14px;
-    border-bottom: 1px solid #f1f0f5;
-    color: #666576;
+    border-bottom: 1px solid #f0f0f5;
+    color: #686a80;
     font-size: 11px;
     white-space: nowrap;
+}
+
+.super-dashboard-table tbody tr {
+    transition: background 0.2s ease;
+}
+
+.super-dashboard-table tbody tr:hover {
+    background: #fafaff;
 }
 
 .super-dashboard-table tbody tr:last-child td {
@@ -406,7 +419,7 @@
 
 .super-dashboard-restaurant-cell strong,
 .super-dashboard-table td strong {
-    color: #424253;
+    color: #414258;
     font-size: 11px;
     font-weight: 600;
 }
@@ -419,8 +432,8 @@
     height: 32px;
     flex-shrink: 0;
     border-radius: 9px;
-    background: #efedfb;
-    color: #746bb6;
+    background: #eeecff;
+    color: #5145cd;
     font-size: 13px;
     font-weight: 700;
 }
@@ -428,10 +441,10 @@
 .super-dashboard-badge {
     display: inline-flex;
     align-items: center;
-    padding: 5px 9px;
+    padding: 5px 10px;
     border-radius: 20px;
-    background: #f0eff4;
-    color: #777586;
+    background: #f0f0f5;
+    color: #77798e;
     font-size: 10px;
     font-weight: 600;
     text-transform: capitalize;
@@ -446,7 +459,7 @@
 
 .super-dashboard-badge.trial,
 .super-dashboard-badge.pending {
-    background: #fff3e4;
+    background: #fff4e5;
     color: #bd843c;
 }
 
@@ -455,7 +468,7 @@
 .super-dashboard-badge.inactive,
 .super-dashboard-badge.suspended,
 .super-dashboard-badge.failed {
-    background: #fbecee;
+    background: #fceeee;
     color: #bd6572;
 }
 
@@ -463,21 +476,26 @@
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    color: #858493;
+    color: #85869a;
 }
 
 .super-dashboard-date svg {
-    color: #aaa8b8;
+    color: #a8a9ba;
     font-size: 11px;
 }
 
 .super-dashboard-empty {
     padding: 28px 15px;
-    border: 1px dashed #e6e4ef;
+    border: 1px dashed #dedfec;
     border-radius: 9px;
-    color: #9998a5;
+    color: #9293a4;
     font-size: 12px;
     text-align: center;
+}
+
+.super-dashboard button:focus-visible {
+    outline: 3px solid rgba(81, 69, 205, 0.25);
+    outline-offset: 3px;
 }
 
 @media (max-width: 1200px) {
@@ -539,5 +557,15 @@
 @media (max-width: 360px) {
     .super-dashboard-stats {
         grid-template-columns: 1fr;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .super-dashboard *,
+    .super-dashboard *::before,
+    .super-dashboard *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
     }
 }

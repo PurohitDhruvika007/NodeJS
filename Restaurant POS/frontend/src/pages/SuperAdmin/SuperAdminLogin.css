@@ -5,7 +5,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #f5f3f0;
+    background: #f7f8fc;
     font-family: "Poppins", sans-serif;
 }
 
@@ -14,9 +14,9 @@
     max-width: 440px;
     padding: 42px 38px 28px;
     background: #ffffff;
-    border: 1px solid #eeecf2;
+    border: 1px solid #e8e9f1;
     border-radius: 18px;
-    box-shadow: 0 15px 45px rgba(40, 35, 65, 0.07);
+    box-shadow: 0 18px 55px rgba(37, 38, 63, 0.08);
 }
 
 .super-admin-login-brand {
@@ -27,27 +27,28 @@
 }
 
 .super-admin-login-logo {
-    width: 58px;
-    height: 58px;
+    width: 62px;
+    height: 62px;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-bottom: 12px;
-    border-radius: 16px;
-    background: #eeeafb;
-    color: #6255a5;
+    margin-bottom: 13px;
+    border-radius: 17px;
+    background: #eeecff;
+    color: #5145cd;
 }
 
 .super-admin-login-brand h1 {
     margin: 0;
-    color: #29263d;
-    font-size: 25px;
+    color: #25263f;
+    font-size: 26px;
     font-weight: 700;
+    letter-spacing: -0.5px;
 }
 
 .super-admin-login-brand p {
     margin: 5px 0 0;
-    color: #918da0;
+    color: #85869a;
     font-size: 12px;
 }
 
@@ -57,14 +58,14 @@
 
 .super-admin-login-heading h2 {
     margin: 0 0 7px;
-    color: #29263d;
-    font-size: 21px;
-    font-weight: 600;
+    color: #25263f;
+    font-size: 22px;
+    font-weight: 700;
 }
 
 .super-admin-login-heading p {
     margin: 0;
-    color: #918da0;
+    color: #85869a;
     font-size: 12px;
 }
 
@@ -81,81 +82,99 @@
 }
 
 .super-admin-login-field label {
-    color: #464257;
+    color: #414258;
     font-size: 12px;
     font-weight: 600;
 }
 
 .super-admin-login-input {
-    min-height: 48px;
+    min-height: 49px;
     padding: 0 13px;
     display: flex;
     align-items: center;
     gap: 11px;
-    border: 1px solid #e8e5ee;
-    border-radius: 9px;
-    color: #918da0;
-    transition: border-color 0.2s ease;
+    border: 1px solid #e4e5ef;
+    border-radius: 10px;
+    background: #fff;
+    color: #85869a;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .super-admin-login-input:focus-within {
-    border-color: #8174c1;
+    border-color: #5145cd;
+    box-shadow: 0 0 0 3px rgba(81, 69, 205, 0.09);
+}
+
+.super-admin-login-input>svg {
+    flex-shrink: 0;
 }
 
 .super-admin-login-input input {
     flex: 1;
     width: 100%;
     min-width: 0;
-    height: 45px;
+    height: 46px;
+    padding: 0;
     border: none;
     outline: none;
     background: transparent;
-    color: #29263d;
+    color: #25263f;
     font-family: inherit;
     font-size: 12px;
 }
 
 .super-admin-login-input input::placeholder {
-    color: #aaa6b5;
+    color: #a4a5b4;
 }
 
 .super-admin-password-toggle {
-    padding: 5px;
+    padding: 6px;
     display: flex;
     align-items: center;
     justify-content: center;
     border: none;
+    border-radius: 6px;
     background: transparent;
-    color: #918da0;
+    color: #85869a;
     cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease;
+}
+
+.super-admin-password-toggle:hover {
+    background: #eeecff;
+    color: #5145cd;
 }
 
 .super-admin-login-error {
-    padding: 11px 13px;
-    border-radius: 8px;
-    background: #fff1f1;
-    color: #bd4545;
+    padding: 12px 14px;
+    border: 1px solid #f2d6da;
+    border-radius: 9px;
+    background: #fff5f6;
+    color: #b64a5a;
     font-size: 11px;
-    line-height: 1.5;
+    line-height: 1.6;
 }
 
 .super-admin-login-submit {
     width: 100%;
-    min-height: 47px;
+    min-height: 48px;
     margin-top: 3px;
     border: none;
-    border-radius: 9px;
-    background: #6255a5;
+    border-radius: 10px;
+    background: #5145cd;
     color: #ffffff;
     font-family: inherit;
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.2s ease;
+    box-shadow: 0 5px 13px rgba(81, 69, 205, 0.16);
+    transition: background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .super-admin-login-submit:hover:not(:disabled) {
-    background: #51458e;
+    background: #4035b5;
+    transform: translateY(-1px);
+    box-shadow: 0 7px 17px rgba(81, 69, 205, 0.2);
 }
 
 .super-admin-login-submit:disabled {
@@ -166,10 +185,15 @@
 .super-admin-login-footer {
     margin-top: 27px;
     padding-top: 18px;
-    border-top: 1px solid #f0eef3;
-    color: #aaa6b5;
+    border-top: 1px solid #eeeef4;
+    color: #9293a4;
     font-size: 10px;
     text-align: center;
+}
+
+.super-admin-login-page button:focus-visible {
+    outline: 3px solid rgba(81, 69, 205, 0.25);
+    outline-offset: 3px;
 }
 
 @media (max-width: 480px) {
@@ -179,5 +203,20 @@
 
     .super-admin-login-card {
         padding: 32px 22px 24px;
+        border-radius: 15px;
+    }
+
+    .super-admin-login-heading h2 {
+        font-size: 20px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .super-admin-login-page *,
+    .super-admin-login-page *::before,
+    .super-admin-login-page *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
     }
 }

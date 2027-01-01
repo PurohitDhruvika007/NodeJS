@@ -5,36 +5,39 @@
     z-index: 1000;
     display: flex;
     flex-direction: column;
-    width: 250px;
+    width: 264px;
     height: 100vh;
     height: 100dvh;
-    padding: 22px 16px 16px;
+    padding: 22px 15px 16px;
     overflow: hidden;
-    background: #17152a;
-    color: #ffffff;
+    background: #ffffff;
+    color: #20213a;
+    border-right: 1px solid #ececf3;
     font-family: "Poppins", sans-serif;
-    transition: transform 0.3s ease;
+    transition: transform 0.28s ease;
 }
+
+/* Brand */
 
 .sidebar-brand {
     display: flex;
     align-items: center;
-    min-height: 64px;
-    padding: 4px 8px 22px;
+    min-height: 70px;
+    padding: 4px 11px 20px;
 }
 
 .sidebar-brand-content {
-    min-width: 0;
     width: 100%;
+    min-width: 0;
 }
 
 .sidebar-brand-content h2 {
     margin: 0;
     overflow: hidden;
-    color: #ffffff;
-    font-size: 19px;
+    color: #5145cd;
+    font-size: 21px;
     font-weight: 700;
-    letter-spacing: 0.3px;
+    letter-spacing: -0.6px;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -42,8 +45,12 @@
 .sidebar-brand-content span {
     display: block;
     margin-top: 5px;
-    color: #aaa6c0;
+    overflow: hidden;
+    color: #9292a5;
     font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.35px;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
@@ -51,17 +58,19 @@
     width: 100%;
     height: 1px;
     flex-shrink: 0;
-    background: rgba(255, 255, 255, 0.09);
+    background: #eeeeF4;
 }
+
+/* Navigation */
 
 .sidebar-navigation {
     flex: 1;
     min-height: 0;
-    padding-top: 28px;
+    padding: 27px 0 15px;
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-width: thin;
-    scrollbar-color: #514779 transparent;
+    scrollbar-color: #deddf0 transparent;
 }
 
 .sidebar-navigation::-webkit-scrollbar {
@@ -74,57 +83,73 @@
 
 .sidebar-navigation::-webkit-scrollbar-thumb {
     border-radius: 10px;
-    background: #514779;
+    background: #deddf0;
 }
 
 .sidebar-section-title {
     display: block;
-    margin: 0 10px 15px;
-    color: #89849f;
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 1.2px;
+    margin: 0 12px 14px;
+    color: #a0a0b1;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1.3px;
 }
 
 .sidebar-menu {
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 5px;
 }
 
 .sidebar-link {
-    min-height: 45px;
+    position: relative;
     display: flex;
     align-items: center;
     gap: 13px;
-    padding: 11px 13px;
+    min-height: 44px;
+    padding: 10px 13px;
     border: 1px solid transparent;
-    border-radius: 8px;
-    color: #aaa7bc;
+    border-radius: 9px;
+    color: #77788d;
     text-decoration: none;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 500;
     transition:
         background 0.2s ease,
         color 0.2s ease,
-        border-color 0.2s ease;
+        border-color 0.2s ease,
+        transform 0.2s ease;
 }
 
 .sidebar-link:hover {
-    background: rgba(255, 255, 255, 0.06);
-    color: #ffffff;
+    background: #f5f4ff;
+    color: #5145cd;
+    border-color: #eeecff;
 }
 
 .sidebar-link.active {
-    border-color: rgba(255, 255, 255, 0.08);
-    background: #35266f;
-    color: #ffffff;
+    background: #eeecff;
+    border-color: #e5e2ff;
+    color: #5145cd;
+    font-weight: 600;
+}
+
+.sidebar-link.active::before {
+    position: absolute;
+    top: 9px;
+    bottom: 9px;
+    left: 0;
+    width: 3px;
+    border-radius: 0 4px 4px 0;
+    background: #5145cd;
+    content: "";
 }
 
 .sidebar-link-icon {
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
     flex-shrink: 0;
+    opacity: 0.9;
 }
 
 .sidebar-link span {
@@ -134,40 +159,43 @@
     white-space: nowrap;
 }
 
+/* User profile footer */
+
 .sidebar-footer {
     min-width: 0;
     display: flex;
     align-items: center;
     gap: 11px;
     flex-shrink: 0;
-    padding: 16px 8px 5px;
-    border-top: 1px solid rgba(255, 255, 255, 0.09);
+    padding: 15px 8px 5px;
+    border-top: 1px solid #eeeeF4;
 }
 
 .sidebar-user-avatar {
-    width: 36px;
-    height: 36px;
-    flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 50%;
-    background: #e9dfcf;
-    color: #252044;
+    width: 37px;
+    height: 37px;
+    flex-shrink: 0;
+    border: 1px solid #e3e0ff;
+    border-radius: 11px;
+    background: #eeecff;
+    color: #5145cd;
     font-size: 14px;
     font-weight: 700;
 }
 
 .sidebar-user-info {
-    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 3px;
+    min-width: 0;
 }
 
 .sidebar-user-name {
     overflow: hidden;
-    color: #ffffff;
+    color: #292a42;
     font-size: 11px;
     font-weight: 600;
     text-overflow: ellipsis;
@@ -175,11 +203,13 @@
 }
 
 .sidebar-user-role {
-    color: #aaa6bd;
-    font-size: 10px;
+    color: #9292a5;
+    font-size: 9px;
+    font-weight: 500;
+    text-transform: capitalize;
 }
 
-/* Mobile overlay */
+/* Mobile navigation */
 
 .sidebar-overlay {
     display: none;
@@ -188,9 +218,9 @@
 @media (max-width: 768px) {
     .app-sidebar {
         z-index: 1200;
-        width: 250px;
+        width: 264px;
         transform: translateX(-100%);
-        box-shadow: 8px 0 30px rgba(0, 0, 0, 0.12);
+        box-shadow: 12px 0 35px rgba(30, 30, 60, 0.12);
     }
 
     .app-sidebar.sidebar-open {
@@ -205,36 +235,32 @@
         width: 100%;
         height: 100%;
         border: none;
-        background: rgba(20, 17, 36, 0.55);
+        background: rgba(24, 24, 45, 0.42);
         cursor: pointer;
-    }
-
-    .sidebar-brand-content h2 {
-        font-size: 18px;
     }
 }
 
 @media (max-width: 480px) {
     .app-sidebar {
-        width: min(270px, 85vw);
-        padding: 20px 14px 14px;
+        width: min(280px, 86vw);
+        padding: 19px 13px 14px;
     }
 
     .sidebar-brand {
-        padding-right: 5px;
-        padding-left: 5px;
+        padding-right: 7px;
+        padding-left: 7px;
     }
 
     .sidebar-brand-content h2 {
-        font-size: 17px;
-    }
-
-    .sidebar-brand-content span {
-        font-size: 8px;
+        font-size: 19px;
     }
 
     .sidebar-navigation {
         padding-top: 22px;
+    }
+
+    .sidebar-link {
+        min-height: 43px;
     }
 }
 

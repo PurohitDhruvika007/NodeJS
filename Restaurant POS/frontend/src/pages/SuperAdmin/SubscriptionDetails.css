@@ -1,151 +1,192 @@
 .subscription-details-page {
-    padding: 28px;
+    width: 100%;
+    color: #25263f;
     font-family: "Poppins", sans-serif;
-    color: #292744;
 }
 
+/* Heading */
 .subscription-details-heading {
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
     gap: 20px;
-    margin-bottom: 28px;
+    margin-bottom: 25px;
 }
 
 .subscription-details-heading h1 {
+    margin: 19px 0 6px;
+    color: #25263f;
     font-size: 25px;
-    font-weight: 700;
-    margin: 18px 0 5px;
+    font-weight: 650;
+    letter-spacing: -0.5px;
 }
 
 .subscription-details-heading p {
-    color: #85839a;
-    font-size: 13px;
     margin: 0;
+    color: #85869a;
+    font-size: 13px;
 }
 
+/* Back navigation */
 .subscription-back-link {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    color: #6657b8;
-    font-size: 13px;
-    font-weight: 600;
+    color: #5145cd;
+    font-size: 12px;
+    font-weight: 500;
     text-decoration: none;
+    transition: color 0.2s ease;
 }
 
 .subscription-back-link:hover {
-    color: #493b9a;
+    color: #4035b5;
 }
 
+/* Status badge */
 .subscription-status-badge {
-    padding: 8px 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 14px;
     border-radius: 20px;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
     text-transform: capitalize;
-    background: #f0edff;
-    color: #6657b8;
+    white-space: nowrap;
+    background: #eeecff;
+    color: #5145cd;
 }
 
 .subscription-status-badge.active {
-    background: #e8f7ef;
-    color: #238653;
+    background: #e9f7ef;
+    color: #21845a;
 }
 
 .subscription-status-badge.cancelled,
 .subscription-status-badge.expired {
-    background: #fff0ed;
-    color: #c45b4c;
+    background: #fff0f0;
+    color: #bb4c55;
 }
 
 .subscription-status-badge.pending {
-    background: #fff5df;
-    color: #a8751c;
+    background: #fff5e5;
+    color: #a16c20;
 }
 
+/* Details grid */
 .subscription-details-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
+    gap: 18px;
 }
 
+/* Information cards */
 .subscription-detail-card {
-    background: #ffffff;
-    border: 1px solid #eeedf5;
-    border-radius: 15px;
-    padding: 23px;
-    box-shadow: 0 4px 18px rgba(43, 38, 89, 0.035);
     min-width: 0;
+    padding: 22px;
+    background: #ffffff;
+    border: 1px solid #e5e6ee;
+    border-radius: 13px;
+    box-shadow: 0 3px 14px rgba(37, 38, 63, 0.035);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
+.subscription-detail-card:hover {
+    border-color: #dcdcf0;
+    box-shadow: 0 5px 18px rgba(37, 38, 63, 0.055);
+}
+
+/* Card headings */
 .subscription-detail-card-heading {
     display: flex;
     align-items: center;
     gap: 11px;
-    padding-bottom: 18px;
+    padding-bottom: 17px;
     margin-bottom: 5px;
-    border-bottom: 1px solid #f0eff5;
-    color: #6657b8;
+    color: #5145cd;
+    border-bottom: 1px solid #eeeff5;
 }
 
 .subscription-detail-card-heading h3 {
-    font-size: 15px;
-    font-weight: 600;
-    color: #292744;
     margin: 0;
+    color: #303149;
+    font-size: 13px;
+    font-weight: 600;
 }
 
+/* Detail rows */
 .subscription-detail-row {
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
     gap: 15px;
-    padding: 13px 0;
-    border-bottom: 1px solid #f5f4f8;
+    padding: 14px 0;
+    border-bottom: 1px solid #f0f1f5;
 }
 
 .subscription-detail-row:last-child {
     border-bottom: none;
+    padding-bottom: 0;
 }
 
 .subscription-detail-row span {
-    color: #89879b;
-    font-size: 12px;
+    flex: 0 0 40%;
+    color: #85869a;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.7;
 }
 
 .subscription-detail-row strong {
-    color: #35334e;
-    font-size: 12px;
-    font-weight: 600;
+    max-width: 60%;
+    color: #3d3e56;
+    font-size: 11px;
+    font-weight: 550;
+    line-height: 1.7;
     text-align: right;
     overflow-wrap: anywhere;
+    word-break: break-word;
 }
 
+/* Loading, empty and error states */
 .subscription-details-loading,
 .subscription-details-empty,
 .subscription-details-error {
-    padding: 55px 20px;
+    padding: 50px 20px;
     text-align: center;
-    color: #77758d;
-    font-size: 13px;
+    color: #85869a;
+    font-size: 12px;
+}
+
+.subscription-details-loading p {
+    margin: 0;
+}
+
+.subscription-details-empty {
+    background: #ffffff;
+    border: 1px solid #e5e6ee;
+    border-radius: 12px;
 }
 
 .subscription-details-error {
-    color: #c45b4c;
-    background: #fff0ed;
-    border-radius: 12px;
     margin-top: 20px;
+    color: #b74750;
+    background: #fff1f1;
+    border: 1px solid #f7dddd;
+    border-radius: 12px;
+    line-height: 1.7;
 }
 
+/* Loading spinner */
 .subscription-details-spinner {
-    width: 30px;
-    height: 30px;
-    border: 3px solid #e9e5fa;
-    border-top-color: #6657b8;
+    width: 35px;
+    height: 35px;
+    border: 4px solid #e9e8f5;
+    border-top-color: #5145cd;
     border-radius: 50%;
     animation: subscriptionSpin 0.8s linear infinite;
-    margin: 0 auto 12px;
+    margin: 0 auto 14px;
 }
 
 @keyframes subscriptionSpin {
@@ -154,31 +195,41 @@
     }
 }
 
+/* Tablet */
 @media (max-width: 768px) {
-    .subscription-details-page {
-        padding: 18px;
-    }
-
     .subscription-details-grid {
         grid-template-columns: 1fr;
+        gap: 15px;
     }
 
     .subscription-details-heading {
         align-items: flex-start;
         flex-direction: column;
+        gap: 13px;
     }
 }
 
+/* Mobile */
 @media (max-width: 480px) {
-    .subscription-details-page {
-        padding: 14px;
+    .subscription-details-heading h1 {
+        font-size: 21px;
     }
 
     .subscription-detail-card {
         padding: 17px;
     }
 
-    .subscription-details-heading h1 {
-        font-size: 21px;
+    .subscription-detail-row {
+        flex-direction: column;
+        gap: 5px;
+    }
+
+    .subscription-detail-row span {
+        flex-basis: auto;
+    }
+
+    .subscription-detail-row strong {
+        max-width: 100%;
+        text-align: left;
     }
 }

@@ -1,59 +1,169 @@
 :root {
-    /* Primary Colors */
-    --primary-color: #1c0770;
-    --primary-hover: #2b1590;
-    --primary-light: #eeeafa;
+    /* ========================================
+       BRAND COLORS
+    ======================================== */
 
-    /* Background Colors */
-    --body-background: #f5f2eb;
+    --primary-color: #5145cd;
+    --primary-hover: #4035b5;
+    --primary-light: #eeecff;
+    --primary-soft: #f5f4ff;
+    --primary-dark: #30268f;
+
+    --secondary-color: #64748b;
+    --accent-color: #7c6ee6;
+
+    /* ========================================
+       BACKGROUND COLORS
+    ======================================== */
+
+    --body-background: #f7f8fc;
+    --page-background: #f7f8fc;
     --card-background: #ffffff;
-    --sidebar-background: #17152a;
+    --surface-background: #ffffff;
+    --sidebar-background: #191a35;
+    --sidebar-hover: #292a4b;
+    --sidebar-active: #35365d;
+    --header-background: #ffffff;
 
-    /* Text Colors */
-    --heading-color: #25213a;
-    --text-color: #393447;
-    --secondary-text: #85818c;
-    --muted-text: #aaa6b0;
+    /* ========================================
+       TEXT COLORS
+    ======================================== */
 
-    /* Border Colors */
-    --border-color: #e9e4da;
-    --input-border: #dedbe5;
+    --heading-color: #20213a;
+    --text-color: #45465c;
+    --secondary-text: #777b91;
+    --muted-text: #a1a4b5;
+    --white-color: #ffffff;
+    --sidebar-text: #c4c6d8;
+    --sidebar-heading: #ffffff;
 
-    /* Status Colors */
-    --success-color: #198754;
-    --success-background: #e8f5ed;
+    /* ========================================
+       BORDER COLORS
+    ======================================== */
 
-    --danger-color: #b42318;
-    --danger-background: #fff0ef;
+    --border-color: #e9eaf1;
+    --input-border: #dfe1eb;
+    --divider-color: #ececf2;
+    --focus-border: #8278e8;
 
-    --warning-color: #a66a00;
-    --warning-background: #fff5df;
+    /* ========================================
+       STATUS COLORS
+    ======================================== */
 
-    --info-color: #245b91;
-    --info-background: #e9f0f8;
+    --success-color: #16845b;
+    --success-background: #e8f7ef;
+    --success-border: #c9eedb;
 
-    /* Typography */
+    --danger-color: #d14343;
+    --danger-background: #fff0f0;
+    --danger-border: #f8d4d4;
+
+    --warning-color: #bd7b16;
+    --warning-background: #fff7e8;
+    --warning-border: #f4e3bc;
+
+    --info-color: #2874b8;
+    --info-background: #edf5ff;
+    --info-border: #d5e8fb;
+
+    /* ========================================
+       CHART COLORS
+    ======================================== */
+
+    --chart-primary: #6256d9;
+    --chart-secondary: #36a6a0;
+    --chart-tertiary: #e5a64b;
+    --chart-quaternary: #e47777;
+    --chart-grid: #eceef4;
+
+    /* ========================================
+       TYPOGRAPHY
+    ======================================== */
+
     --font-family: "Poppins", sans-serif;
 
-    /* Font Sizes */
     --font-xs: 11px;
     --font-sm: 12px;
     --font-base: 13px;
     --font-md: 14px;
-    --font-lg: 17px;
-    --font-xl: 21px;
-    --font-2xl: 25px;
+    --font-lg: 16px;
+    --font-xl: 20px;
+    --font-2xl: 24px;
+    --font-3xl: 30px;
 
-    /* Border Radius */
-    --radius-sm: 6px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
+    --font-regular: 400;
+    --font-medium: 500;
+    --font-semibold: 600;
+    --font-bold: 700;
 
-    /* Shadows */
-    --shadow-sm: 0 2px 8px rgba(28, 7, 112, 0.05);
-    --shadow-md: 0 8px 25px rgba(28, 7, 112, 0.07);
+    /* ========================================
+       BORDER RADIUS
+    ======================================== */
 
-    /* Layout */
-    --sidebar-width: 250px;
-    --header-height: 82px;
+    --radius-xs: 5px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 20px;
+    --radius-full: 999px;
+
+    /* ========================================
+       SHADOWS
+    ======================================== */
+
+    --shadow-xs: 0 1px 3px rgba(25, 26, 53, 0.04);
+    --shadow-sm: 0 2px 8px rgba(25, 26, 53, 0.05);
+    --shadow-md: 0 6px 20px rgba(25, 26, 53, 0.07);
+    --shadow-lg: 0 12px 32px rgba(25, 26, 53, 0.10);
+
+    /* ========================================
+       SPACING
+    ======================================== */
+
+    --spacing-1: 4px;
+    --spacing-2: 8px;
+    --spacing-3: 12px;
+    --spacing-4: 16px;
+    --spacing-5: 20px;
+    --spacing-6: 24px;
+    --spacing-8: 32px;
+    --spacing-10: 40px;
+
+    /* ========================================
+       LAYOUT
+    ======================================== */
+
+    --sidebar-width: 260px;
+    --sidebar-collapsed-width: 76px;
+    --header-height: 72px;
+
+    --content-padding: 28px;
+    --content-max-width: 1600px;
+
+    /* ========================================
+       FORM ELEMENTS
+    ======================================== */
+
+    --input-height: 44px;
+    --button-height: 42px;
+    --input-background: #ffffff;
+    --input-placeholder: #a1a4b5;
+
+    /* ========================================
+       TRANSITIONS
+    ======================================== */
+
+    --transition-fast: 0.15s ease;
+    --transition-normal: 0.25s ease;
+    --transition-slow: 0.35s ease;
+
+    /* ========================================
+       Z-INDEX
+    ======================================== */
+
+    --z-dropdown: 100;
+    --z-sticky: 200;
+    --z-overlay: 900;
+    --z-modal: 1000;
+    --z-tooltip: 1100;
 }

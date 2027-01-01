@@ -1,8 +1,29 @@
 @import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap");
 
+/* ========================================
+   GLOBAL TYPOGRAPHY
+======================================== */
+
 body {
-    font-family: "Poppins", sans-serif;
+    font-family: var(--font-family);
+    color: var(--text-color);
+    font-size: var(--font-base);
+    font-weight: var(--font-regular);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
+
+button,
+input,
+select,
+textarea {
+    font-family: var(--font-family);
+}
+
+/* ========================================
+   TEXT COLORS
+======================================== */
 
 .text-primary-custom {
     color: var(--primary-color);
@@ -12,58 +33,167 @@ body {
     color: var(--secondary-text);
 }
 
+.text-muted-custom {
+    color: var(--muted-text);
+}
+
+.text-heading-custom {
+    color: var(--heading-color);
+}
+
+.text-success-custom {
+    color: var(--success-color);
+}
+
+.text-danger-custom {
+    color: var(--danger-color);
+}
+
+/* ========================================
+   PAGE HEADINGS
+======================================== */
+
 .page-title {
     color: var(--heading-color);
-    font-size: 22px;
-    font-weight: 600;
+    font-size: var(--font-2xl);
+    font-weight: var(--font-semibold);
+    line-height: 1.35;
+    letter-spacing: -0.6px;
     margin-bottom: 6px;
 }
 
 .page-subtitle {
     color: var(--secondary-text);
-    font-size: 13px;
-    font-weight: 400;
+    font-size: var(--font-sm);
+    font-weight: var(--font-regular);
+    line-height: 1.7;
     margin-bottom: 0;
 }
 
 .section-title {
     color: var(--heading-color);
-    font-size: 17px;
-    font-weight: 600;
+    font-size: var(--font-lg);
+    font-weight: var(--font-semibold);
+    line-height: 1.5;
+    letter-spacing: -0.2px;
     margin-bottom: 16px;
 }
 
+.card-title-custom {
+    color: var(--heading-color);
+    font-size: var(--font-md);
+    font-weight: var(--font-semibold);
+    margin-bottom: 8px;
+}
+
+.card-description {
+    color: var(--secondary-text);
+    font-size: var(--font-sm);
+    line-height: 1.6;
+}
+
+/* ========================================
+   FORMS
+======================================== */
+
 .form-label-custom {
     display: block;
-    margin-bottom: 8px;
-    color: var(--text-color);
-    font-size: 13px;
-    font-weight: 500;
+    margin-bottom: 7px;
+    color: var(--heading-color);
+    font-size: var(--font-sm);
+    font-weight: var(--font-medium);
 }
 
 .helper-text {
     display: block;
     margin-top: 5px;
     color: var(--secondary-text);
-    font-size: 11px;
+    font-size: var(--font-xs);
+    line-height: 1.5;
 }
 
 .error-text {
     color: var(--danger-color);
-    font-size: 12px;
+    font-size: var(--font-xs);
+    font-weight: var(--font-medium);
 }
 
 .success-text {
     color: var(--success-color);
-    font-size: 12px;
+    font-size: var(--font-xs);
+    font-weight: var(--font-medium);
 }
 
-@media (max-width: 600px) {
+/* ========================================
+   TABLE TEXT
+======================================== */
+
+.table-heading-custom {
+    color: var(--secondary-text);
+    font-size: var(--font-xs);
+    font-weight: var(--font-semibold);
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+}
+
+.table-text-custom {
+    color: var(--text-color);
+    font-size: var(--font-sm);
+    font-weight: var(--font-regular);
+}
+
+/* ========================================
+   DASHBOARD METRICS
+======================================== */
+
+.metric-value {
+    color: var(--heading-color);
+    font-size: 26px;
+    font-weight: var(--font-semibold);
+    letter-spacing: -0.7px;
+    line-height: 1.3;
+}
+
+.metric-label {
+    color: var(--secondary-text);
+    font-size: var(--font-sm);
+    font-weight: var(--font-medium);
+}
+
+/* ========================================
+   RESPONSIVE TYPOGRAPHY
+======================================== */
+
+@media (max-width: 768px) {
     .page-title {
-        font-size: 19px;
+        font-size: 21px;
     }
 
     .section-title {
         font-size: 16px;
+    }
+
+    .metric-value {
+        font-size: 23px;
+    }
+}
+
+@media (max-width: 480px) {
+    .page-title {
+        font-size: 19px;
+        letter-spacing: -0.3px;
+    }
+
+    .page-subtitle {
+        font-size: 12px;
+    }
+
+    .section-title {
+        font-size: 15px;
+        margin-bottom: 12px;
+    }
+
+    .metric-value {
+        font-size: 21px;
     }
 }
