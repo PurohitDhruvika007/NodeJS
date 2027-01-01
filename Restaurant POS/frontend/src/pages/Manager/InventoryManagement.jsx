@@ -17,22 +17,65 @@ import inventoryService from "../../services/inventoryService";
 import supplierService from "../../services/supplierService";
 import purchaseService from "../../services/purchaseService";
 
-const getDefaultConversion = (unit) => {
-    const conversions = {
-        kg: { enabled: true, recipeUnit: "g", quantity: 1000 },
-        g: { enabled: true, recipeUnit: "g", quantity: 1 },
-        litre: { enabled: true, recipeUnit: "ml", quantity: 1000 },
-        ml: { enabled: true, recipeUnit: "ml", quantity: 1 },
-        piece: { enabled: true, recipeUnit: "piece", quantity: 1 },
-        dozen: { enabled: true, recipeUnit: "piece", quantity: 12 }
-    };
+const STANDARD_UNITS = [
+    "mg",
+    "g",
+    "kg",
+    "quintal",
+    "tonne",
+    "ml",
+    "litre",
+    "piece",
+    "dozen"
+];
 
-    return conversions[unit] || {
-        enabled: false,
-        recipeUnit: "",
-        quantity: 1
-    };
+const STOCK_UNITS = [
+    ...STANDARD_UNITS,
+    "packet",
+    "box",
+    "bottle",
+    "other"
+];
+
+const UNIT_GROUPS = {
+    weight: {
+        mg: 0.000001,
+        g: 0.001,
+        kg: 1,
+        quintal: 100,
+        tonne: 1000
+    },
+    volume: {
+        ml: 0.001,
+        litre: 1
+    },
+    quantity: {
+        piece: 1,
+        dozen: 12
+    }
 };
+
+const normalizeUnit = (unit) =>
+    String(unit || "").trim().toLowerCase();
+
+const getStandardRecipeUnits = (stockUnit) => {
+    const stock = normalizeUnit(stockUnit);
+
+    for (const group of Object.values(UNIT_GROUPS)) {
+        if (Object.prototype.hasOwnProperty.call(group, stock)) {
+            return Object.keys(group);
+        }
+    }
+
+    return [];
+};
+
+const getDefaultConversion = () => ({
+    enabled: false,
+    recipeUnit: "",
+    quantity: 1,
+    units: []
+});
 
 const initialForm = {
     itemName: "",
@@ -44,11 +87,12 @@ const initialForm = {
     maximumStock: 0,
     purchasePrice: 0,
     description: "",
-    conversion: getDefaultConversion("kg")
+    conversion: getDefaultConversion()
 };
 
 const getTodayDate = () => {
     const today = new Date();
+
     const year = today.getFullYear();
     const month = String(today.getMonth() + 1).padStart(2, "0");
     const day = String(today.getDate()).padStart(2, "0");
@@ -126,11 +170,11 @@ const InventoryManagement = () => {
     }, [search, categoryFilter, statusFilter]);
 
     useEffect(() => {
-        const request = Promise.resolve().then(loadInventory);
+        const timer = window.setTimeout(() => {
+            loadInventory();
+        }, 0);
 
-        return () => {
-            void request;
-        };
+        return () => window.clearTimeout(timer);
     }, [loadInventory]);
 
     const handleChange = (event) => {
@@ -140,7 +184,7 @@ const InventoryManagement = () => {
             setForm((previous) => ({
                 ...previous,
                 unit: value,
-                conversion: getDefaultConversion(value)
+                conversion: getDefaultConversion()
             }));
 
             return;
@@ -153,13 +197,61 @@ const InventoryManagement = () => {
     };
 
     const handleConversionChange = (event) => {
-        const { name, value, type, checked } = event.target;
+        const { checked } = event.target;
 
         setForm((previous) => ({
             ...previous,
             conversion: {
                 ...previous.conversion,
-                [name]: type === "checkbox" ? checked : value
+                enabled: checked
+            }
+        }));
+    };
+
+    const handleRecipeUnitChange = (index, field, value) => {
+        setForm((previous) => {
+            const units = [...(previous.conversion.units || [])];
+
+            units[index] = {
+                ...units[index],
+                [field]: value
+            };
+
+            return {
+                ...previous,
+                conversion: {
+                    ...previous.conversion,
+                    units
+                }
+            };
+        });
+    };
+
+    const addRecipeUnit = () => {
+        setForm((previous) => ({
+            ...previous,
+            conversion: {
+                ...previous.conversion,
+                enabled: true,
+                units: [
+                    ...(previous.conversion.units || []),
+                    {
+                        unit: "",
+                        quantity: ""
+                    }
+                ]
+            }
+        }));
+    };
+
+    const removeRecipeUnit = (index) => {
+        setForm((previous) => ({
+            ...previous,
+            conversion: {
+                ...previous.conversion,
+                units: previous.conversion.units.filter(
+                    (_, unitIndex) => unitIndex !== index
+                )
             }
         }));
     };
@@ -176,7 +268,7 @@ const InventoryManagement = () => {
     const resetForm = () => {
         setForm({
             ...initialForm,
-            conversion: getDefaultConversion("kg")
+            conversion: getDefaultConversion()
         });
 
         setEditingId(null);
@@ -186,11 +278,13 @@ const InventoryManagement = () => {
     const closePurchaseForm = () => {
         setShowPurchaseForm(false);
         setSelectedPurchaseItem(null);
+
         setPurchaseForm({
             ...initialPurchaseForm,
             purchaseDate: getTodayDate()
         });
     };
+
 
     const handleSubmit = async (event) => {
         event.preventDefault();
@@ -200,19 +294,64 @@ const InventoryManagement = () => {
             setError("");
             setSuccess("");
 
-            if (
-                form.conversion.enabled &&
-                (
-                    !String(form.conversion.recipeUnit || "").trim() ||
-                    !Number.isFinite(Number(form.conversion.quantity)) ||
-                    Number(form.conversion.quantity) <= 0
-                )
-            ) {
-                setError(
-                    "Enter a valid recipe unit and conversion quantity."
-                );
-                return;
+            const recipeUnits = (form.conversion.units || [])
+                .map((item) => ({
+                    unit: normalizeUnit(item.unit),
+                    quantity: Number(item.quantity)
+                }))
+                .filter((item) => item.unit || item.quantity > 0);
+
+            // Preserve custom conversions whenever conversion rows contain data.
+            const conversionEnabled =
+                Boolean(form.conversion.enabled) && recipeUnits.length > 0;
+
+            if (conversionEnabled) {
+                const usedUnits = new Set();
+                const automaticUnits = getStandardRecipeUnits(form.unit);
+
+                for (const item of recipeUnits) {
+                    if (!item.unit) {
+                        setError("Enter a name for every recipe unit.");
+                        return;
+                    }
+
+                    if (
+                        !Number.isFinite(item.quantity) ||
+                        item.quantity <= 0
+                    ) {
+                        setError(
+                            `Enter a valid conversion quantity for ${item.unit}.`
+                        );
+                        return;
+                    }
+
+                    if (item.unit === normalizeUnit(form.unit)) {
+                        setError(
+                            "Recipe unit cannot be the same as the inventory stock unit."
+                        );
+                        return;
+                    }
+
+                    if (automaticUnits.includes(item.unit)) {
+                        setError(
+                            `${item.unit} is already automatically supported for ${form.unit}. Remove this manual conversion.`
+                        );
+                        return;
+                    }
+
+                    if (usedUnits.has(item.unit)) {
+                        setError(
+                            `Duplicate recipe unit found: ${item.unit}.`
+                        );
+                        return;
+                    }
+
+                    usedUnits.add(item.unit);
+                }
             }
+
+            const activeUnits = conversionEnabled ? recipeUnits : [];
+            const firstConversion = activeUnits[0];
 
             const payload = {
                 ...form,
@@ -221,13 +360,10 @@ const InventoryManagement = () => {
                 maximumStock: Number(form.maximumStock),
                 purchasePrice: Number(form.purchasePrice),
                 conversion: {
-                    enabled: Boolean(form.conversion.enabled),
-                    recipeUnit: form.conversion.enabled
-                        ? String(form.conversion.recipeUnit).trim()
-                        : "",
-                    quantity: form.conversion.enabled
-                        ? Number(form.conversion.quantity)
-                        : 1
+                    enabled: conversionEnabled,
+                    recipeUnit: firstConversion?.unit || "",
+                    quantity: firstConversion?.quantity || 1,
+                    units: activeUnits
                 }
             };
 
@@ -258,12 +394,40 @@ const InventoryManagement = () => {
         }
     };
 
+
     const handleEdit = (item) => {
+        const savedConversion = item.conversion || {};
+
+        let savedUnits = [];
+
+        if (
+            Array.isArray(savedConversion.units) &&
+            savedConversion.units.length > 0
+        ) {
+            savedUnits = savedConversion.units.map((conversion) => ({
+                unit: conversion.unit || "",
+                quantity: conversion.quantity ?? 1
+            }));
+        } else if (
+            savedConversion.enabled &&
+            savedConversion.recipeUnit
+        ) {
+            savedUnits = [
+                {
+                    unit: savedConversion.recipeUnit,
+                    quantity: savedConversion.quantity ?? 1
+                }
+            ];
+        }
+
         setEditingId(item._id);
 
         setForm({
             itemName: item.itemName || "",
-            category: item.category || "",
+            category:
+                typeof item.category === "object"
+                    ? item.category?._id || ""
+                    : item.category || "",
             sku: item.sku || "",
             unit: item.unit || "kg",
             currentStock: item.currentStock ?? 0,
@@ -271,13 +435,12 @@ const InventoryManagement = () => {
             maximumStock: item.maximumStock ?? 0,
             purchasePrice: item.purchasePrice ?? 0,
             description: item.description || "",
-            conversion: item.conversion
-                ? {
-                    enabled: Boolean(item.conversion.enabled),
-                    recipeUnit: item.conversion.recipeUnit || "",
-                    quantity: item.conversion.quantity ?? 1
-                }
-                : getDefaultConversion(item.unit || "kg")
+            conversion: {
+                enabled: Boolean(savedConversion.enabled),
+                recipeUnit: savedConversion.recipeUnit || "",
+                quantity: savedConversion.quantity ?? 1,
+                units: savedUnits
+            }
         });
 
         setShowForm(true);
@@ -323,7 +486,6 @@ const InventoryManagement = () => {
             );
 
             setSuppliers(activeSuppliers);
-
             setSelectedPurchaseItem(item);
 
             setPurchaseForm({
@@ -469,6 +631,40 @@ const InventoryManagement = () => {
         return "In Stock";
     };
 
+    const getConversionDisplay = (item) => {
+        const conversions = item.conversion?.units;
+
+        if (
+            item.conversion?.enabled &&
+            Array.isArray(conversions) &&
+            conversions.length > 0
+        ) {
+            return conversions
+                .map(
+                    (conversion) =>
+                        `${conversion.unit} (${conversion.quantity} per ${item.unit})`
+                )
+                .join(", ");
+        }
+
+        if (
+            item.conversion?.enabled &&
+            item.conversion?.recipeUnit
+        ) {
+            return `${item.conversion.recipeUnit} (${item.conversion.quantity} per ${item.unit})`;
+        }
+
+        const standardUnits = getStandardRecipeUnits(item.unit).filter(
+            (unit) => unit !== normalizeUnit(item.unit)
+        );
+
+        if (standardUnits.length > 0) {
+            return `Automatic: ${standardUnits.join(", ")}`;
+        }
+
+        return item.unit;
+    };
+
     return (
         <div className="container-fluid py-4 inventory-page">
             <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
@@ -485,7 +681,7 @@ const InventoryManagement = () => {
                     onClick={() => {
                         setForm({
                             ...initialForm,
-                            conversion: getDefaultConversion("kg")
+                            conversion: getDefaultConversion()
                         });
                         setEditingId(null);
                         setShowForm(true);
@@ -501,7 +697,6 @@ const InventoryManagement = () => {
             {error && (
                 <div className="alert alert-danger alert-dismissible">
                     {error}
-
                     <button
                         type="button"
                         className="btn-close"
@@ -514,7 +709,6 @@ const InventoryManagement = () => {
             {success && (
                 <div className="alert alert-success alert-dismissible">
                     {success}
-
                     <button
                         type="button"
                         className="btn-close"
@@ -532,7 +726,6 @@ const InventoryManagement = () => {
                                 <span className="input-group-text">
                                     <FaSearch />
                                 </span>
-
                                 <input
                                     type="text"
                                     className="form-control"
@@ -554,7 +747,6 @@ const InventoryManagement = () => {
                                 }
                             >
                                 <option value="">All Categories</option>
-
                                 {categories.map((category) => (
                                     <option key={category} value={category}>
                                         {category}
@@ -617,7 +809,6 @@ const InventoryManagement = () => {
                                     <label className="form-label">
                                         Item Name *
                                     </label>
-
                                     <input
                                         className="form-control"
                                         name="itemName"
@@ -631,7 +822,6 @@ const InventoryManagement = () => {
                                     <label className="form-label">
                                         Category *
                                     </label>
-
                                     <input
                                         className="form-control"
                                         name="category"
@@ -643,7 +833,6 @@ const InventoryManagement = () => {
 
                                 <div className="col-md-4">
                                     <label className="form-label">SKU</label>
-
                                     <input
                                         className="form-control"
                                         name="sku"
@@ -664,18 +853,7 @@ const InventoryManagement = () => {
                                         onChange={handleChange}
                                         required
                                     >
-                                        {[
-                                            "kg",
-                                            "g",
-                                            "litre",
-                                            "ml",
-                                            "piece",
-                                            "packet",
-                                            "box",
-                                            "bottle",
-                                            "dozen",
-                                            "other"
-                                        ].map((unit) => (
+                                        {STOCK_UNITS.map((unit) => (
                                             <option key={unit} value={unit}>
                                                 {unit}
                                             </option>
@@ -692,7 +870,6 @@ const InventoryManagement = () => {
                                         <label className="form-label">
                                             Opening Stock *
                                         </label>
-
                                         <input
                                             type="number"
                                             min="0"
@@ -710,7 +887,6 @@ const InventoryManagement = () => {
                                     <label className="form-label">
                                         Minimum Stock
                                     </label>
-
                                     <input
                                         type="number"
                                         min="0"
@@ -726,7 +902,6 @@ const InventoryManagement = () => {
                                     <label className="form-label">
                                         Maximum Stock
                                     </label>
-
                                     <input
                                         type="number"
                                         min="0"
@@ -742,7 +917,6 @@ const InventoryManagement = () => {
                                     <label className="form-label">
                                         Purchase Price (₹) *
                                     </label>
-
                                     <input
                                         type="number"
                                         min="0"
@@ -759,7 +933,6 @@ const InventoryManagement = () => {
                                     <label className="form-label">
                                         Description
                                     </label>
-
                                     <input
                                         className="form-control"
                                         name="description"
@@ -771,39 +944,57 @@ const InventoryManagement = () => {
 
                             <div className="border rounded p-3 mt-4">
                                 <h6 className="fw-bold mb-2">
-                                    Recipe Unit Conversion
+                                    Recipe Unit Conversions
                                 </h6>
 
                                 <p className="text-muted small mb-3">
-                                    Configure how much recipe-unit quantity
-                                    equals one inventory stock unit.
+                                    Standard units convert automatically.
+                                    Configure this section only for additional
+                                    custom units such as slices, sachets or
+                                    individual portions.
                                 </p>
+
+                                <div className="alert alert-info">
+                                    <strong>Automatic conversions:</strong>
+                                    <div className="mt-1">
+                                        {getStandardRecipeUnits(form.unit).length > 0
+                                            ? getStandardRecipeUnits(form.unit)
+                                                .filter(
+                                                    (unit) =>
+                                                        unit !== normalizeUnit(form.unit)
+                                                )
+                                                .join(", ") ||
+                                            "No additional standard units."
+                                            : "No automatic conversion for this stock unit."}
+                                    </div>
+                                    <small>
+                                        These units are available automatically
+                                        in Add Dish and Edit Dish.
+                                    </small>
+                                </div>
 
                                 <div className="form-check mb-3">
                                     <input
                                         className="form-check-input"
                                         type="checkbox"
                                         id="conversionEnabled"
-                                        name="enabled"
                                         checked={form.conversion.enabled}
                                         onChange={handleConversionChange}
                                     />
-
                                     <label
                                         className="form-check-label fw-semibold"
                                         htmlFor="conversionEnabled"
                                     >
-                                        Enable recipe unit conversion
+                                        Enable custom recipe unit conversions
                                     </label>
                                 </div>
 
-                                {form.conversion.enabled ? (
-                                    <div className="row g-3">
-                                        <div className="col-md-4">
+                                {form.conversion.enabled && (
+                                    <>
+                                        <div className="mb-3">
                                             <label className="form-label">
                                                 Inventory Stock Unit
                                             </label>
-
                                             <input
                                                 className="form-control"
                                                 value={form.unit}
@@ -811,53 +1002,117 @@ const InventoryManagement = () => {
                                             />
                                         </div>
 
-                                        <div className="col-md-4">
-                                            <label className="form-label">
-                                                Recipe Unit *
-                                            </label>
-
-                                            <input
-                                                className="form-control"
-                                                name="recipeUnit"
-                                                value={form.conversion.recipeUnit}
-                                                onChange={handleConversionChange}
-                                                placeholder="Example: g, ml, piece"
-                                                required
-                                            />
+                                        <div className="d-flex justify-content-between align-items-center mb-2">
+                                            <strong>Custom Conversion Ratios</strong>
+                                            <button
+                                                type="button"
+                                                className="btn btn-sm btn-outline-primary"
+                                                onClick={addRecipeUnit}
+                                            >
+                                                <FaPlus className="me-1" />
+                                                Add Custom Unit
+                                            </button>
                                         </div>
 
-                                        <div className="col-md-4">
-                                            <label className="form-label">
-                                                Recipe Units per 1 Stock Unit *
-                                            </label>
+                                        {(form.conversion.units || []).length === 0 ? (
+                                            <div className="alert alert-secondary">
+                                                No custom units configured.
+                                                Click Add Custom Unit to create
+                                                a conversion.
+                                            </div>
+                                        ) : (
+                                            <div className="table-responsive">
+                                                <table className="table table-bordered align-middle mb-3">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Custom Recipe Unit *</th>
+                                                            <th>
+                                                                Quantity per 1 {form.unit} *
+                                                            </th>
+                                                            <th className="text-center">
+                                                                Action
+                                                            </th>
+                                                        </tr>
+                                                    </thead>
 
-                                            <input
-                                                type="number"
-                                                min="0.000001"
-                                                step="any"
-                                                className="form-control"
-                                                name="quantity"
-                                                value={form.conversion.quantity}
-                                                onChange={handleConversionChange}
-                                                required
-                                            />
-                                        </div>
+                                                    <tbody>
+                                                        {form.conversion.units.map(
+                                                            (conversion, index) => (
+                                                                <tr key={index}>
+                                                                    <td>
+                                                                        <input
+                                                                            type="text"
+                                                                            className="form-control"
+                                                                            value={conversion.unit}
+                                                                            onChange={(event) =>
+                                                                                handleRecipeUnitChange(
+                                                                                    index,
+                                                                                    "unit",
+                                                                                    event.target.value
+                                                                                )
+                                                                            }
+                                                                            placeholder="Example: slices"
+                                                                            required
+                                                                        />
+                                                                    </td>
 
-                                        <div className="col-12">
-                                            <div className="alert alert-info mb-0">
-                                                <strong>Conversion:</strong>{" "}
+                                                                    <td>
+                                                                        <input
+                                                                            type="number"
+                                                                            min="0.000001"
+                                                                            step="any"
+                                                                            className="form-control"
+                                                                            value={conversion.quantity}
+                                                                            onChange={(event) =>
+                                                                                handleRecipeUnitChange(
+                                                                                    index,
+                                                                                    "quantity",
+                                                                                    event.target.value
+                                                                                )
+                                                                            }
+                                                                            required
+                                                                        />
+                                                                    </td>
+
+                                                                    <td className="text-center">
+                                                                        <button
+                                                                            type="button"
+                                                                            className="btn btn-sm btn-outline-danger"
+                                                                            onClick={() =>
+                                                                                removeRecipeUnit(index)
+                                                                            }
+                                                                            title="Remove conversion"
+                                                                        >
+                                                                            <FaTrash />
+                                                                        </button>
+                                                                    </td>
+                                                                </tr>
+                                                            )
+                                                        )}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        )}
+
+                                        <div className="alert alert-info mb-0">
+                                            <strong>Conversion preview:</strong>
+                                            <div className="mt-2">
                                                 1 {form.unit} ={" "}
-                                                {form.conversion.quantity || 0}{" "}
-                                                {form.conversion.recipeUnit || "recipe unit"}
+                                                {(form.conversion.units || [])
+                                                    .filter(
+                                                        (conversion) =>
+                                                            conversion.unit.trim() &&
+                                                            Number(conversion.quantity) > 0
+                                                    )
+                                                    .map(
+                                                        (conversion) =>
+                                                            `${conversion.quantity} ${normalizeUnit(conversion.unit)}`
+                                                    )
+                                                    .join(" | ") ||
+                                                    "No custom units configured"}
                                             </div>
                                         </div>
-                                    </div>
-                                ) : (
-                                    <div className="alert alert-secondary mb-0">
-                                        Recipe ingredients must use the same
-                                        unit as inventory stock:{" "}
-                                        <strong>{form.unit}</strong>.
-                                    </div>
+                                    </>
                                 )}
                             </div>
 
@@ -887,10 +1142,7 @@ const InventoryManagement = () => {
                 <div className="card border-0 shadow-sm mb-4">
                     <div className="card-header bg-white d-flex justify-content-between align-items-center">
                         <div>
-                            <h5 className="fw-bold mb-1">
-                                Purchase Stock
-                            </h5>
-
+                            <h5 className="fw-bold mb-1">Purchase Stock</h5>
                             <small className="text-muted">
                                 Item: {selectedPurchaseItem.itemName}
                             </small>
@@ -912,7 +1164,6 @@ const InventoryManagement = () => {
                                     <small className="text-muted">
                                         Current Stock
                                     </small>
-
                                     <h5 className="mb-0">
                                         {selectedPurchaseItem.currentStock}{" "}
                                         {selectedPurchaseItem.unit}
@@ -925,7 +1176,6 @@ const InventoryManagement = () => {
                                     <small className="text-muted">
                                         Minimum Stock
                                     </small>
-
                                     <h5 className="mb-0">
                                         {selectedPurchaseItem.minimumStock}{" "}
                                         {selectedPurchaseItem.unit}
@@ -938,7 +1188,6 @@ const InventoryManagement = () => {
                                     <small className="text-muted">
                                         Current Purchase Price
                                     </small>
-
                                     <h5 className="mb-0">
                                         ₹{Number(
                                             selectedPurchaseItem.purchasePrice || 0
@@ -960,7 +1209,6 @@ const InventoryManagement = () => {
                                         <label className="form-label">
                                             Supplier *
                                         </label>
-
                                         <select
                                             className="form-select"
                                             name="supplier"
@@ -971,7 +1219,6 @@ const InventoryManagement = () => {
                                             <option value="">
                                                 Select Supplier
                                             </option>
-
                                             {suppliers.map((supplier) => (
                                                 <option
                                                     key={supplier._id}
@@ -987,7 +1234,6 @@ const InventoryManagement = () => {
                                         <label className="form-label">
                                             Purchase Date *
                                         </label>
-
                                         <input
                                             type="date"
                                             className="form-control"
@@ -1002,7 +1248,6 @@ const InventoryManagement = () => {
                                         <label className="form-label">
                                             Quantity ({selectedPurchaseItem.unit}) *
                                         </label>
-
                                         <input
                                             type="number"
                                             min="0.001"
@@ -1019,7 +1264,6 @@ const InventoryManagement = () => {
                                         <label className="form-label">
                                             Purchase Price per Unit (₹) *
                                         </label>
-
                                         <input
                                             type="number"
                                             min="0"
@@ -1033,10 +1277,7 @@ const InventoryManagement = () => {
                                     </div>
 
                                     <div className="col-md-4">
-                                        <label className="form-label">
-                                            GST (%)
-                                        </label>
-
+                                        <label className="form-label">GST (%)</label>
                                         <input
                                             type="number"
                                             min="0"
@@ -1053,7 +1294,6 @@ const InventoryManagement = () => {
                                         <label className="form-label">
                                             Discount (₹)
                                         </label>
-
                                         <input
                                             type="number"
                                             min="0"
@@ -1069,7 +1309,6 @@ const InventoryManagement = () => {
                                         <label className="form-label">
                                             Paid Amount (₹)
                                         </label>
-
                                         <input
                                             type="number"
                                             min="0"
@@ -1086,7 +1325,6 @@ const InventoryManagement = () => {
                                         <label className="form-label">
                                             Payment Method
                                         </label>
-
                                         <select
                                             className="form-select"
                                             name="paymentMethod"
@@ -1112,7 +1350,6 @@ const InventoryManagement = () => {
                                         <label className="form-label">
                                             Supplier Invoice Number
                                         </label>
-
                                         <input
                                             className="form-control"
                                             name="invoiceNumber"
@@ -1122,10 +1359,7 @@ const InventoryManagement = () => {
                                     </div>
 
                                     <div className="col-12">
-                                        <label className="form-label">
-                                            Notes
-                                        </label>
-
+                                        <label className="form-label">Notes</label>
                                         <textarea
                                             className="form-control"
                                             rows="2"
@@ -1199,7 +1433,6 @@ const InventoryManagement = () => {
                                         disabled={purchaseLoading}
                                     >
                                         <FaShoppingCart className="me-2" />
-
                                         {purchaseLoading
                                             ? "Saving Purchase..."
                                             : "Save Purchase"}
@@ -1223,9 +1456,7 @@ const InventoryManagement = () => {
                                 size={35}
                                 className="text-muted mb-3"
                             />
-
                             <h5>No inventory items found</h5>
-
                             <p className="text-muted mb-0">
                                 Add your first inventory item to get started.
                             </p>
@@ -1239,7 +1470,7 @@ const InventoryManagement = () => {
                                         <th>Category</th>
                                         <th>SKU</th>
                                         <th>Current Stock</th>
-                                        <th>Recipe Unit</th>
+                                        <th>Recipe Units</th>
                                         <th>Min. Stock</th>
                                         <th>Purchase Price</th>
                                         <th>Status</th>
@@ -1256,44 +1487,34 @@ const InventoryManagement = () => {
                                                 <td className="fw-semibold">
                                                     {item.itemName}
                                                 </td>
-
                                                 <td>{item.category}</td>
-
                                                 <td>{item.sku || "—"}</td>
-
                                                 <td>
                                                     {item.currentStock} {item.unit}
                                                 </td>
-
                                                 <td>
-                                                    {item.conversion?.enabled
-                                                        ? `${item.conversion.recipeUnit} (${item.conversion.quantity} per ${item.unit})`
-                                                        : item.unit}
+                                                    {getConversionDisplay(item)}
                                                 </td>
-
                                                 <td>
                                                     {item.minimumStock} {item.unit}
                                                 </td>
-
                                                 <td>
                                                     ₹{Number(
                                                         item.purchasePrice || 0
                                                     ).toFixed(2)}
                                                 </td>
-
                                                 <td>
                                                     <span
                                                         className={`badge ${status === "In Stock"
-                                                                ? "bg-success"
-                                                                : status === "Low Stock"
-                                                                    ? "bg-warning text-dark"
-                                                                    : "bg-danger"
+                                                            ? "bg-success"
+                                                            : status === "Low Stock"
+                                                                ? "bg-warning text-dark"
+                                                                : "bg-danger"
                                                             }`}
                                                     >
                                                         {status}
                                                     </span>
                                                 </td>
-
                                                 <td className="text-end text-nowrap">
                                                     <button
                                                         type="button"

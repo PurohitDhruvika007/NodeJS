@@ -3,6 +3,10 @@ import asyncHandler from "express-async-handler";
 import mongoose from "mongoose";
 import crypto from "crypto";
 
+import {
+    getIngredientConversionFactor
+} from "../utils/unitConversion.js";
+
 import Order from "../models/Order.js";
 import Payment from "../models/Payment.js";
 import Dish from "../models/Dish.js";
@@ -233,8 +237,6 @@ const notifyOrder = async (
 };
 
 // Convert recipe quantity into inventory stock unit.
-
-// Convert recipe quantity into inventory stock unit.
 const convertRecipeQuantityToStockUnit = (ingredient, inventory) => {
     const recipeQuantity = Number(ingredient.quantity);
 
@@ -246,10 +248,13 @@ const convertRecipeQuantityToStockUnit = (ingredient, inventory) => {
         throw error;
     }
 
-    const stockUnit = String(inventory.unit || "").trim();
+    const stockUnit = String(inventory.unit || "")
+        .trim()
+        .toLowerCase();
+
     const selectedUnit = String(
         ingredient.unit || stockUnit
-    ).trim();
+    ).trim().toLowerCase();
 
     if (!stockUnit || !selectedUnit) {
         const error = new Error(
@@ -259,60 +264,25 @@ const convertRecipeQuantityToStockUnit = (ingredient, inventory) => {
         throw error;
     }
 
-    // Recipe quantity is already in the inventory stock unit.
-    // No conversion is needed.
+    const conversionFactor = getIngredientConversionFactor(
+        inventory,
+        selectedUnit
+    );
+
     if (
-        selectedUnit.toLowerCase() === stockUnit.toLowerCase()
+        !Number.isFinite(conversionFactor) ||
+        conversionFactor <= 0
     ) {
-        return recipeQuantity;
-    }
-
-    const conversion = inventory.conversion;
-
-    if (!conversion?.enabled) {
         const error = new Error(
-            `Unit mismatch for "${inventory.itemName}". Recipe unit is ${selectedUnit}, but inventory unit is ${stockUnit}. Configure inventory conversion.`
+            `Unit mismatch for "${inventory.itemName}". Recipe unit is ${selectedUnit}, but inventory unit is ${stockUnit}. Configure the correct inventory conversion.`
         );
         error.statusCode = 400;
         throw error;
     }
 
-    const recipeUnit = String(
-        conversion.recipeUnit || ""
-    ).trim();
-
-    const conversionQuantity = Number(conversion.quantity);
-
-    if (
-        !recipeUnit ||
-        !Number.isFinite(conversionQuantity) ||
-        conversionQuantity <= 0
-    ) {
-        const error = new Error(
-            `Invalid unit conversion configured for "${inventory.itemName}".`
-        );
-        error.statusCode = 400;
-        throw error;
-    }
-
-    if (
-        selectedUnit.toLowerCase() !== recipeUnit.toLowerCase()
-    ) {
-        const error = new Error(
-            `Recipe unit mismatch for "${inventory.itemName}". Allowed units: ${stockUnit} or ${recipeUnit}.`
-        );
-        error.statusCode = 400;
-        throw error;
-    }
-
-    // Example:
-    // Recipe requires 250 g.
-    // Inventory stock unit is kg.
-    // 1 kg = 1000 g.
-    // Deduct 250 / 1000 = 0.25 kg.
-    return recipeQuantity / conversionQuantity;
+    // Factor = recipe units contained in one stock unit.
+    return recipeQuantity / conversionFactor;
 };
-
 
 // Deduct inventory using active dish recipes.
 

@@ -5,6 +5,12 @@ import Dish from "../models/Dish.js";
 import Inventory from "../models/Inventory.js";
 import { syncDishAvailability } from "../utils/dishAvailability.js";
 
+import {
+    normalizeUnit,
+    getIngredientConversionFactor,
+    getAvailableRecipeUnits
+} from "../utils/unitConversion.js";
+
 const getRestaurantId = (req) => (
     req.restaurant?._id ||
     req.restaurant ||
@@ -16,21 +22,24 @@ const validateRestaurantId = (restaurantId) => (
     mongoose.Types.ObjectId.isValid(restaurantId)
 );
 
-const normalizeUnit = (unit) => (
-    String(unit || "").trim().toLowerCase()
-);
-
 /**
  * Resolve selected recipe unit and conversion quantity.
  *
- * Example:
- * Stock unit: kg
- * 1 kg = 1000 g
- * 1 kg = 1000000 mg
+ * Conversion quantity means:
+ * Number of selected recipe units in one stock unit.
  *
- * Selecting kg returns factor 1.
- * Selecting g returns factor 1000.
- * Selecting mg returns factor 1000000.
+ * Examples:
+ * Stock: kg
+ * Recipe: g
+ * Factor: 1000
+ *
+ * Stock: g
+ * Recipe: kg
+ * Factor: 0.001
+ *
+ * Stock: packet
+ * Recipe: slices
+ * Factor: configured custom quantity.
  */
 const getSelectedUnitDetails = (
     inventoryItem,
@@ -44,18 +53,8 @@ const getSelectedUnitDetails = (
         );
     }
 
-    const conversion = inventoryItem.conversion;
-
     const selectedUnit = normalizeUnit(
-        requestedUnit || (
-            conversion?.enabled
-                ? (
-                    conversion.units?.[0]?.unit ||
-                    conversion.recipeUnit ||
-                    stockUnit
-                )
-                : stockUnit
-        )
+        requestedUnit || stockUnit
     );
 
     if (!selectedUnit) {
@@ -64,85 +63,31 @@ const getSelectedUnitDetails = (
         );
     }
 
-    if (selectedUnit === stockUnit) {
-        return {
-            unit: stockUnit,
-            conversionQuantity: 1
-        };
-    }
-
-    if (!conversion?.enabled) {
-        throw new Error(
-            `${inventoryItem.itemName} does not have a configured unit conversion.`
+    const conversionQuantity =
+        getIngredientConversionFactor(
+            inventoryItem,
+            selectedUnit
         );
-    }
-
-    // New multiple-unit conversion structure.
-    const configuredUnits = Array.isArray(conversion.units)
-        ? conversion.units
-        : [];
-
-    const matchingUnit = configuredUnits.find(
-        (item) => (
-            normalizeUnit(item.unit) === selectedUnit
-        )
-    );
-
-    if (matchingUnit) {
-        const conversionQuantity = Number(
-            matchingUnit.quantity
-        );
-
-        if (
-            !Number.isFinite(conversionQuantity) ||
-            conversionQuantity <= 0
-        ) {
-            throw new Error(
-                `Invalid conversion quantity for ${selectedUnit}.`
-            );
-        }
-
-        return {
-            unit: selectedUnit,
-            conversionQuantity
-        };
-    }
-
-    // Backward compatibility with legacy conversion fields.
-    const legacyUnit = normalizeUnit(
-        conversion.recipeUnit
-    );
-
-    const legacyQuantity = Number(
-        conversion.quantity
-    );
 
     if (
-        selectedUnit === legacyUnit &&
-        Number.isFinite(legacyQuantity) &&
-        legacyQuantity > 0
+        !Number.isFinite(conversionQuantity) ||
+        conversionQuantity <= 0
     ) {
-        return {
-            unit: selectedUnit,
-            conversionQuantity: legacyQuantity
-        };
+        const allowedUnits = getAvailableRecipeUnits(
+            inventoryItem
+        );
+
+        throw new Error(
+            `Invalid recipe unit for ${inventoryItem.itemName}. ` +
+            `Allowed units: ${allowedUnits.join(", ")}. ` +
+            `For custom units, configure the conversion in Inventory.`
+        );
     }
 
-    const allowedUnits = [
-        stockUnit,
-        ...configuredUnits.map((item) =>
-            normalizeUnit(item.unit)
-        )
-    ];
-
-    if (legacyUnit) {
-        allowedUnits.push(legacyUnit);
-    }
-
-    throw new Error(
-        `Invalid recipe unit for ${inventoryItem.itemName}. ` +
-        `Allowed units: ${[...new Set(allowedUnits)].join(", ")}.`
-    );
+    return {
+        unit: selectedUnit,
+        conversionQuantity
+    };
 };
 
 /**
@@ -202,7 +147,7 @@ const prepareIngredients = async (
             item.unit
         );
 
-        // Purchase price is always per inventory stock unit.
+        // Purchase price is per inventory stock unit.
         const stockUnitPrice = Number(
             inventoryItem.purchasePrice || 0
         );
@@ -216,7 +161,7 @@ const prepareIngredients = async (
             );
         }
 
-        // Convert stock-unit price to selected recipe-unit price.
+        // Convert stock-unit price into recipe-unit price.
         const costPerUnit = Number(
             (stockUnitPrice / conversionQuantity).toFixed(6)
         );

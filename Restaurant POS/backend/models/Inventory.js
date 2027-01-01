@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const recipeUnitSchema = new mongoose.Schema(
@@ -57,15 +58,27 @@ const inventorySchema = new mongoose.Schema(
             type: String,
             required: true,
             enum: [
-                "kg",
+                // Weight
+                "mg",
                 "g",
-                "litre",
+                "kg",
+                "quintal",
+                "tonne",
+
+                // Volume
                 "ml",
+                "litre",
+
+                // Quantity
                 "piece",
+                "dozen",
+
+                // Packaging
                 "packet",
                 "box",
                 "bottle",
-                "dozen",
+
+                // Custom
                 "other"
             ],
             default: "piece"
@@ -77,20 +90,23 @@ const inventorySchema = new mongoose.Schema(
                 default: false
             },
 
-            // Legacy single-unit conversion fields.
+            // Legacy single-unit conversion support.
             recipeUnit: {
                 type: String,
                 trim: true,
+                lowercase: true,
                 default: ""
             },
 
+            // Number of recipe units in one stock unit.
             quantity: {
                 type: Number,
                 default: 1,
                 min: 0.000001
             },
 
-            // Multiple recipe units supported.
+            // Multiple custom recipe-unit conversions.
+            // Example: packet -> slices.
             units: {
                 type: [recipeUnitSchema],
                 default: []
@@ -145,6 +161,7 @@ const inventorySchema = new mongoose.Schema(
     }
 );
 
+// Validate custom conversion configuration.
 inventorySchema.pre("validate", function () {
     if (!this.conversion?.enabled) {
         return;
@@ -173,6 +190,13 @@ inventorySchema.pre("validate", function () {
                 "Recipe unit cannot be empty."
             );
             continue;
+        }
+
+        if (normalizedUnit === this.unit) {
+            this.invalidate(
+                "conversion.units",
+                "Recipe unit cannot be the same as the stock unit."
+            );
         }
 
         if (usedUnits.has(normalizedUnit)) {

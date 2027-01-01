@@ -7,6 +7,11 @@ import Recipe from "../models/Recipe.js";
 import Inventory from "../models/Inventory.js";
 import { uploadImage, deleteImage } from "../config/cloudinary.js";
 import { syncDishAvailability } from "../utils/dishAvailability.js";
+import {
+    normalizeUnit,
+    getIngredientConversionFactor,
+    getAvailableRecipeUnits
+} from "../utils/unitConversion.js";
 
 const escapeRegex = (value) => {
     return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -77,24 +82,12 @@ const parseRecipePayload = (recipeInput, body) => {
 };
 
 /**
- * Get conversion factor between inventory stock unit
- * and the unit selected for recipe usage.
- *
- * Example:
- * Inventory unit: kg
- * Recipe unit: g
- * Conversion quantity: 1000
- *
- * One kg contains 1000 g.
+ * Resolve recipe unit conversion using the shared utility.
+ * The factor represents recipe units contained in one stock unit.
  */
 const getRecipeUnitDetails = (inventoryItem, requestedUnit) => {
-    const stockUnit = String(inventoryItem.unit || "")
-        .trim()
-        .toLowerCase();
-
-    const recipeUnit = String(requestedUnit || stockUnit)
-        .trim()
-        .toLowerCase();
+    const stockUnit = normalizeUnit(inventoryItem.unit);
+    const recipeUnit = normalizeUnit(requestedUnit || stockUnit);
 
     if (!stockUnit || !recipeUnit) {
         const error = new Error(
@@ -104,45 +97,28 @@ const getRecipeUnitDetails = (inventoryItem, requestedUnit) => {
         throw error;
     }
 
-    // Recipe uses the original inventory stock unit.
-    if (recipeUnit === stockUnit) {
-        return {
-            unit: stockUnit,
-            conversionFactor: 1
-        };
-    }
-
-    const conversion = inventoryItem.conversion;
-
-    // Recipe uses the configured alternative unit.
-    if (
-        conversion?.enabled &&
-        String(conversion.recipeUnit || "").trim().toLowerCase() === recipeUnit
-    ) {
-        const conversionFactor = Number(conversion.quantity);
-
-        if (
-            !Number.isFinite(conversionFactor) ||
-            conversionFactor <= 0
-        ) {
-            const error = new Error(
-                `Invalid conversion configuration for ${inventoryItem.itemName}.`
-            );
-            error.statusCode = 400;
-            throw error;
-        }
-
-        return {
-            unit: recipeUnit,
-            conversionFactor
-        };
-    }
-
-    const error = new Error(
-        `Recipe unit "${requestedUnit}" is not configured for inventory item "${inventoryItem.itemName}".`
+    const conversionFactor = getIngredientConversionFactor(
+        inventoryItem,
+        recipeUnit
     );
-    error.statusCode = 400;
-    throw error;
+
+    if (
+        !Number.isFinite(conversionFactor) ||
+        conversionFactor <= 0
+    ) {
+        const availableUnits = getAvailableRecipeUnits(inventoryItem);
+
+        const error = new Error(
+            `Recipe unit "${recipeUnit}" is not configured for inventory item "${inventoryItem.itemName}". Available units: ${availableUnits.join(", ") || stockUnit}.`
+        );
+        error.statusCode = 400;
+        throw error;
+    }
+
+    return {
+        unit: recipeUnit,
+        conversionFactor
+    };
 };
 
 /**
@@ -211,7 +187,6 @@ const prepareRecipeIngredients = async (ingredients, restaurantId) => {
             throw error;
         }
 
-        // Use the unit actually selected in the recipe form.
         const requestedUnit =
             ingredient.unit || inventoryItem.unit;
 
@@ -236,7 +211,7 @@ const prepareRecipeIngredients = async (ingredients, restaurantId) => {
         }
 
         // Purchase price is for one inventory stock unit.
-        // Divide by conversion factor to get price per recipe unit.
+        // Divide by the conversion factor for recipe-unit cost.
         const costPerUnit = Number(
             (purchasePrice / unitDetails.conversionFactor).toFixed(6)
         );

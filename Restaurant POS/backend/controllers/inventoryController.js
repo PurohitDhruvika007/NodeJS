@@ -7,6 +7,10 @@ import User from "../models/User.js";
 import Recipe from "../models/Recipe.js";
 import Dish from "../models/Dish.js";
 import { syncDishesForInventory } from "../utils/dishAvailability.js";
+import {
+    normalizeUnit,
+    getIngredientConversionFactor
+} from "../utils/unitConversion.js";
 
 const getRestaurantId = (req) => (
     req.restaurant?._id ||
@@ -63,52 +67,69 @@ const validatePositiveNumber = (value, fieldName, allowZero = false) => {
 };
 
 const validUnits = [
-    "kg",
+    "mg",
     "g",
-    "litre",
+    "kg",
+    "quintal",
+    "tonne",
     "ml",
+    "litre",
     "piece",
+    "dozen",
     "packet",
     "box",
     "bottle",
-    "dozen",
     "other"
 ];
 
-const normalizeUnit = (unit) =>
-    String(unit || "").trim().toLowerCase();
+
 
 const getDefaultConversion = (unit) => {
     const conversions = {
         kg: {
             enabled: true,
             recipeUnit: "g",
-            quantity: 1000
+            quantity: 1000,
+            units: [
+                { unit: "g", quantity: 1000 },
+                { unit: "mg", quantity: 1000000 }
+            ]
         },
         g: {
             enabled: true,
-            recipeUnit: "g",
-            quantity: 1
+            recipeUnit: "mg",
+            quantity: 1000,
+            units: [
+                { unit: "mg", quantity: 1000 }
+            ]
         },
         litre: {
             enabled: true,
             recipeUnit: "ml",
-            quantity: 1000
+            quantity: 1000,
+            units: [
+                { unit: "ml", quantity: 1000 }
+            ]
         },
         ml: {
-            enabled: true,
-            recipeUnit: "ml",
-            quantity: 1
+            enabled: false,
+            recipeUnit: "",
+            quantity: 1,
+            units: []
         },
         piece: {
-            enabled: true,
-            recipeUnit: "piece",
-            quantity: 1
+            enabled: false,
+            recipeUnit: "",
+            quantity: 1,
+            units: []
         },
         dozen: {
             enabled: true,
             recipeUnit: "piece",
-            quantity: 12
+            quantity: 12,
+            units: [
+                { unit: "piece", quantity: 12 }
+            ]
         }
     };
 
@@ -243,50 +264,14 @@ const prepareConversion = (unit, conversion) => {
 };
 
 // Get conversion quantity for one recipe unit.
-const getIngredientConversionQuantity = (inventory, recipeUnit) => {
-    const selectedUnit = normalizeUnit(recipeUnit);
-    const stockUnit = normalizeUnit(inventory.unit);
-
-    if (!selectedUnit || !stockUnit) return null;
-
-    if (selectedUnit === stockUnit) {
-        return 1;
-    }
-
-    const conversion = inventory.conversion || {};
-
-    if (!conversion.enabled) {
-        return null;
-    }
-
-    const conversionUnits = Array.isArray(conversion.units)
-        ? conversion.units
-        : [];
-
-    const matchingUnit = conversionUnits.find(
-        (entry) =>
-            normalizeUnit(entry.unit) === selectedUnit
+const getIngredientConversionQuantity = (
+    inventory,
+    recipeUnit
+) => {
+    return getIngredientConversionFactor(
+        inventory,
+        recipeUnit
     );
-
-    if (matchingUnit) {
-        const quantity = Number(matchingUnit.quantity);
-
-        return Number.isFinite(quantity) && quantity > 0
-            ? quantity
-            : null;
-    }
-
-    if (
-        normalizeUnit(conversion.recipeUnit) === selectedUnit
-    ) {
-        const quantity = Number(conversion.quantity);
-
-        return Number.isFinite(quantity) && quantity > 0
-            ? quantity
-            : null;
-    }
-
-    return null;
 };
 
 const roundMoney = (value) =>

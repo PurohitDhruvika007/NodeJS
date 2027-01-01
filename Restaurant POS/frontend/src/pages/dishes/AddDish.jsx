@@ -1,5 +1,4 @@
-
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import {
@@ -36,6 +35,51 @@ const initialIngredient = {
     inventory: "",
     quantity: "",
     unit: ""
+};
+
+// Base values: kg, litre and piece respectively.
+const UNIT_GROUPS = {
+    weight: {
+        mg: 0.000001,
+        g: 0.001,
+        kg: 1,
+        quintal: 100,
+        tonne: 1000
+    },
+    volume: {
+        ml: 0.001,
+        litre: 1
+    },
+    quantity: {
+        piece: 1,
+        dozen: 12
+    }
+};
+
+const normalizeUnit = (unit) =>
+    String(unit || "").trim().toLowerCase();
+
+const getStandardConversionFactor = (stockUnit, recipeUnit) => {
+    const stock = normalizeUnit(stockUnit);
+    const recipe = normalizeUnit(recipeUnit);
+
+    if (!stock || !recipe) return 0;
+
+    if (stock === recipe) return 1;
+
+    for (const group of Object.values(UNIT_GROUPS)) {
+        const stockValue = group[stock];
+        const recipeValue = group[recipe];
+
+        if (
+            Number.isFinite(stockValue) &&
+            Number.isFinite(recipeValue)
+        ) {
+            return stockValue / recipeValue;
+        }
+    }
+
+    return 0;
 };
 
 function AddDish() {
@@ -125,30 +169,119 @@ function AddDish() {
         );
     };
 
-    // Recipe dropdown contains only the selected inventory stock unit.
+    // Returns every standard unit compatible with the stock unit.
+    const getStandardRecipeUnits = (stockUnit) => {
+        const stock = normalizeUnit(stockUnit);
+
+        for (const group of Object.values(UNIT_GROUPS)) {
+            if (Object.prototype.hasOwnProperty.call(group, stock)) {
+                return Object.keys(group);
+            }
+        }
+
+        return stock ? [stock] : [];
+    };
+
+    // Returns manually configured custom conversions.
+    // No assumed conversion is made for packet, box or bottle.
+    const getCustomConversions = (inventory) => {
+        if (!inventory?.conversion?.enabled) {
+            return [];
+        }
+
+        const configuredUnits = Array.isArray(
+            inventory.conversion.units
+        )
+            ? inventory.conversion.units
+            : [];
+
+        const legacyUnits = inventory.conversion.recipeUnit
+            ? [{
+                unit: inventory.conversion.recipeUnit,
+                quantity: inventory.conversion.quantity
+            }]
+            : [];
+
+        const allUnits = [
+            ...configuredUnits,
+            ...legacyUnits
+        ];
+
+        const uniqueConversions = new Map();
+
+        allUnits.forEach((conversion) => {
+            const unit = normalizeUnit(conversion.unit);
+            const quantity = Number(conversion.quantity);
+
+            if (
+                unit &&
+                unit !== normalizeUnit(inventory.unit) &&
+                Number.isFinite(quantity) &&
+                quantity > 0
+            ) {
+                uniqueConversions.set(unit, {
+                    unit,
+                    quantity
+                });
+            }
+        });
+
+        return Array.from(uniqueConversions.values());
+    };
+
+    // Stock unit + standard related units + configured custom units.
     const getRecipeUnitOptions = (inventory) => {
         if (!inventory) return [];
 
-        const stockUnit = String(inventory.unit || "").trim();
+        const stockUnit = normalizeUnit(inventory.unit);
 
-        return stockUnit ? [stockUnit] : [];
+        if (!stockUnit) return [];
+
+        const standardUnits = getStandardRecipeUnits(stockUnit);
+
+        const customUnits = getCustomConversions(inventory)
+            .map((conversion) => conversion.unit);
+
+        return [
+            ...new Set([
+                stockUnit,
+                ...standardUnits,
+                ...customUnits
+            ])
+        ];
     };
 
-    // Default recipe unit is always the inventory stock unit.
     const getDefaultRecipeUnit = (inventory) => {
-        if (!inventory) return "";
-
-        return String(inventory.unit || "").trim();
+        return normalizeUnit(inventory?.unit);
     };
 
-    // No conversion is needed because recipe uses the stock unit directly.
+    // Returns recipe units contained in one stock unit.
     const getConversionFactor = (inventory, selectedUnit) => {
         if (!inventory || !selectedUnit) return 0;
 
-        const stockUnit = String(inventory.unit || "").trim();
+        const stockUnit = normalizeUnit(inventory.unit);
+        const recipeUnit = normalizeUnit(selectedUnit);
 
-        return selectedUnit.toLowerCase() === stockUnit.toLowerCase()
-            ? 1
+        if (!stockUnit || !recipeUnit) return 0;
+
+        // Standard conversions work in both directions.
+        const standardFactor = getStandardConversionFactor(
+            stockUnit,
+            recipeUnit
+        );
+
+        if (standardFactor > 0) {
+            return standardFactor;
+        }
+
+        // Custom conversions require an explicitly configured ratio.
+        const customConversion = getCustomConversions(inventory).find(
+            (conversion) =>
+                normalizeUnit(conversion.unit) === recipeUnit
+        );
+
+        return customConversion
+            ? Number(customConversion.quantity)
             : 0;
     };
 
@@ -182,38 +315,33 @@ function AddDish() {
         return quantity * unitPrice;
     };
 
-    const totalRecipeCost = useMemo(() => {
-        return ingredients.reduce((total, ingredient) => {
-            const inventory = inventoryItems.find(
-                (item) => item._id === ingredient.inventory
-            );
+    const totalRecipeCost = ingredients.reduce((total, ingredient) => {
+        const inventory = inventoryItems.find(
+            (item) => item._id === ingredient.inventory
+        );
 
-            if (!inventory || !ingredient.unit) {
-                return total;
-            }
+        if (!inventory || !ingredient.unit) {
+            return total;
+        }
 
-            const quantity = Number(ingredient.quantity) || 0;
-            const purchasePrice =
-                Number(inventory.purchasePrice) || 0;
+        const quantity = Number(ingredient.quantity) || 0;
 
-            const stockUnit = String(
-                inventory.unit || ""
-            ).trim();
+        const conversionFactor = getConversionFactor(
+            inventory,
+            ingredient.unit
+        );
 
-            const selectedUnit = String(
-                ingredient.unit || ""
-            ).trim();
+        if (conversionFactor <= 0) {
+            return total;
+        }
 
-            if (
-                !stockUnit ||
-                selectedUnit.toLowerCase() !== stockUnit.toLowerCase()
-            ) {
-                return total;
-            }
+        const purchasePrice =
+            Number(inventory.purchasePrice) || 0;
 
-            return total + quantity * purchasePrice;
-        }, 0);
-    }, [ingredients, inventoryItems]);
+        return total + (
+            quantity * purchasePrice / conversionFactor
+        );
+    }, 0);
 
     const handleChange = (event) => {
         const { name, value, type, checked } = event.target;
@@ -381,8 +509,8 @@ function AddDish() {
                     !ingredient.unit ||
                     !availableUnits.some(
                         (unit) =>
-                            unit.toLowerCase() ===
-                            ingredient.unit.toLowerCase()
+                            normalizeUnit(unit) ===
+                            normalizeUnit(ingredient.unit)
                     )
                 ) {
                     return `Please select a valid recipe unit for ${inventory.itemName}.`;
@@ -463,7 +591,7 @@ function AddDish() {
                 ingredients: ingredients.map((ingredient) => ({
                     inventory: ingredient.inventory,
                     quantity: Number(ingredient.quantity),
-                    unit: ingredient.unit
+                    unit: normalizeUnit(ingredient.unit)
                 })),
                 preparationInstructions:
                     preparationInstructions.trim(),
@@ -747,6 +875,12 @@ function AddDish() {
                                                 const ingredientCost =
                                                     getIngredientCost(ingredient);
 
+                                                const conversionFactor =
+                                                    getConversionFactor(
+                                                        selectedItem,
+                                                        ingredient.unit
+                                                    );
+
                                                 return (
                                                     <div
                                                         className="add-dish-ingredient-row"
@@ -844,6 +978,8 @@ function AddDish() {
                                                                 {selectedItem && (
                                                                     <small>
                                                                         Stock unit: {selectedItem.unit}
+                                                                        {conversionFactor > 0 &&
+                                                                            ` | 1 ${selectedItem.unit} = ${conversionFactor} ${ingredient.unit}`}
                                                                     </small>
                                                                 )}
                                                             </div>

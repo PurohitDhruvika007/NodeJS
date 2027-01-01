@@ -24,6 +24,133 @@ import Loader from "../../components/common/Loader";
 import "./EditDish.css";
 import "../Manager/ManagerModules.css";
 
+const UNIT_GROUPS = {
+    weight: {
+        mg: 0.000001,
+        g: 0.001,
+        kg: 1,
+        quintal: 100,
+        tonne: 1000
+    },
+    volume: {
+        ml: 0.001,
+        litre: 1
+    },
+    quantity: {
+        piece: 1,
+        dozen: 12
+    }
+};
+
+const normalizeUnit = (unit) =>
+    String(unit || "").trim().toLowerCase();
+
+const getStandardConversionFactor = (stockUnit, recipeUnit) => {
+    const stock = normalizeUnit(stockUnit);
+    const recipe = normalizeUnit(recipeUnit);
+
+    if (!stock || !recipe) return null;
+    if (stock === recipe) return 1;
+
+    for (const group of Object.values(UNIT_GROUPS)) {
+        const stockValue = group[stock];
+        const recipeValue = group[recipe];
+
+        if (
+            Number.isFinite(stockValue) &&
+            Number.isFinite(recipeValue)
+        ) {
+            return stockValue / recipeValue;
+        }
+    }
+
+    return null;
+};
+
+const getStandardRecipeUnits = (stockUnit) => {
+    const stock = normalizeUnit(stockUnit);
+
+    if (!stock) return [];
+
+    for (const group of Object.values(UNIT_GROUPS)) {
+        if (Object.prototype.hasOwnProperty.call(group, stock)) {
+            return Object.keys(group);
+        }
+    }
+
+    return [stock];
+};
+
+const getCustomConversions = (inventory) => {
+    const conversion = inventory?.conversion || {};
+
+    if (!conversion.enabled) return [];
+
+    const configuredUnits = (conversion.units || [])
+        .map((item) => ({
+            unit: normalizeUnit(item.unit),
+            quantity: Number(item.quantity)
+        }))
+        .filter(
+            (item) =>
+                item.unit &&
+                Number.isFinite(item.quantity) &&
+                item.quantity > 0
+        );
+
+    if (
+        conversion.recipeUnit &&
+        !configuredUnits.some(
+            (item) =>
+                item.unit === normalizeUnit(conversion.recipeUnit)
+        )
+    ) {
+        const quantity = Number(conversion.quantity);
+
+        if (Number.isFinite(quantity) && quantity > 0) {
+            configuredUnits.push({
+                unit: normalizeUnit(conversion.recipeUnit),
+                quantity
+            });
+        }
+    }
+
+    return configuredUnits;
+};
+
+const getRecipeUnitOptions = (inventory) => {
+    if (!inventory) return [];
+
+    return [
+        ...new Set([
+            normalizeUnit(inventory.unit),
+            ...getStandardRecipeUnits(inventory.unit),
+            ...getCustomConversions(inventory).map(
+                (item) => item.unit
+            )
+        ].filter(Boolean))
+    ];
+};
+
+const getConversionFactor = (inventory, recipeUnit) => {
+    if (!inventory || !recipeUnit) return null;
+
+    const standardFactor = getStandardConversionFactor(
+        inventory.unit,
+        recipeUnit
+    );
+
+    if (standardFactor !== null) {
+        return standardFactor;
+    }
+
+    const customConversion = getCustomConversions(inventory).find(
+        (item) => item.unit === normalizeUnit(recipeUnit)
+    );
+
+    return customConversion?.quantity ?? null;
+};
+
 function EditDish() {
     const dispatch = useDispatch();
     const navigate = useNavigate();
@@ -140,7 +267,15 @@ function EditDishForm({
                 typeof ingredient.inventory === "object"
                     ? ingredient.inventory?._id || ""
                     : ingredient.inventory || "",
-            quantity: String(ingredient.quantity ?? "")
+            quantity: String(ingredient.quantity ?? ""),
+            unit: normalizeUnit(
+                ingredient.unit ||
+                (
+                    typeof ingredient.inventory === "object"
+                        ? ingredient.inventory?.unit
+                        : ""
+                )
+            )
         }))
     );
 
@@ -213,9 +348,24 @@ function EditDishForm({
                 (inventory) => inventory._id === ingredient.inventory
             );
 
+            const conversionFactor = getConversionFactor(
+                item,
+                ingredient.unit || item?.unit
+            );
+
+            if (
+                !Number.isFinite(conversionFactor) ||
+                conversionFactor <= 0
+            ) {
+                return total;
+            }
+
+            const costPerRecipeUnit =
+                (Number(item?.purchasePrice) || 0) / conversionFactor;
+
             return total +
                 (Number(ingredient.quantity) || 0) *
-                (Number(item?.purchasePrice) || 0);
+                costPerRecipeUnit;
         }, 0);
     }, [ingredients, inventoryItems]);
 
@@ -277,18 +427,34 @@ function EditDishForm({
             {
                 id: `new-${Date.now()}-${previous.length}`,
                 inventory: "",
-                quantity: ""
+                quantity: "",
+                unit: ""
             }
         ]);
     };
 
     const handleIngredientChange = (id, field, value) => {
         setIngredients((previous) =>
-            previous.map((ingredient) =>
-                ingredient.id === id
-                    ? { ...ingredient, [field]: value }
-                    : ingredient
-            )
+            previous.map((ingredient) => {
+                if (ingredient.id !== id) return ingredient;
+
+                if (field === "inventory") {
+                    const selectedItem = inventoryItems.find(
+                        (item) => item._id === value
+                    );
+
+                    return {
+                        ...ingredient,
+                        inventory: value,
+                        unit: normalizeUnit(selectedItem?.unit)
+                    };
+                }
+
+                return {
+                    ...ingredient,
+                    [field]: value
+                };
+            })
         );
     };
 
@@ -303,9 +469,21 @@ function EditDishForm({
             (inventory) => inventory._id === ingredient.inventory
         );
 
+        const conversionFactor = getConversionFactor(
+            item,
+            ingredient.unit || item?.unit
+        );
+
+        if (
+            !Number.isFinite(conversionFactor) ||
+            conversionFactor <= 0
+        ) {
+            return 0;
+        }
+
         return (
             (Number(ingredient.quantity) || 0) *
-            (Number(item?.purchasePrice) || 0)
+            ((Number(item?.purchasePrice) || 0) / conversionFactor)
         );
     };
 
@@ -355,6 +533,22 @@ function EditDishForm({
                 Number(ingredient.quantity) <= 0
             ) {
                 return "Please enter a valid quantity for every ingredient.";
+            }
+
+            if (!ingredient.unit) {
+                return `Please select a recipe unit for ${item.itemName}.`;
+            }
+
+            const conversionFactor = getConversionFactor(
+                item,
+                ingredient.unit
+            );
+
+            if (
+                !Number.isFinite(conversionFactor) ||
+                conversionFactor <= 0
+            ) {
+                return `No valid conversion is configured for ${item.itemName} (${item.unit} to ${ingredient.unit}).`;
             }
 
             inventoryIds.push(ingredient.inventory);
@@ -422,7 +616,8 @@ function EditDishForm({
             dishData.recipe = JSON.stringify({
                 ingredients: ingredients.map((ingredient) => ({
                     inventory: ingredient.inventory,
-                    quantity: Number(ingredient.quantity)
+                    quantity: Number(ingredient.quantity),
+                    unit: normalizeUnit(ingredient.unit)
                 })),
                 preparationInstructions: preparationInstructions.trim(),
                 preparationTime: Number(preparationTime) || 0,
@@ -647,6 +842,9 @@ function EditDishForm({
                                                         item._id === ingredient.inventory
                                                 );
 
+                                                const unitOptions =
+                                                    getRecipeUnitOptions(selectedItem);
+
                                                 return (
                                                     <div
                                                         className="edit-dish-ingredient-row"
@@ -707,12 +905,31 @@ function EditDishForm({
                                                             </div>
 
                                                             <div className="edit-dish-ingredient-field">
-                                                                <label>Unit</label>
-                                                                <input
-                                                                    value={selectedItem?.unit || ""}
-                                                                    readOnly
-                                                                    placeholder="Unit"
-                                                                />
+                                                                <label>Recipe Unit *</label>
+                                                                <select
+                                                                    value={ingredient.unit}
+                                                                    onChange={(event) =>
+                                                                        handleIngredientChange(
+                                                                            ingredient.id,
+                                                                            "unit",
+                                                                            event.target.value
+                                                                        )
+                                                                    }
+                                                                    required
+                                                                    disabled={!selectedItem}
+                                                                >
+                                                                    <option value="">
+                                                                        Select unit
+                                                                    </option>
+                                                                    {unitOptions.map((unit) => (
+                                                                        <option
+                                                                            key={unit}
+                                                                            value={unit}
+                                                                        >
+                                                                            {unit}
+                                                                        </option>
+                                                                    ))}
+                                                                </select>
                                                             </div>
 
                                                             <div className="edit-dish-ingredient-field">

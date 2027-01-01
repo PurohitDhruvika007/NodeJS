@@ -4,60 +4,9 @@ import Dish from "../models/Dish.js";
 import Recipe from "../models/Recipe.js";
 import Inventory from "../models/Inventory.js";
 
-const normalizeUnit = (unit) =>
-    String(unit || "").trim().toLowerCase();
-
-/**
- * Returns how many recipe units are available
- * in one inventory stock unit.
- */
-const getIngredientConversionQuantity = (
-    inventoryItem,
-    ingredientUnit
-) => {
-    const stockUnit = normalizeUnit(inventoryItem?.unit);
-    const selectedUnit = normalizeUnit(ingredientUnit);
-
-    if (!stockUnit || !selectedUnit) return null;
-
-    // Same stock unit requires no conversion.
-    if (stockUnit === selectedUnit) return 1;
-
-    const conversion = inventoryItem?.conversion;
-
-    if (!conversion?.enabled) return null;
-
-    // New multiple-unit conversion support.
-    const configuredUnits = Array.isArray(conversion.units)
-        ? conversion.units
-        : [];
-
-    const matchingUnit = configuredUnits.find(
-        (item) =>
-            normalizeUnit(item.unit) === selectedUnit
-    );
-
-    if (matchingUnit) {
-        const quantity = Number(matchingUnit.quantity);
-
-        return Number.isFinite(quantity) && quantity > 0
-            ? quantity
-            : null;
-    }
-
-    // Legacy single-unit conversion support.
-    if (
-        normalizeUnit(conversion.recipeUnit) === selectedUnit
-    ) {
-        const quantity = Number(conversion.quantity);
-
-        return Number.isFinite(quantity) && quantity > 0
-            ? quantity
-            : null;
-    }
-
-    return null;
-};
+import {
+    getIngredientConversionFactor
+} from "./unitConversion.js";
 
 /**
  * Recalculate availability for one restaurant-owned dish.
@@ -128,12 +77,15 @@ export const syncDishAvailability = async (
             if (!inventory) return false;
 
             const conversionQuantity =
-                getIngredientConversionQuantity(
+                getIngredientConversionFactor(
                     inventory,
                     ingredient.unit
                 );
 
-            if (conversionQuantity === null) {
+            if (
+                !Number.isFinite(conversionQuantity) ||
+                conversionQuantity <= 0
+            ) {
                 return false;
             }
 
@@ -154,6 +106,7 @@ export const syncDishAvailability = async (
                 return false;
             }
 
+            // Convert stock quantity to recipe units.
             const availableQuantity =
                 currentStock * conversionQuantity;
 
