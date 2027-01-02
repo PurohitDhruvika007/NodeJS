@@ -22,7 +22,6 @@ import advertisementRoutes from "./routes/advertisementRoutes.js";
 import publicMenuRoutes from "./routes/publicMenuRoutes.js";
 import publicOrderRoutes from "./routes/publicOrderRoutes.js";
 import publicDisplayRoutes from "./routes/publicDisplayRoutes.js";
-import smsRoutes from "./routes/smsRoutes.js";
 
 // Customer Database
 import customerRoutes from "./routes/customerRoutes.js";
@@ -192,12 +191,6 @@ app.use("/api/purchases", purchaseRoutes);
 // --------------------------------------------------
 
 app.use("/api/recipes", recipeRoutes);
-
-// --------------------------------------------------
-// SMS ROUTES
-// --------------------------------------------------
-
-app.use("/api/sms", smsRoutes);
 
 // --------------------------------------------------
 // RESTAURANT SETTINGS

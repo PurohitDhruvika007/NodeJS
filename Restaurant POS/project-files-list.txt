@@ -79,8 +79,6 @@ F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\PurchaseManagement.css
 F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\PurchaseManagement.jsx
 F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\RecipeManagement.css
 F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\RecipeManagement.jsx
-F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\SmsMessagePanel.css
-F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\SmsMessagePanel.jsx
 F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\SupplierManagement.css
 F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\SupplierManagement.jsx
 F:\NodeJS\Restaurant POS\frontend\src\pages\notifications\Notifications.css
@@ -218,17 +216,12 @@ F:\NodeJS\Restaurant POS\backend\controllers\paymentController.js
 F:\NodeJS\Restaurant POS\backend\controllers\publicDisplayController.js
 F:\NodeJS\Restaurant POS\backend\controllers\publicMenuController.js
 F:\NodeJS\Restaurant POS\backend\controllers\publicOrderController.js
-F:\NodeJS\Restaurant POS\backend\controllers\publicSmsConsentController.js
 F:\NodeJS\Restaurant POS\backend\controllers\purchaseController.js
 F:\NodeJS\Restaurant POS\backend\controllers\recipeController.js
 F:\NodeJS\Restaurant POS\backend\controllers\registrationController.js
 F:\NodeJS\Restaurant POS\backend\controllers\reportController.js
 F:\NodeJS\Restaurant POS\backend\controllers\restaurantSettingsController.js
 F:\NodeJS\Restaurant POS\backend\controllers\restaurantSubscriptionPaymentController.js
-F:\NodeJS\Restaurant POS\backend\controllers\smsConsentController.js
-F:\NodeJS\Restaurant POS\backend\controllers\smsController.js
-F:\NodeJS\Restaurant POS\backend\controllers\smsHistoryController.js
-F:\NodeJS\Restaurant POS\backend\controllers\smsSendController.js
 F:\NodeJS\Restaurant POS\backend\controllers\subscriptionController.js
 F:\NodeJS\Restaurant POS\backend\controllers\subscriptionPaymentController.js
 F:\NodeJS\Restaurant POS\backend\controllers\subscriptionPlanController.js
@@ -262,8 +255,6 @@ F:\NodeJS\Restaurant POS\backend\models\Purchase.js
 F:\NodeJS\Restaurant POS\backend\models\Recipe.js
 F:\NodeJS\Restaurant POS\backend\models\Restaurant.js
 F:\NodeJS\Restaurant POS\backend\models\RestaurantSettings.js
-F:\NodeJS\Restaurant POS\backend\models\SmsCampaign.js
-F:\NodeJS\Restaurant POS\backend\models\SmsConsent.js
 F:\NodeJS\Restaurant POS\backend\models\StockTransaction.js
 F:\NodeJS\Restaurant POS\backend\models\Subscription.js
 F:\NodeJS\Restaurant POS\backend\models\SubscriptionPayment.js
@@ -274,7 +265,6 @@ F:\NodeJS\Restaurant POS\backend\models\Supplier.js
 F:\NodeJS\Restaurant POS\backend\models\Table.js
 F:\NodeJS\Restaurant POS\backend\models\User.js
 F:\NodeJS\Restaurant POS\backend\models\WaitingList.js
-F:\NodeJS\Restaurant POS\backend\models\WhatsAppConsent.js
 F:\NodeJS\Restaurant POS\backend\routes\advertisementRoutes.js
 F:\NodeJS\Restaurant POS\backend\routes\authRoutes.js
 F:\NodeJS\Restaurant POS\backend\routes\categoryRoutes.js
@@ -295,7 +285,6 @@ F:\NodeJS\Restaurant POS\backend\routes\registrationRoutes.js
 F:\NodeJS\Restaurant POS\backend\routes\reportRoutes.js
 F:\NodeJS\Restaurant POS\backend\routes\restaurantSettingsRoutes.js
 F:\NodeJS\Restaurant POS\backend\routes\restaurantSubscriptionPaymentRoutes.js
-F:\NodeJS\Restaurant POS\backend\routes\smsRoutes.js
 F:\NodeJS\Restaurant POS\backend\routes\subscriptionRoutes.js
 F:\NodeJS\Restaurant POS\backend\routes\superAdminAdvertisementRoutes.js
 F:\NodeJS\Restaurant POS\backend\routes\superAdminAuthRoutes.js
@@ -323,7 +312,6 @@ F:\NodeJS\Restaurant POS\backend\services\billingService.js
 F:\NodeJS\Restaurant POS\backend\services\customerService.js
 F:\NodeJS\Restaurant POS\backend\services\dashboardService.js
 F:\NodeJS\Restaurant POS\backend\services\notificationService.js
-F:\NodeJS\Restaurant POS\backend\services\oneSignalSmsService.js
 F:\NodeJS\Restaurant POS\backend\services\orderService.js
 F:\NodeJS\Restaurant POS\backend\services\trialReminderScheduler.js
 F:\NodeJS\Restaurant POS\backend\utils\ApiError.js

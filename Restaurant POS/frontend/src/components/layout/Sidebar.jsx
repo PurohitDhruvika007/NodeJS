@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -14,7 +15,6 @@ import {
     FaUserCircle,
     FaBell,
     FaClipboardList,
-    FaSms,
     FaBoxes,
     FaTruck,
     FaShoppingCart,
@@ -76,11 +76,6 @@ const managerMenu = [
         title: "Advertisements",
         path: "/manager/advertisements",
         icon: FaBullhorn
-    },
-    {
-        title: "SMS Message Panel",
-        path: "/manager/sms-messages",
-        icon: FaSms
     },
     {
         title: "Kitchen",

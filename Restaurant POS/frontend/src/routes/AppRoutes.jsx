@@ -27,7 +27,6 @@ import EditTable from "../pages/tables/EditTable";
 import Users from "../pages/users/Users";
 import AddUser from "../pages/users/AddUser";
 import EditUser from "../pages/users/EditUser";
-import SmsMessagePanel from "../pages/Manager/SmsMessagePanel";
 
 // Inventory, Supplier, Purchase and Recipe Management
 import InventoryManagement from "../pages/Manager/InventoryManagement";
@@ -77,10 +76,7 @@ function AppRoutes() {
     return (
         <Routes>
             {/* SaaS Landing Page */}
-            <Route
-                path="/"
-                element={<SaaSLandingPage />}
-            />
+            <Route path="/" element={<SaaSLandingPage />} />
 
             {/* Subscription Checkout */}
             <Route
@@ -185,11 +181,6 @@ function AppRoutes() {
                 <Route
                     path="/manager/subscription-payment"
                     element={<RestaurantSubscriptionPayment />}
-                />
-
-                <Route
-                    path="/manager/sms-messages"
-                    element={<SmsMessagePanel />}
                 />
 
                 {/* Employee Management */}
