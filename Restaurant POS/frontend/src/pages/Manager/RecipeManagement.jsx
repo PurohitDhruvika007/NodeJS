@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import "./ManagerModules.css";
+import "./RecipeManagement.css";
 
 import {
     FaSearch,
@@ -122,7 +122,7 @@ const RecipeManagement = () => {
     };
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid py-4 recipe-management-page">
 
             {/* Header */}
             <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
@@ -273,8 +273,8 @@ const RecipeManagement = () => {
                                             <td>
                                                 <span
                                                     className={`badge ${recipe.isActive !== false
-                                                            ? "bg-success"
-                                                            : "bg-secondary"
+                                                        ? "bg-success"
+                                                        : "bg-secondary"
                                                         }`}
                                                 >
                                                     {recipe.isActive !== false
@@ -367,8 +367,8 @@ const RecipeManagement = () => {
 
                                             <span
                                                 className={`badge ${selectedRecipe.isActive !== false
-                                                        ? "bg-success"
-                                                        : "bg-secondary"
+                                                    ? "bg-success"
+                                                    : "bg-secondary"
                                                     }`}
                                             >
                                                 {selectedRecipe.isActive !== false

@@ -1,0 +1,287 @@
+.supplier-management-page {
+    font-family: "Poppins", sans-serif;
+    color: #25263f;
+    padding-bottom: 30px;
+}
+
+.supplier-management-page h3,
+.supplier-management-page h5 {
+    color: #25263f;
+    letter-spacing: -0.3px;
+}
+
+.supplier-management-page .text-muted {
+    color: #85869a !important;
+}
+
+.supplier-management-page .card {
+    background: #ffffff;
+    border: 1px solid #e9eaf2 !important;
+    border-radius: 14px;
+    box-shadow: 0 3px 14px rgba(35, 35, 75, 0.045) !important;
+    overflow: hidden;
+}
+
+.supplier-management-page .card-header {
+    padding: 18px 22px;
+    border-bottom: 1px solid #eeeef4;
+    background: #ffffff !important;
+}
+
+.supplier-management-page .card-body {
+    padding: 22px;
+}
+
+.supplier-management-page .btn {
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 9px 15px;
+    transition: all 0.2s ease;
+}
+
+.supplier-management-page .btn-primary {
+    background: #5145cd;
+    border-color: #5145cd;
+    color: #ffffff;
+}
+
+.supplier-management-page .btn-primary:hover {
+    background: #4035b5;
+    border-color: #4035b5;
+}
+
+.supplier-management-page .btn-light {
+    background: #f5f5fa;
+    border-color: #e8e8f0;
+    color: #55566e;
+}
+
+.supplier-management-page .btn-light:hover {
+    background: #eaeaf4;
+    border-color: #dedeea;
+}
+
+.supplier-management-page .btn-outline-primary {
+    color: #5145cd;
+    border-color: #5145cd;
+}
+
+.supplier-management-page .btn-outline-primary:hover {
+    background: #5145cd;
+    border-color: #5145cd;
+    color: #ffffff;
+}
+
+.supplier-management-page .btn-outline-danger {
+    color: #dc525e;
+    border-color: #e9a5aa;
+}
+
+.supplier-management-page .btn-outline-danger:hover {
+    background: #dc525e;
+    border-color: #dc525e;
+    color: #ffffff;
+}
+
+.supplier-management-page .btn-outline-success {
+    color: #21966b;
+    border-color: #91cfb4;
+}
+
+.supplier-management-page .btn-outline-success:hover {
+    background: #21966b;
+    border-color: #21966b;
+    color: #ffffff;
+}
+
+.supplier-management-page .form-label {
+    color: #45465f;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 7px;
+}
+
+.supplier-management-page .form-control,
+.supplier-management-page .input-group-text {
+    min-height: 42px;
+    border-color: #e2e3ed;
+    border-radius: 8px;
+    color: #33344d;
+    font-family: "Poppins", sans-serif;
+    font-size: 13px;
+    box-shadow: none;
+}
+
+.supplier-management-page .form-control {
+    padding: 9px 12px;
+    background-color: #ffffff;
+}
+
+.supplier-management-page textarea.form-control {
+    min-height: 75px;
+    resize: vertical;
+}
+
+.supplier-management-page .form-control:focus {
+    border-color: #8e87e4;
+    box-shadow: 0 0 0 3px rgba(81, 69, 205, 0.09);
+}
+
+.supplier-management-page .form-control::placeholder {
+    color: #a5a5b5;
+}
+
+.supplier-management-page .input-group {
+    max-width: 400px;
+}
+
+.supplier-management-page .input-group-text {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 13px;
+    background: #f8f8fc;
+    color: #77778e;
+}
+
+.supplier-management-page .input-group .form-control {
+    border-left: 0;
+}
+
+.supplier-management-page .alert {
+    border: 0;
+    border-radius: 10px;
+    padding: 13px 16px;
+    font-size: 13px;
+}
+
+.supplier-management-page .alert-danger {
+    background: #fff0f1;
+    color: #b8424d;
+}
+
+.supplier-management-page .alert-success {
+    background: #eaf8f1;
+    color: #237d58;
+}
+
+.supplier-management-page .table-responsive {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.supplier-management-page .table {
+    width: 100%;
+    margin-bottom: 0;
+    vertical-align: middle;
+    color: #55566d;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.supplier-management-page .table thead th {
+    padding: 15px 13px;
+    background: #f7f7fc;
+    border-bottom: 1px solid #e8e8f0;
+    color: #55566f;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.15px;
+}
+
+.supplier-management-page .table tbody td {
+    padding: 15px 13px;
+    border-bottom: 1px solid #f0f0f5;
+}
+
+.supplier-management-page .table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.supplier-management-page .table-hover tbody tr:hover {
+    background: #fafaff;
+}
+
+.supplier-management-page .table .fw-semibold {
+    color: #30314b;
+    font-weight: 600 !important;
+}
+
+.supplier-management-page .badge {
+    display: inline-block;
+    padding: 6px 11px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.supplier-management-page .badge.bg-success {
+    background: #e5f6ed !important;
+    color: #21845a !important;
+}
+
+.supplier-management-page .badge.bg-secondary {
+    background: #ededf2 !important;
+    color: #737387 !important;
+}
+
+.supplier-management-page .text-center.py-5 {
+    padding-top: 45px !important;
+    padding-bottom: 45px !important;
+    color: #85869a;
+    font-size: 13px;
+}
+
+.supplier-management-page .text-center h5 {
+    margin-top: 5px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.supplier-management-page .text-center svg {
+    color: #9994df !important;
+}
+
+.supplier-management-page .btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+    .supplier-management-page {
+        padding-top: 18px !important;
+    }
+
+    .supplier-management-page .card-body {
+        padding: 16px;
+    }
+
+    .supplier-management-page .card-header {
+        padding: 15px 16px;
+    }
+
+    .supplier-management-page .input-group {
+        max-width: 100% !important;
+    }
+
+    .supplier-management-page .table thead th,
+    .supplier-management-page .table tbody td {
+        padding: 12px 10px;
+    }
+}
+
+@media (max-width: 480px) {
+    .supplier-management-page h3 {
+        font-size: 20px;
+    }
+
+    .supplier-management-page .btn {
+        font-size: 12px;
+        padding: 8px 11px;
+    }
+
+    .supplier-management-page .card-body {
+        padding: 13px;
+    }
+}

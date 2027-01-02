@@ -3,7 +3,7 @@
     min-width: 0;
     padding: 24px;
     font-family: "Poppins", sans-serif;
-    color: #24213f;
+    color: #25263f;
 }
 
 .orders-header {
@@ -16,14 +16,15 @@
 
 .orders-header h1 {
     margin: 0;
+    color: #25263f;
     font-size: 27px;
     font-weight: 700;
-    color: #1c0770;
+    letter-spacing: -0.5px;
 }
 
 .orders-header p {
     margin: 6px 0 0;
-    color: #77758a;
+    color: #85869a;
     font-size: 13px;
 }
 
@@ -37,7 +38,7 @@
 .orders-create-btn {
     min-height: 42px;
     padding: 0 16px;
-    border: none;
+    border: 1px solid transparent;
     border-radius: 9px;
     display: inline-flex;
     align-items: center;
@@ -47,49 +48,57 @@
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    transition: 0.2s ease;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
 }
 
 .orders-refresh-btn {
-    color: #1c0770;
-    background: #f0edf9;
+    color: #5145cd;
+    background: #eeecff;
+    border-color: #e3e0ff;
 }
 
 .orders-create-btn {
     color: #fff;
-    background: #1c0770;
+    background: #5145cd;
+    border-color: #5145cd;
+    box-shadow: 0 3px 8px rgba(81, 69, 205, 0.16);
 }
 
 .orders-refresh-btn:hover {
-    background: #e4def5;
+    background: #e3e0ff;
 }
 
 .orders-create-btn:hover {
-    background: #30208d;
+    background: #4035b5;
+    border-color: #4035b5;
+    transform: translateY(-1px);
 }
 
-.orders-refresh-btn:disabled {
+.orders-refresh-btn:disabled,
+.orders-create-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+    transform: none;
 }
 
 .orders-error,
 .orders-processing {
     padding: 12px 16px;
     margin-bottom: 18px;
-    border-radius: 8px;
+    border-radius: 9px;
     font-size: 13px;
 }
 
 .orders-error {
-    color: #a52c35;
-    background: #fff0f0;
-    border: 1px solid #f5cccc;
+    color: #b42332;
+    background: #fff1f2;
+    border: 1px solid #ffd5d9;
 }
 
 .orders-processing {
-    color: #1c0770;
-    background: #f0edf9;
+    color: #5145cd;
+    background: #eeecff;
+    border: 1px solid #e3e0ff;
 }
 
 .orders-stats {
@@ -106,57 +115,66 @@
     align-items: center;
     gap: 14px;
     background: #fff;
-    border: 1px solid #eeedf3;
-    border-radius: 12px;
-    box-shadow: 0 3px 12px rgba(28, 7, 112, 0.04);
+    border: 1px solid #e9eaf2;
+    border-radius: 13px;
+    box-shadow: 0 3px 12px rgba(37, 38, 63, 0.035);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.orders-stat-card:hover {
+    border-color: #dcd9fb;
+    box-shadow: 0 6px 18px rgba(37, 38, 63, 0.06);
 }
 
 .orders-stat-icon {
-    width: 43px;
-    height: 43px;
+    width: 44px;
+    height: 44px;
     flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 10px;
-    color: #1c0770;
-    background: #f0edf9;
+    border-radius: 11px;
+    color: #5145cd;
+    background: #eeecff;
 }
 
 .orders-stat-icon.pending {
     color: #b7791f;
-    background: #fff5df;
+    background: #fff6e5;
 }
 
 .orders-stat-icon.preparing {
     color: #2866a7;
-    background: #eaf3ff;
+    background: #edf5ff;
 }
 
 .orders-stat-icon.completed {
     color: #23834f;
-    background: #e8f7ee;
+    background: #eaf7ef;
 }
 
 .orders-stat-card span {
     display: block;
-    color: #858397;
+    color: #85869a;
     font-size: 11px;
+    font-weight: 500;
 }
 
 .orders-stat-card h3 {
     margin: 4px 0 0;
-    color: #24213f;
-    font-size: 22px;
+    color: #25263f;
+    font-size: 23px;
     font-weight: 700;
+    line-height: 1.25;
 }
 
 .orders-content {
+    min-width: 0;
     padding: 20px;
     background: #fff;
-    border: 1px solid #eeedf3;
-    border-radius: 13px;
-    box-shadow: 0 3px 12px rgba(28, 7, 112, 0.04);
+    border: 1px solid #e9eaf2;
+    border-radius: 14px;
+    box-shadow: 0 3px 12px rgba(37, 38, 63, 0.035);
 }
 
 .orders-toolbar {
@@ -169,20 +187,21 @@
 
 .orders-search {
     width: min(440px, 100%);
-    min-height: 42px;
+    min-height: 43px;
     padding: 0 13px;
     display: flex;
     align-items: center;
     gap: 10px;
-    border: 1px solid #e8e6ef;
+    border: 1px solid #e5e6ee;
     border-radius: 9px;
-    color: #8c899c;
+    color: #85869a;
     background: #fff;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .orders-search:focus-within {
-    border-color: #1c0770;
-    box-shadow: 0 0 0 3px rgba(28, 7, 112, 0.07);
+    border-color: #5145cd;
+    box-shadow: 0 0 0 3px rgba(81, 69, 205, 0.09);
 }
 
 .orders-search input {
@@ -190,33 +209,35 @@
     min-width: 0;
     border: none;
     outline: none;
-    color: #24213f;
+    color: #25263f;
     background: transparent;
     font-family: inherit;
     font-size: 12px;
 }
 
 .orders-search input::placeholder {
-    color: #aaa7b5;
+    color: #a2a3b2;
 }
 
 .orders-toolbar select,
 .order-card-status-control select {
-    min-height: 42px;
+    min-height: 43px;
     padding: 0 32px 0 12px;
-    border: 1px solid #e8e6ef;
+    border: 1px solid #e5e6ee;
     border-radius: 9px;
     outline: none;
-    color: #39364e;
+    color: #45465d;
     background: #fff;
     font-family: inherit;
     font-size: 12px;
     cursor: pointer;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .orders-toolbar select:focus,
 .order-card-status-control select:focus {
-    border-color: #1c0770;
+    border-color: #5145cd;
+    box-shadow: 0 0 0 3px rgba(81, 69, 205, 0.08);
 }
 
 .orders-cards-grid {
@@ -228,15 +249,15 @@
 .order-card {
     min-width: 0;
     padding: 19px;
-    border: 1px solid #eae8f0;
-    border-radius: 12px;
+    border: 1px solid #e5e6ee;
+    border-radius: 13px;
     background: #fff;
     transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .order-card:hover {
-    border-color: #d8d1ec;
-    box-shadow: 0 5px 18px rgba(28, 7, 112, 0.06);
+    border-color: #d8d4fa;
+    box-shadow: 0 6px 18px rgba(37, 38, 63, 0.055);
 }
 
 .order-card-header {
@@ -245,20 +266,20 @@
     align-items: flex-start;
     gap: 12px;
     padding-bottom: 16px;
-    border-bottom: 1px solid #f0eef4;
+    border-bottom: 1px solid #eff0f5;
 }
 
 .order-card-label {
     display: block;
     margin-bottom: 5px;
-    color: #9290a1;
+    color: #9293a5;
     font-size: 10px;
     font-weight: 500;
 }
 
 .order-card-header h3 {
     margin: 0;
-    color: #1c0770;
+    color: #5145cd;
     font-size: 16px;
     font-weight: 700;
     overflow-wrap: anywhere;
@@ -280,13 +301,14 @@
 .order-card-payment span {
     display: block;
     margin-bottom: 5px;
-    color: #9290a1;
+    color: #9293a5;
     font-size: 10px;
+    font-weight: 500;
 }
 
 .order-card-info strong {
     display: block;
-    color: #353248;
+    color: #45465d;
     font-size: 12px;
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -294,13 +316,13 @@
 
 .order-card-items {
     padding: 14px 0;
-    border-top: 1px solid #f0eef4;
-    border-bottom: 1px solid #f0eef4;
+    border-top: 1px solid #eff0f5;
+    border-bottom: 1px solid #eff0f5;
 }
 
 .order-card-items h4 {
     margin: 0 0 11px;
-    color: #39364e;
+    color: #35364e;
     font-size: 12px;
     font-weight: 600;
 }
@@ -310,7 +332,7 @@
     justify-content: space-between;
     gap: 12px;
     margin-bottom: 8px;
-    color: #77758a;
+    color: #77798e;
     font-size: 11px;
 }
 
@@ -319,18 +341,20 @@
 }
 
 .order-card-item span {
+    min-width: 0;
     overflow-wrap: anywhere;
 }
 
 .order-card-item strong {
     flex-shrink: 0;
-    color: #39364e;
+    color: #45465d;
+    font-weight: 600;
 }
 
 .order-more-items {
     display: block;
     margin-top: 9px;
-    color: #1c0770;
+    color: #5145cd;
     font-size: 10px;
     font-weight: 600;
 }
@@ -344,7 +368,7 @@
 
 .order-card-payment strong {
     display: block;
-    color: #24213f;
+    color: #25263f;
     font-size: 12px;
     font-weight: 700;
     overflow-wrap: anywhere;
@@ -367,7 +391,7 @@
 }
 
 .order-payment-status.refunded {
-    color: #a52c35 !important;
+    color: #b42332 !important;
 }
 
 .order-card-status-control {
@@ -376,11 +400,11 @@
     justify-content: space-between;
     gap: 12px;
     padding: 13px 0;
-    border-top: 1px solid #f0eef4;
+    border-top: 1px solid #eff0f5;
 }
 
 .order-card-status-control label {
-    color: #77758a;
+    color: #77798e;
     font-size: 11px;
     font-weight: 500;
 }
@@ -394,7 +418,7 @@
 .order-card-status-control select:disabled {
     opacity: 0.65;
     cursor: not-allowed;
-    background: #f7f6fa;
+    background: #f7f8fc;
 }
 
 .order-card-actions {
@@ -402,7 +426,7 @@
     flex-wrap: wrap;
     gap: 8px;
     padding-top: 14px;
-    border-top: 1px solid #f0eef4;
+    border-top: 1px solid #eff0f5;
 }
 
 .order-action-btn {
@@ -413,37 +437,37 @@
     justify-content: center;
     gap: 7px;
     border: 1px solid transparent;
-    border-radius: 7px;
+    border-radius: 8px;
     font-family: inherit;
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
-    transition: 0.2s ease;
+    transition: background 0.2s ease, transform 0.2s ease;
 }
 
 .order-action-btn.view {
-    color: #1c0770;
-    background: #f0edf9;
+    color: #5145cd;
+    background: #eeecff;
 }
 
 .order-action-btn.edit {
     color: #2866a7;
-    background: #eaf3ff;
+    background: #edf5ff;
 }
 
 .order-action-btn.cancel {
-    color: #b43a43;
-    background: #fff0f0;
+    color: #b42332;
+    background: #fff1f2;
 }
 
 .order-action-btn.payment {
     flex: 1;
     color: #fff;
-    background: #1c0770;
+    background: #5145cd;
 }
 
 .order-action-btn.view:hover {
-    background: #e4def5;
+    background: #e3e0ff;
 }
 
 .order-action-btn.edit:hover {
@@ -451,16 +475,17 @@
 }
 
 .order-action-btn.cancel:hover {
-    background: #ffe1e1;
+    background: #ffe1e4;
 }
 
 .order-action-btn.payment:hover {
-    background: #30208d;
+    background: #4035b5;
 }
 
 .order-action-btn:disabled {
-    opacity: 0.4;
+    opacity: 0.45;
     cursor: not-allowed;
+    transform: none;
 }
 
 .orders-empty {
@@ -470,23 +495,24 @@
     align-items: center;
     justify-content: center;
     text-align: center;
-    color: #9693a4;
+    color: #9698aa;
 }
 
 .orders-empty svg {
     margin-bottom: 13px;
     font-size: 32px;
-    color: #c9c4dc;
+    color: #c5c3d8;
 }
 
 .orders-empty h3 {
     margin: 0;
-    color: #39364e;
+    color: #35364e;
     font-size: 16px;
 }
 
 .orders-empty p {
     margin: 7px 0 0;
+    color: #85869a;
     font-size: 12px;
 }
 

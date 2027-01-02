@@ -1,145 +1,198 @@
+/* ========================================
+   PUBLIC ORDER QUEUE
+======================================== */
+
 .public-order-queue {
     width: 100%;
+    min-width: 0;
     padding: 24px;
+    color: #25263f;
     font-family: "Poppins", sans-serif;
 }
 
 .public-order-header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
     gap: 20px;
-    margin-bottom: 25px;
+    margin-bottom: 24px;
 }
 
 .public-order-header h2 {
     margin: 0;
-    color: #25233f;
+    color: #25263f;
     font-size: 24px;
-    font-weight: 600;
+    font-weight: 700;
+    letter-spacing: -0.5px;
 }
 
 .public-order-header p {
     margin: 7px 0 0;
-    color: #858397;
-    font-size: 13px;
+    color: #85869a;
+    font-size: 12px;
+    line-height: 1.6;
 }
 
 .public-order-count {
-    min-width: 130px;
-    padding: 12px 18px;
-    background: #f0eff9;
-    border-radius: 10px;
+    min-width: 140px;
+    padding: 13px 18px;
     display: flex;
     flex-direction: column;
     align-items: center;
+    gap: 3px;
+    border: 1px solid #e4e1ff;
+    border-radius: 11px;
+    background: #f4f2ff;
 }
 
 .public-order-count span {
-    color: #514b91;
-    font-size: 22px;
+    color: #5145cd;
+    font-size: 23px;
     font-weight: 700;
+    line-height: 1.3;
 }
 
 .public-order-count small {
-    color: #77738f;
-    font-size: 11px;
+    color: #77788e;
+    font-size: 10px;
+    font-weight: 500;
 }
 
+/* ========================================
+   ALERTS
+======================================== */
+
 .public-order-alert {
-    padding: 12px 16px;
-    border-radius: 8px;
+    padding: 13px 16px;
     margin-bottom: 18px;
-    font-size: 13px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font-size: 12px;
+    line-height: 1.6;
 }
 
 .public-order-alert.error {
-    background: #fff0f0;
-    color: #c03939;
+    color: #b42332;
+    background: #fff3f3;
+    border-color: #f3d5d5;
 }
 
 .public-order-alert.success {
-    background: #edf8f0;
-    color: #287b43;
+    color: #187b49;
+    background: #effaf3;
+    border-color: #d6efdf;
 }
 
+/* ========================================
+   EMPTY STATE
+======================================== */
+
 .public-order-empty {
-    min-height: 220px;
+    min-height: 240px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    background: #fff;
-    border: 1px solid #eeedf2;
-    border-radius: 12px;
-    text-align: center;
-    color: #858397;
     padding: 25px;
+    border: 1px solid #e9eaf2;
+    border-radius: 13px;
+    background: #ffffff;
+    text-align: center;
+    color: #85869a;
+    font-size: 12px;
 }
 
 .public-order-empty h4 {
-    color: #302e49;
-    font-size: 17px;
-    margin-bottom: 8px;
+    margin: 0 0 8px;
+    color: #25263f;
+    font-size: 16px;
+    font-weight: 700;
 }
 
 .public-order-empty p {
-    font-size: 13px;
     margin: 0;
+    color: #85869a;
+    font-size: 12px;
+    line-height: 1.6;
 }
+
+/* ========================================
+   ORDER GRID
+======================================== */
 
 .public-order-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
     gap: 20px;
+    align-items: start;
 }
 
 .public-order-card {
-    background: #fff;
-    border: 1px solid #eae9f0;
-    border-radius: 12px;
-    padding: 20px;
     min-width: 0;
-    box-shadow: 0 3px 12px rgba(38, 35, 72, 0.04);
+    padding: 20px;
+    border: 1px solid #e8e9f1;
+    border-radius: 13px;
+    background: #ffffff;
+    box-shadow: 0 3px 14px rgba(37, 38, 63, 0.035);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
+
+.public-order-card:hover {
+    border-color: #dcd9ff;
+    box-shadow: 0 5px 18px rgba(81, 69, 205, 0.07);
+}
+
+/* ========================================
+   ORDER CARD HEADER
+======================================== */
 
 .public-order-card-header {
     display: flex;
-    justify-content: space-between;
     align-items: flex-start;
-    gap: 10px;
-    padding-bottom: 15px;
-    border-bottom: 1px solid #efedf3;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #eff0f5;
 }
 
 .public-order-card-header h4 {
-    color: #34314f;
-    font-size: 16px;
-    font-weight: 600;
-    margin: 0 0 5px;
+    margin: 0 0 6px;
+    color: #25263f;
+    font-size: 15px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
 }
 
 .public-order-date {
-    color: #9996a8;
-    font-size: 11px;
+    color: #85869a;
+    font-size: 10px;
+    line-height: 1.5;
 }
 
 .public-order-status {
-    background: #fff4e5;
-    color: #a66b18;
-    border-radius: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     padding: 6px 10px;
-    font-size: 10px;
-    font-weight: 500;
+    border: 1px solid #f2e4c8;
+    border-radius: 20px;
+    color: #a16b1e;
+    background: #fff8e9;
+    font-size: 9px;
+    font-weight: 600;
     white-space: nowrap;
 }
 
+/* ========================================
+   CUSTOMER INFORMATION
+======================================== */
+
 .public-order-customer {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 15px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 17px 15px;
     padding: 17px 0;
-    border-bottom: 1px solid #efedf3;
+    border-bottom: 1px solid #eff0f5;
 }
 
 .public-order-customer div {
@@ -150,81 +203,102 @@
 }
 
 .public-order-customer label {
-    color: #9996a8;
-    font-size: 11px;
+    color: #85869a;
+    font-size: 10px;
+    font-weight: 500;
 }
 
 .public-order-customer strong {
-    color: #393650;
+    color: #3d3e58;
     font-size: 12px;
-    font-weight: 500;
+    font-weight: 600;
     overflow-wrap: anywhere;
 }
 
+/* ========================================
+   ORDER ITEMS
+======================================== */
+
 .public-order-items {
-    padding: 16px 0;
-    border-bottom: 1px solid #efedf3;
+    padding: 17px 0;
+    border-bottom: 1px solid #eff0f5;
 }
 
 .public-order-items h5 {
     margin: 0 0 12px;
-    color: #34314f;
-    font-size: 13px;
-    font-weight: 600;
+    color: #25263f;
+    font-size: 12px;
+    font-weight: 700;
 }
 
 .public-order-item {
     display: grid;
-    grid-template-columns: 1fr 45px 85px;
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) 42px 85px;
     align-items: center;
-    padding: 7px 0;
-    color: #777489;
-    font-size: 12px;
+    gap: 9px;
+    padding: 8px 0;
+    color: #686a80;
+    font-size: 11px;
 }
 
-.public-order-item strong {
-    color: #393650;
-    text-align: right;
-    font-weight: 500;
+.public-order-item span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .public-order-item span:nth-child(2) {
+    color: #85869a;
     text-align: center;
 }
 
+.public-order-item strong {
+    color: #3d3e58;
+    text-align: right;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* ========================================
+   ORDER TOTAL
+======================================== */
+
 .public-order-total {
-    padding: 15px 0;
+    padding: 16px 0;
 }
 
 .public-order-total div {
     display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 9px;
-    color: #858397;
-    font-size: 12px;
+    gap: 12px;
+    margin-bottom: 10px;
+    color: #85869a;
+    font-size: 11px;
 }
 
 .public-order-total strong {
-    color: #393650;
-    font-weight: 500;
-}
-
-.public-order-total .grand-total {
-    border-top: 1px dashed #dedce8;
-    padding-top: 12px;
-    margin: 12px 0 0;
-    color: #302e49;
-    font-size: 14px;
+    color: #3d3e58;
     font-weight: 600;
 }
 
-.public-order-total .grand-total strong {
-    color: #514b91;
-    font-size: 16px;
+.public-order-total .grand-total {
+    padding-top: 13px;
+    margin: 13px 0 0;
+    border-top: 1px dashed #dedfeb;
+    color: #25263f;
+    font-size: 13px;
     font-weight: 700;
 }
+
+.public-order-total .grand-total strong {
+    color: #5145cd;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+/* ========================================
+   ACCEPT ORDER BUTTON
+======================================== */
 
 .public-order-actions {
     margin-top: 5px;
@@ -232,25 +306,47 @@
 
 .accept-public-order-btn {
     width: 100%;
-    border: none;
+    min-height: 43px;
+    padding: 11px 16px;
+    border: 1px solid #5145cd;
     border-radius: 8px;
-    padding: 12px 16px;
-    background: #514b91;
-    color: #fff;
+    color: #ffffff;
+    background: #5145cd;
     font-family: inherit;
-    font-size: 13px;
-    font-weight: 500;
+    font-size: 12px;
+    font-weight: 600;
     cursor: pointer;
-    transition: background 0.2s ease;
+    transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .accept-public-order-btn:hover:not(:disabled) {
-    background: #403a7d;
+    background: #4035b5;
+    border-color: #4035b5;
 }
 
 .accept-public-order-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+.accept-public-order-btn:focus-visible {
+    outline: 3px solid rgba(81, 69, 205, 0.2);
+    outline-offset: 3px;
+}
+
+/* ========================================
+   RESPONSIVE
+======================================== */
+
+@media (max-width: 768px) {
+    .public-order-queue {
+        padding: 18px;
+    }
+
+    .public-order-list {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+        gap: 15px;
+    }
 }
 
 @media (max-width: 576px) {
@@ -260,10 +356,15 @@
 
     .public-order-header {
         align-items: flex-start;
+        gap: 12px;
     }
 
     .public-order-header h2 {
         font-size: 19px;
+    }
+
+    .public-order-header p {
+        font-size: 11px;
     }
 
     .public-order-count {
@@ -271,11 +372,45 @@
         padding: 10px;
     }
 
+    .public-order-count span {
+        font-size: 19px;
+    }
+
+    .public-order-count small {
+        font-size: 9px;
+        text-align: center;
+    }
+
     .public-order-list {
         grid-template-columns: 1fr;
     }
 
     .public-order-card {
-        padding: 15px;
+        padding: 16px;
+    }
+}
+
+@media (max-width: 380px) {
+    .public-order-queue {
+        padding: 11px;
+    }
+
+    .public-order-header {
+        flex-direction: column;
+    }
+
+    .public-order-count {
+        width: 100%;
+        flex-direction: row;
+        justify-content: center;
+        gap: 8px;
+    }
+
+    .public-order-card-header {
+        flex-direction: column;
+    }
+
+    .public-order-customer {
+        gap: 13px 10px;
     }
 }

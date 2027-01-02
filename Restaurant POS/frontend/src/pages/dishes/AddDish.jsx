@@ -18,7 +18,6 @@ import { fetchCategories } from "../../redux/slices/categorySlice";
 import inventoryService from "../../services/inventoryService";
 
 import "./AddDish.css";
-import "../Manager/ManagerModules.css";
 
 const initialFormData = {
     name: "",

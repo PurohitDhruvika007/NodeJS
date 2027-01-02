@@ -22,7 +22,6 @@ import inventoryService from "../../services/inventoryService";
 
 import Loader from "../../components/common/Loader";
 import "./EditDish.css";
-import "../Manager/ManagerModules.css";
 
 const UNIT_GROUPS = {
     weight: {

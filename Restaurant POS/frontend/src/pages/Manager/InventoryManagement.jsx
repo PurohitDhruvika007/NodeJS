@@ -11,8 +11,7 @@ import {
     FaShoppingCart
 } from "react-icons/fa";
 
-import "./ManagerModules.css";
-
+import "./InventoryManagement.css";
 import inventoryService from "../../services/inventoryService";
 import supplierService from "../../services/supplierService";
 import purchaseService from "../../services/purchaseService";
@@ -1165,7 +1164,7 @@ const InventoryManagement = () => {
                                         Current Stock
                                     </small>
                                     <h5 className="mb-0">
-                                        {selectedPurchaseItem.currentStock}{" "}
+                                        {Number(selectedPurchaseItem.currentStock || 0).toFixed(2)}{" "}
                                         {selectedPurchaseItem.unit}
                                     </h5>
                                 </div>
@@ -1490,7 +1489,7 @@ const InventoryManagement = () => {
                                                 <td>{item.category}</td>
                                                 <td>{item.sku || "—"}</td>
                                                 <td>
-                                                    {item.currentStock} {item.unit}
+                                                    {Number(item.currentStock || 0).toFixed(2)} {item.unit}
                                                 </td>
                                                 <td>
                                                     {getConversionDisplay(item)}

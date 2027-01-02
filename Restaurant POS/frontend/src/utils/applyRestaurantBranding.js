@@ -1,5 +1,5 @@
 
-const DEFAULT_TITLE = "Signature";
+const DEFAULT_TITLE = "restaurant";
 const DEFAULT_FAVICON = "/favicon.svg";
 
 export const applyRestaurantBranding = (settings = {}) => {

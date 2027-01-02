@@ -73,12 +73,15 @@ F:\NodeJS\Restaurant POS\frontend\src\pages\invoices\Invoices.css
 F:\NodeJS\Restaurant POS\frontend\src\pages\invoices\Invoices.jsx
 F:\NodeJS\Restaurant POS\frontend\src\pages\kitchen\ManagerKitchen.css
 F:\NodeJS\Restaurant POS\frontend\src\pages\kitchen\ManagerKitchen.jsx
+F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\InventoryManagement.css
 F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\InventoryManagement.jsx
-F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\ManagerModules.css
+F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\PurchaseManagement.css
 F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\PurchaseManagement.jsx
+F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\RecipeManagement.css
 F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\RecipeManagement.jsx
 F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\SmsMessagePanel.css
 F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\SmsMessagePanel.jsx
+F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\SupplierManagement.css
 F:\NodeJS\Restaurant POS\frontend\src\pages\Manager\SupplierManagement.jsx
 F:\NodeJS\Restaurant POS\frontend\src\pages\notifications\Notifications.css
 F:\NodeJS\Restaurant POS\frontend\src\pages\notifications\Notifications.jsx

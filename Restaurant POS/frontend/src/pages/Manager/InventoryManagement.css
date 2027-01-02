@@ -1,0 +1,456 @@
+/* =========================================
+   INVENTORY MANAGEMENT
+========================================= */
+
+.inventory-page {
+    padding: 24px !important;
+    color: #25263f;
+    font-family: "Poppins", sans-serif;
+}
+
+.inventory-page h3,
+.inventory-page h5,
+.inventory-page h6 {
+    color: #25263f;
+    font-weight: 600;
+}
+
+.inventory-page .text-muted {
+    color: #85869a !important;
+}
+
+/* Cards */
+
+.inventory-page .card {
+    border: 1px solid #e9eaf2 !important;
+    border-radius: 14px;
+    background: #ffffff;
+    box-shadow: 0 3px 14px rgba(37, 38, 63, 0.045) !important;
+}
+
+.inventory-page .card-header {
+    padding: 17px 20px;
+    border-bottom: 1px solid #e9eaf2;
+    border-radius: 14px 14px 0 0 !important;
+    background: #ffffff !important;
+}
+
+.inventory-page .card-body {
+    padding: 22px;
+}
+
+/* Inputs */
+
+.inventory-page .form-label {
+    display: block;
+    margin-bottom: 7px;
+    color: #44455e;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.inventory-page .form-control,
+.inventory-page .form-select {
+    min-height: 43px;
+    border: 1px solid #e5e6ee;
+    border-radius: 8px;
+    background-color: #ffffff;
+    color: #303149;
+    font-family: "Poppins", sans-serif;
+    font-size: 12px;
+    box-shadow: none;
+}
+
+.inventory-page textarea.form-control {
+    min-height: 75px;
+    resize: vertical;
+}
+
+.inventory-page .form-control:focus,
+.inventory-page .form-select:focus {
+    border-color: #8178e8;
+    box-shadow: 0 0 0 3px rgba(81, 69, 205, 0.1);
+}
+
+.inventory-page .form-control:disabled {
+    background: #f4f5f9;
+    color: #777990;
+}
+
+.inventory-page .form-control::placeholder {
+    color: #a1a2b1;
+}
+
+.inventory-page .form-check-input {
+    width: 17px;
+    height: 17px;
+    border-color: #c9cad8;
+    cursor: pointer;
+}
+
+.inventory-page .form-check-input:checked {
+    border-color: #5145cd;
+    background-color: #5145cd;
+}
+
+.inventory-page .form-check-input:focus {
+    border-color: #8178e8;
+    box-shadow: 0 0 0 3px rgba(81, 69, 205, 0.1);
+}
+
+.inventory-page .form-check-label {
+    color: #44455e;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+/* Buttons */
+
+.inventory-page .btn {
+    min-height: 36px;
+    border-radius: 8px;
+    font-family: "Poppins", sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.inventory-page .btn-primary {
+    border-color: #5145cd;
+    background: #5145cd;
+    color: #ffffff;
+}
+
+.inventory-page .btn-primary:hover {
+    border-color: #4035b5;
+    background: #4035b5;
+}
+
+.inventory-page .btn-outline-primary {
+    border-color: #5145cd;
+    color: #5145cd;
+}
+
+.inventory-page .btn-outline-primary:hover {
+    border-color: #5145cd;
+    background: #5145cd;
+    color: #ffffff;
+}
+
+.inventory-page .btn-outline-success {
+    border-color: #259967;
+    color: #259967;
+}
+
+.inventory-page .btn-outline-success:hover {
+    border-color: #218653;
+    background: #218653;
+    color: #ffffff;
+}
+
+.inventory-page .btn-outline-danger {
+    border-color: #dc5b65;
+    color: #d94d59;
+}
+
+.inventory-page .btn-outline-danger:hover {
+    border-color: #d94d59;
+    background: #d94d59;
+    color: #ffffff;
+}
+
+.inventory-page .btn-outline-secondary {
+    border-color: #dfe0e9;
+    color: #666980;
+}
+
+.inventory-page .btn-outline-secondary:hover {
+    border-color: #5145cd;
+    background: #5145cd;
+    color: #ffffff;
+}
+
+.inventory-page .btn-light {
+    border-color: #e9eaf2;
+    background: #f5f6fa;
+    color: #55576d;
+}
+
+.inventory-page .btn-light:hover {
+    background: #e9eaf2;
+}
+
+.inventory-page .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+/* Search */
+
+.inventory-page .input-group {
+    min-height: 44px;
+}
+
+.inventory-page .input-group-text {
+    border-color: #e5e6ee;
+    border-radius: 8px 0 0 8px;
+    background: #ffffff;
+    color: #85869a;
+    padding: 0 14px;
+}
+
+.inventory-page .input-group .form-control {
+    border-radius: 0 8px 8px 0;
+}
+
+/* Recipe conversion section */
+
+.inventory-page .border.rounded.p-3.mt-4 {
+    border-color: #e5e6ee !important;
+    border-radius: 12px !important;
+    background: #fcfcff;
+}
+
+.inventory-page .border.rounded.p-3.mt-4 h6 {
+    margin-bottom: 10px;
+}
+
+.inventory-page .alert-info {
+    border: 1px solid #dedcff;
+    border-radius: 9px;
+    background: #f2f1ff;
+    color: #5145a8;
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+.inventory-page .alert-secondary {
+    border: 1px solid #e5e6ee;
+    border-radius: 9px;
+    background: #f5f6fa;
+    color: #666980;
+    font-size: 12px;
+}
+
+.inventory-page .alert-warning {
+    border: 1px solid #f1dfb7;
+    border-radius: 9px;
+    background: #fff9ed;
+    color: #91651d;
+    font-size: 12px;
+}
+
+.inventory-page .table-bordered {
+    border-color: #e5e6ee;
+}
+
+.inventory-page .table-bordered th,
+.inventory-page .table-bordered td {
+    border-color: #e5e6ee;
+    vertical-align: middle;
+}
+
+.inventory-page .table-bordered thead th {
+    background: #f7f8fc;
+}
+
+/* Purchase summary */
+
+.inventory-page .bg-light {
+    background: #f7f8fc !important;
+}
+
+.inventory-page .card.bg-light {
+    border: 1px solid #e9eaf2 !important;
+    border-radius: 12px;
+}
+
+.inventory-page .card.bg-light .card-body {
+    padding: 20px;
+}
+
+.inventory-page .card.bg-light h6 {
+    margin-bottom: 15px;
+}
+
+.inventory-page .card.bg-light span {
+    color: #777990;
+    font-size: 12px;
+}
+
+.inventory-page .card.bg-light strong {
+    color: #303149;
+    font-size: 13px;
+}
+
+.inventory-page hr {
+    border-color: #e5e6ee;
+    opacity: 1;
+}
+
+/* Alerts */
+
+.inventory-page .alert {
+    padding: 13px 16px;
+    border: 0;
+    border-radius: 10px;
+    font-size: 12px;
+}
+
+.inventory-page .alert-danger {
+    background: #fff0f0;
+    color: #b93838;
+}
+
+.inventory-page .alert-success {
+    background: #eaf8f0;
+    color: #218653;
+}
+
+/* Table */
+
+.inventory-page .table-responsive {
+    width: 100%;
+    border-radius: 9px;
+    overflow-x: auto;
+}
+
+.inventory-page .table {
+    margin-bottom: 0;
+    color: #55576d;
+    font-size: 12px;
+    vertical-align: middle;
+}
+
+.inventory-page .table thead th {
+    padding: 14px 12px;
+    border-bottom: 1px solid #e5e6ee;
+    background: #f7f8fc;
+    color: #666980;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.inventory-page .table tbody td {
+    padding: 13px 12px;
+    border-color: #eff0f5;
+    color: #55576d;
+}
+
+.inventory-page .table tbody tr:hover {
+    background: #fafaff;
+}
+
+.inventory-page .table tbody td.fw-semibold {
+    color: #303149;
+}
+
+.inventory-page .table .text-nowrap {
+    white-space: nowrap;
+}
+
+/* Status badges */
+
+.inventory-page .badge {
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 500;
+}
+
+.inventory-page .bg-success {
+    background: #e6f6ed !important;
+    color: #218653 !important;
+}
+
+.inventory-page .bg-warning {
+    background: #fff4db !important;
+    color: #94651a !important;
+}
+
+.inventory-page .bg-danger {
+    background: #ffeded !important;
+    color: #c44750 !important;
+}
+
+/* Empty and loading states */
+
+.inventory-page .text-center.py-5 {
+    padding-top: 45px !important;
+    padding-bottom: 45px !important;
+}
+
+.inventory-page .text-center.py-5 h5 {
+    margin-bottom: 8px;
+    font-size: 15px;
+}
+
+.inventory-page .text-center.py-5 p {
+    font-size: 12px;
+}
+
+.inventory-page .text-center.py-5 svg {
+    color: #9999ad !important;
+}
+
+/* Responsive */
+
+@media (max-width: 992px) {
+    .inventory-page {
+        padding: 18px !important;
+    }
+
+    .inventory-page .card-body {
+        padding: 18px;
+    }
+
+    .inventory-page .table {
+        min-width: 850px;
+    }
+}
+
+@media (max-width: 768px) {
+    .inventory-page {
+        padding: 15px !important;
+    }
+
+    .inventory-page .card-body {
+        padding: 15px;
+    }
+
+    .inventory-page .card-header {
+        padding: 14px 15px;
+    }
+
+    .inventory-page .d-flex.justify-content-between {
+        gap: 12px;
+    }
+
+    .inventory-page .btn-primary {
+        font-size: 11px;
+    }
+}
+
+@media (max-width: 480px) {
+    .inventory-page {
+        padding: 11px !important;
+    }
+
+    .inventory-page .card-body {
+        padding: 12px;
+    }
+
+    .inventory-page h3 {
+        font-size: 20px;
+    }
+
+    .inventory-page .form-control,
+    .inventory-page .form-select {
+        font-size: 12px;
+    }
+
+    .inventory-page .card-header {
+        padding: 12px;
+    }
+}

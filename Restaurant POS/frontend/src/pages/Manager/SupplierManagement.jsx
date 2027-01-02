@@ -6,7 +6,7 @@ import {
     FaTimes,
     FaTruck
 } from "react-icons/fa";
-import "./ManagerModules.css";
+import "./SupplierManagement.css";
 import supplierService from "../../services/supplierService";
 
 const initialForm = {
@@ -182,7 +182,7 @@ const SupplierManagement = () => {
     };
 
     return (
-        <div className="container-fluid py-4">
+        <div className="container-fluid py-4 supplier-management-page">
             <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
                 <div>
                     <h3 className="fw-bold mb-1">Supplier Management</h3>

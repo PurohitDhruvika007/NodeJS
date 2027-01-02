@@ -1,76 +1,109 @@
+/* ==========================================
+   RESTROPRO - 404 NOT FOUND
+========================================== */
+
 .not-found-page {
     min-height: 100vh;
+    width: 100%;
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 24px;
-    background: #f5f2eb;
+    background: #f7f8fc;
     font-family: "Poppins", sans-serif;
+    box-sizing: border-box;
 }
 
 .not-found-content {
+    position: relative;
     width: 100%;
-    max-width: 480px;
-    padding: 45px 30px;
+    max-width: 490px;
+    padding: 48px 35px;
     text-align: center;
     background: #ffffff;
-    border: 1px solid #e9e4da;
-    border-radius: 14px;
-    box-shadow: 0 12px 35px rgba(28, 7, 112, 0.07);
+    border: 1px solid #e9eaf2;
+    border-radius: 16px;
+    box-shadow: 0 12px 40px rgba(39, 40, 75, 0.07);
 }
 
 .not-found-content h1 {
     margin: 0;
-    color: #1c0770;
-    font-size: 82px;
-    font-weight: 700;
+    color: #5145cd;
+    font-size: 88px;
+    font-weight: 750;
     line-height: 1.1;
+    letter-spacing: -4px;
 }
 
 .not-found-content h2 {
     margin: 18px 0 10px;
-    color: #25213a;
+    color: #292b3d;
     font-size: 24px;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 .not-found-content p {
-    margin: 0 0 26px;
-    color: #85818c;
+    max-width: 360px;
+    margin: 0 auto 28px;
+    color: #85899b;
     font-size: 13px;
-    line-height: 1.7;
+    line-height: 1.8;
 }
 
 .not-found-button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 44px;
-    padding: 0 24px;
-    border-radius: 7px;
-    background: #1c0770;
+    min-height: 45px;
+    padding: 0 25px;
+    border: 1px solid #5145cd;
+    border-radius: 8px;
+    background: #5145cd;
     color: #ffffff;
-    font-size: 13px;
-    font-weight: 500;
+    font-family: "Poppins", sans-serif;
+    font-size: 12px;
+    font-weight: 600;
     text-decoration: none;
-    transition: background 0.2s ease;
+    transition: all 0.2s ease;
 }
 
 .not-found-button:hover {
-    background: #2b1590;
+    background: #4035b3;
+    border-color: #4035b3;
     color: #ffffff;
+    box-shadow: 0 5px 15px rgba(81, 69, 205, 0.2);
+    transform: translateY(-2px);
+}
+
+.not-found-button:focus-visible {
+    outline: 3px solid rgba(81, 69, 205, 0.25);
+    outline-offset: 3px;
 }
 
 @media (max-width: 480px) {
+    .not-found-page {
+        padding: 18px;
+    }
+
     .not-found-content {
-        padding: 35px 20px;
+        padding: 38px 20px;
+        border-radius: 13px;
     }
 
     .not-found-content h1 {
-        font-size: 68px;
+        font-size: 70px;
     }
 
     .not-found-content h2 {
+        margin-top: 15px;
         font-size: 21px;
+    }
+
+    .not-found-content p {
+        font-size: 12px;
+    }
+
+    .not-found-button {
+        width: 100%;
     }
 }

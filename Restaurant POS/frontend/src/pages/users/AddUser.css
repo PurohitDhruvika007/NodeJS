@@ -1,44 +1,48 @@
 .add-user-page {
     width: 100%;
-    padding: 24px;
-    color: #29243d;
+    min-width: 0;
+    padding: 26px;
+    color: #25263f;
     font-family: "Poppins", sans-serif;
 }
 
 .add-user-page-header {
-    margin-bottom: 24px;
+    margin-bottom: 25px;
 }
 
 .add-user-back-button {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 9px;
     padding: 0;
-    margin-bottom: 15px;
+    margin-bottom: 16px;
     border: none;
     background: transparent;
-    color: #716a85;
+    color: #85869a;
     font-family: inherit;
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
+    transition: color 0.2s ease;
 }
 
 .add-user-back-button:hover {
-    color: #1c0770;
+    color: #5145cd;
 }
 
 .add-user-page-header h1 {
     margin: 0 0 7px;
-    color: #1c0770;
-    font-size: 25px;
+    color: #25263f;
+    font-size: 26px;
     font-weight: 700;
+    letter-spacing: -0.5px;
 }
 
 .add-user-page-header p {
     margin: 0;
-    color: #858096;
+    color: #85869a;
     font-size: 12px;
+    line-height: 1.6;
 }
 
 .add-user-form {
@@ -47,161 +51,183 @@
 }
 
 .add-user-card {
-    padding: 25px;
-    margin-bottom: 18px;
-    border: 1px solid #eeecf3;
-    border-radius: 11px;
+    padding: 27px;
+    margin-bottom: 20px;
+    border: 1px solid #e9eaf2;
+    border-radius: 13px;
     background: #ffffff;
-    box-shadow: 0 3px 14px rgba(32, 20, 75, 0.035);
+    box-shadow: 0 3px 14px rgba(37, 38, 63, 0.035);
 }
 
 .add-user-card-header {
     padding-bottom: 20px;
-    margin-bottom: 22px;
-    border-bottom: 1px solid #f0eef4;
+    margin-bottom: 24px;
+    border-bottom: 1px solid #eeeef4;
 }
 
 .add-user-card-header h2 {
-    margin: 0 0 6px;
-    color: #302a45;
+    margin: 0 0 7px;
+    color: #292a43;
     font-size: 16px;
-    font-weight: 700;
+    font-weight: 650;
 }
 
 .add-user-card-header p {
     margin: 0;
-    color: #918ba1;
+    color: #9293a5;
     font-size: 11px;
+    line-height: 1.6;
 }
 
 .add-user-fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px 20px;
+    gap: 23px 22px;
 }
 
 .add-user-field {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    gap: 8px;
+    gap: 9px;
 }
 
 .add-user-field label {
-    color: #51496b;
+    color: #45465f;
     font-size: 11px;
     font-weight: 600;
 }
 
 .add-user-field label span {
-    color: #c65345;
+    color: #d45b55;
 }
 
 .add-user-field>input,
+.add-user-field select,
 .add-user-password-wrapper input {
+    box-sizing: border-box;
     width: 100%;
-    height: 43px;
+    height: 44px;
     padding: 0 13px;
-    border: 1px solid #e8e5ef;
+    border: 1px solid #e4e5ee;
     border-radius: 8px;
     outline: none;
     background: #ffffff;
-    color: #302a45;
+    color: #34354e;
     font-family: inherit;
     font-size: 11px;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .add-user-field>input:focus,
+.add-user-field select:focus,
 .add-user-password-wrapper input:focus {
-    border-color: #1c0770;
-    box-shadow: 0 0 0 3px rgba(28, 7, 112, 0.06);
+    border-color: #5145cd;
+    box-shadow: 0 0 0 3px rgba(81, 69, 205, 0.09);
 }
 
 .add-user-field>input::placeholder,
 .add-user-password-wrapper input::placeholder {
-    color: #aaa5b6;
+    color: #a4a5b5;
+}
+
+.add-user-field select {
+    cursor: pointer;
 }
 
 .add-user-field>input:disabled {
-    background: #f7f6fa;
-    color: #81799a;
+    background: #f7f8fc;
+    color: #85869a;
     cursor: not-allowed;
 }
 
 .add-user-field small {
-    color: #9993a7;
+    color: #9293a5;
     font-size: 10px;
-    line-height: 1.5;
+    line-height: 1.6;
 }
 
 .add-user-password-wrapper {
     position: relative;
     display: flex;
     align-items: center;
+    min-width: 0;
 }
 
 .add-user-password-wrapper input {
-    padding-right: 43px;
+    padding-right: 45px;
 }
 
 .add-user-password-wrapper button {
     position: absolute;
-    right: 12px;
+    right: 11px;
     display: flex;
     align-items: center;
     justify-content: center;
+    width: 30px;
+    height: 30px;
     padding: 5px;
     border: none;
+    border-radius: 6px;
     background: transparent;
-    color: #918ba1;
+    color: #9293a5;
     font-size: 13px;
     cursor: pointer;
+    transition: color 0.2s ease, background 0.2s ease;
 }
 
 .add-user-password-wrapper button:hover {
-    color: #1c0770;
+    background: #f1f0ff;
+    color: #5145cd;
+}
+
+.add-user-password-wrapper button:focus-visible {
+    outline: 2px solid #5145cd;
+    outline-offset: 2px;
 }
 
 .add-user-status-card {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 15px;
+    gap: 18px;
 }
 
 .add-user-status-content {
     display: flex;
     align-items: center;
-    gap: 22px;
+    gap: 25px;
+    min-width: 0;
 }
 
 .add-user-status-content strong {
     display: block;
-    margin-bottom: 5px;
-    color: #302a45;
+    margin-bottom: 6px;
+    color: #30314b;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 650;
 }
 
 .add-user-status-content p {
     margin: 0;
-    color: #918ba1;
+    color: #9293a5;
     font-size: 10px;
+    line-height: 1.6;
 }
 
 .add-user-switch {
     position: relative;
     display: inline-block;
-    width: 42px;
-    height: 23px;
+    width: 43px;
+    height: 24px;
     flex-shrink: 0;
     cursor: pointer;
 }
 
 .add-user-switch input {
-    width: 0;
-    height: 0;
+    position: absolute;
+    width: 1px;
+    height: 1px;
     opacity: 0;
 }
 
@@ -209,7 +235,7 @@
     position: absolute;
     inset: 0;
     border-radius: 20px;
-    background: #d8d5df;
+    background: #d9dae4;
     transition: background 0.2s ease;
 }
 
@@ -217,16 +243,17 @@
     position: absolute;
     bottom: 3px;
     left: 3px;
-    width: 17px;
-    height: 17px;
+    width: 18px;
+    height: 18px;
     border-radius: 50%;
     background: #ffffff;
+    box-shadow: 0 1px 3px rgba(30, 31, 50, 0.15);
     content: "";
     transition: transform 0.2s ease;
 }
 
 .add-user-switch input:checked+.add-user-switch-slider {
-    background: #21845c;
+    background: #5145cd;
 }
 
 .add-user-switch input:checked+.add-user-switch-slider::before {
@@ -234,36 +261,37 @@
 }
 
 .add-user-switch input:focus-visible+.add-user-switch-slider {
-    outline: 3px solid rgba(28, 7, 112, 0.15);
-    outline-offset: 2px;
+    outline: 3px solid rgba(81, 69, 205, 0.2);
+    outline-offset: 3px;
 }
 
 .add-user-status-label {
-    padding: 6px 11px;
+    padding: 6px 12px;
     border-radius: 20px;
     font-size: 10px;
     font-weight: 600;
+    white-space: nowrap;
 }
 
 .add-user-status-label.active {
-    background: #e8f6ef;
-    color: #21845c;
+    background: #e9f7ef;
+    color: #27845b;
 }
 
 .add-user-status-label.inactive {
-    background: #f1eff4;
-    color: #81799a;
+    background: #f0f1f5;
+    color: #77798d;
 }
 
 .add-user-error {
-    padding: 12px 15px;
-    margin-bottom: 18px;
-    border: 1px solid #f2d3ce;
-    border-radius: 8px;
-    background: #fff3f1;
-    color: #b94c3e;
+    padding: 13px 16px;
+    margin-bottom: 19px;
+    border: 1px solid #f0d5d2;
+    border-radius: 9px;
+    background: #fff5f3;
+    color: #b84e46;
     font-size: 11px;
-    line-height: 1.6;
+    line-height: 1.7;
 }
 
 .add-user-form-actions {
@@ -271,44 +299,64 @@
     align-items: center;
     justify-content: flex-end;
     gap: 12px;
-    padding-top: 5px;
+    padding-top: 4px;
 }
 
 .add-user-form-actions button {
-    min-width: 125px;
-    min-height: 42px;
-    padding: 0 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 130px;
+    min-height: 43px;
+    padding: 0 19px;
     border: 1px solid transparent;
     border-radius: 8px;
     font-family: inherit;
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .add-user-cancel-button {
-    border-color: #e8e5ef !important;
+    border-color: #e4e5ee !important;
     background: #ffffff;
-    color: #625c73;
+    color: #62637a;
 }
 
 .add-user-cancel-button:hover {
-    background: #f7f6fa;
+    border-color: #cfd0df !important;
+    background: #f7f8fc;
+    color: #34354e;
 }
 
 .add-user-submit-button {
-    background: #1c0770;
+    background: #5145cd;
     color: #ffffff;
 }
 
 .add-user-submit-button:hover {
-    background: #2c168a;
+    background: #4035b5;
 }
 
 .add-user-form-actions button:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+.add-user-form-actions button:focus-visible {
+    outline: 3px solid rgba(81, 69, 205, 0.2);
+    outline-offset: 3px;
+}
+
+@media (max-width: 900px) {
+    .add-user-page {
+        padding: 22px;
+    }
+
+    .add-user-card {
+        padding: 23px;
+    }
 }
 
 @media (max-width: 650px) {
@@ -317,16 +365,17 @@
     }
 
     .add-user-page-header h1 {
-        font-size: 21px;
+        font-size: 22px;
     }
 
     .add-user-card {
-        padding: 18px;
+        padding: 19px;
+        border-radius: 11px;
     }
 
     .add-user-fields {
         grid-template-columns: 1fr;
-        gap: 18px;
+        gap: 19px;
     }
 
     .add-user-status-card {
@@ -335,14 +384,29 @@
     }
 
     .add-user-status-content {
-        gap: 12px;
+        gap: 15px;
     }
 
     .add-user-form-actions {
         flex-direction: column-reverse;
+        align-items: stretch;
     }
 
     .add-user-form-actions button {
         width: 100%;
+    }
+}
+
+@media (max-width: 380px) {
+    .add-user-page {
+        padding: 12px;
+    }
+
+    .add-user-card {
+        padding: 15px;
+    }
+
+    .add-user-status-content {
+        gap: 10px;
     }
 }

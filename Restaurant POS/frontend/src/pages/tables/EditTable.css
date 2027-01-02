@@ -1,10 +1,12 @@
 .edit-table-page {
     width: 100%;
     min-width: 0;
-    padding: 24px;
+    padding: 26px;
     font-family: "Poppins", sans-serif;
-    color: #202044;
+    color: #25263f;
 }
+
+/* Header */
 
 .edit-table-header {
     margin-bottom: 25px;
@@ -15,81 +17,89 @@
     align-items: center;
     gap: 9px;
     padding: 0;
-    margin-bottom: 18px;
+    margin-bottom: 17px;
     border: none;
     background: transparent;
-    color: #6255a5;
-    font-size: 13px;
-    font-weight: 500;
+    color: #5145cd;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
     cursor: pointer;
+    transition: color 0.2s ease;
 }
 
 .edit-table-back:hover {
-    color: #35266f;
+    color: #4035b5;
 }
 
 .edit-table-header h1 {
     margin: 0;
-    color: #202044;
-    font-size: 25px;
+    color: #25263f;
+    font-size: 26px;
     font-weight: 700;
+    letter-spacing: -0.5px;
 }
 
 .edit-table-header p {
     margin: 7px 0 0;
-    color: #85859b;
-    font-size: 13px;
+    color: #85869a;
+    font-size: 12px;
+    line-height: 1.6;
 }
+
+/* Main card */
 
 .edit-table-card {
     width: 100%;
     max-width: 850px;
-    padding: 28px;
-    border: 1px solid #eae9f2;
-    border-radius: 14px;
+    padding: 27px;
+    border: 1px solid #e9eaf2;
+    border-radius: 13px;
     background: #ffffff;
-    box-shadow: 0 5px 20px rgba(32, 32, 68, 0.04);
+    box-shadow: 0 4px 16px rgba(37, 38, 63, 0.035);
 }
 
 .edit-table-card-heading {
     display: flex;
     align-items: center;
     gap: 14px;
-    padding-bottom: 23px;
-    margin-bottom: 25px;
-    border-bottom: 1px solid #eeeeF4;
+    padding-bottom: 21px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid #ececf3;
 }
 
 .edit-table-heading-icon {
     display: flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     width: 46px;
     height: 46px;
-    flex-shrink: 0;
     border-radius: 11px;
-    background: #efedf8;
-    color: #55458f;
-    font-size: 19px;
+    background: #eeecff;
+    color: #5145cd;
+    font-size: 18px;
 }
 
 .edit-table-card-heading h2 {
     margin: 0;
-    color: #252448;
-    font-size: 17px;
-    font-weight: 600;
+    color: #25263f;
+    font-size: 16px;
+    font-weight: 700;
 }
 
 .edit-table-card-heading p {
     margin: 5px 0 0;
-    color: #88889c;
-    font-size: 12px;
+    color: #85869a;
+    font-size: 11px;
 }
+
+/* Form */
 
 .edit-table-form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px;
+    gap: 21px;
 }
 
 .edit-table-form-group {
@@ -100,179 +110,235 @@
 }
 
 .edit-table-form-group label {
-    color: #393852;
-    font-size: 13px;
+    color: #44455f;
+    font-size: 11px;
     font-weight: 600;
 }
 
 .edit-table-form-group label span {
-    color: #d34d5b;
+    color: #d15d5d;
 }
 
 .edit-table-form-group input,
 .edit-table-form-group select {
+    box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    height: 46px;
+    height: 44px;
     padding: 0 13px;
-    border: 1px solid #e1e0eb;
+    border: 1px solid #e4e5ee;
     border-radius: 8px;
     outline: none;
     background: #ffffff;
-    color: #33324e;
+    color: #353650;
     font-family: inherit;
-    font-size: 13px;
-    transition: border-color 0.2s, box-shadow 0.2s;
+    font-size: 11px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .edit-table-form-group input::placeholder {
-    color: #aaa9b8;
+    color: #a1a2b2;
+}
+
+.edit-table-form-group input:hover,
+.edit-table-form-group select:hover {
+    border-color: #c9c8dc;
 }
 
 .edit-table-form-group input:focus,
 .edit-table-form-group select:focus {
-    border-color: #7163ad;
-    box-shadow: 0 0 0 3px rgba(113, 99, 173, 0.10);
+    border-color: #8b84df;
+    box-shadow: 0 0 0 3px rgba(81, 69, 205, 0.09);
+}
+
+.edit-table-form-group input:disabled,
+.edit-table-form-group select:disabled {
+    background: #f5f5f9;
+    cursor: not-allowed;
 }
 
 .edit-table-form-group small {
-    color: #d34d5b;
-    font-size: 11px;
+    color: #c65353;
+    font-size: 10px;
+    line-height: 1.5;
 }
 
-.edit-table-note {
-    padding: 13px 15px;
-    margin-top: 25px;
-    border-radius: 8px;
-    background: #f5f4fa;
-    color: #66627f;
-    font-size: 12px;
-    line-height: 1.7;
-}
-
-.edit-table-note strong {
-    color: #4b407e;
-}
+/* Error message */
 
 .edit-table-error-message {
     padding: 12px 14px;
     margin-bottom: 20px;
-    border: 1px solid #f0c8cd;
+    border: 1px solid #f0d5d2;
     border-radius: 8px;
-    background: #fff3f4;
-    color: #b63847;
-    font-size: 12px;
+    background: #fff7f6;
+    color: #bd5c54;
+    font-size: 11px;
+    line-height: 1.6;
 }
+
+/* Information note */
+
+.edit-table-note {
+    padding: 13px 15px;
+    margin-top: 24px;
+    border: 1px solid #e7e5fa;
+    border-radius: 8px;
+    background: #f5f4ff;
+    color: #686786;
+    font-size: 11px;
+    line-height: 1.7;
+}
+
+.edit-table-note strong {
+    color: #5145cd;
+    font-weight: 700;
+}
+
+/* Actions */
 
 .edit-table-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 12px;
-    padding-top: 24px;
-    margin-top: 25px;
-    border-top: 1px solid #eeeeF4;
+    gap: 11px;
+    padding-top: 22px;
+    margin-top: 24px;
+    border-top: 1px solid #ececf3;
 }
 
 .edit-table-actions button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 9px;
+    gap: 8px;
     min-width: 125px;
-    min-height: 43px;
-    padding: 0 18px;
+    min-height: 42px;
+    padding: 0 17px;
     border-radius: 8px;
     font-family: inherit;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
     cursor: pointer;
-    transition: 0.2s ease;
+    transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .edit-table-actions button:disabled {
-    opacity: 0.6;
+    opacity: 0.55;
     cursor: not-allowed;
 }
 
 .edit-table-cancel-btn {
-    border: 1px solid #dedde8;
+    border: 1px solid #e2e3eb;
     background: #ffffff;
-    color: #626178;
+    color: #62637a;
 }
 
 .edit-table-cancel-btn:hover:not(:disabled) {
-    background: #f5f4f9;
+    border-color: #cfd0df;
+    background: #f7f7fb;
 }
 
 .edit-table-submit-btn {
-    border: 1px solid #514386;
-    background: #514386;
+    border: 1px solid #5145cd;
+    background: #5145cd;
     color: #ffffff;
 }
 
 .edit-table-submit-btn:hover:not(:disabled) {
-    border-color: #3e326f;
-    background: #3e326f;
+    border-color: #4035b5;
+    background: #4035b5;
 }
 
+/* Error and loading state */
+
 .edit-table-error-state {
+    width: 100%;
     max-width: 850px;
+    box-sizing: border-box;
     padding: 35px 20px;
-    border: 1px solid #eae9f2;
+    border: 1px solid #e9eaf2;
     border-radius: 12px;
     background: #ffffff;
     text-align: center;
+    box-shadow: 0 4px 16px rgba(37, 38, 63, 0.025);
 }
 
 .edit-table-error-state h3 {
     margin: 0 0 8px;
-    color: #292747;
-    font-size: 17px;
+    color: #25263f;
+    font-size: 16px;
+    font-weight: 700;
 }
 
 .edit-table-error-state p {
     margin: 0 0 18px;
-    color: #85859b;
-    font-size: 13px;
+    color: #85869a;
+    font-size: 11px;
+    line-height: 1.6;
 }
 
 .edit-table-error-state button {
     padding: 10px 18px;
-    border: none;
+    border: 1px solid #5145cd;
     border-radius: 7px;
-    background: #514386;
+    background: #5145cd;
     color: #ffffff;
     font-family: inherit;
-    font-size: 12px;
+    font-size: 11px;
+    font-weight: 600;
     cursor: pointer;
+    transition: background 0.2s ease;
 }
+
+.edit-table-error-state button:hover {
+    background: #4035b5;
+}
+
+/* Responsive */
 
 @media (max-width: 768px) {
     .edit-table-page {
-        padding: 18px;
+        padding: 20px 15px;
     }
 
     .edit-table-card {
         padding: 22px;
     }
+
+    .edit-table-form-grid {
+        gap: 18px;
+    }
 }
 
 @media (max-width: 560px) {
     .edit-table-page {
-        padding: 14px;
+        padding: 16px 11px;
     }
 
     .edit-table-header h1 {
-        font-size: 21px;
+        font-size: 22px;
+    }
+
+    .edit-table-header p {
+        font-size: 11px;
     }
 
     .edit-table-card {
-        padding: 18px;
+        padding: 17px;
+    }
+
+    .edit-table-card-heading {
+        gap: 11px;
+    }
+
+    .edit-table-heading-icon {
+        width: 41px;
+        height: 41px;
+        font-size: 16px;
     }
 
     .edit-table-form-grid {
         grid-template-columns: 1fr;
-        gap: 18px;
+        gap: 17px;
     }
 
     .edit-table-actions {
@@ -286,7 +352,7 @@
 
 @media (max-width: 360px) {
     .edit-table-page {
-        padding: 10px;
+        padding: 12px 9px;
     }
 
     .edit-table-card {
@@ -294,10 +360,15 @@
     }
 
     .edit-table-header h1 {
-        font-size: 19px;
+        font-size: 20px;
     }
 
-    .edit-table-card-heading {
-        gap: 10px;
+    .edit-table-card-heading h2 {
+        font-size: 14px;
+    }
+
+    .edit-table-note {
+        padding: 11px;
+        font-size: 10px;
     }
 }

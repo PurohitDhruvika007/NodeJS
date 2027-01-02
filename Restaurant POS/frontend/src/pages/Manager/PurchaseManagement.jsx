@@ -12,7 +12,7 @@ import {
     FaHistory
 } from "react-icons/fa";
 
-import "./ManagerModules.css";
+import "./PurchaseManagement.css";
 
 import purchaseService from "../../services/purchaseService";
 import supplierService from "../../services/supplierService";
@@ -1085,10 +1085,10 @@ const PurchaseManagement = () => {
                                             <td>
                                                 <span
                                                     className={`badge ${purchase.paymentStatus === "Paid"
-                                                            ? "bg-success"
-                                                            : purchase.paymentStatus === "Partially Paid"
-                                                                ? "bg-warning text-dark"
-                                                                : "bg-danger"
+                                                        ? "bg-success"
+                                                        : purchase.paymentStatus === "Partially Paid"
+                                                            ? "bg-warning text-dark"
+                                                            : "bg-danger"
                                                         }`}
                                                 >
                                                     {purchase.paymentStatus}
@@ -1098,8 +1098,8 @@ const PurchaseManagement = () => {
                                             <td>
                                                 <span
                                                     className={`badge ${purchase.purchaseStatus === "Received"
-                                                            ? "bg-success"
-                                                            : "bg-secondary"
+                                                        ? "bg-success"
+                                                        : "bg-secondary"
                                                         }`}
                                                 >
                                                     {purchase.purchaseStatus}

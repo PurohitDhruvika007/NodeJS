@@ -1,7 +1,7 @@
 .saas-landing-page {
     min-height: 100vh;
-    background: #faf8f4;
-    color: #211b32;
+    background: #f7f8fc;
+    color: #25263a;
     font-family: "Poppins", sans-serif;
     overflow: hidden;
 }
@@ -10,33 +10,38 @@
     box-sizing: border-box;
 }
 
+.saas-landing-page a,
+.saas-landing-page button {
+    font-family: inherit;
+}
+
 .saas-header {
     width: 100%;
-    min-height: 88px;
-    padding: 15px 7%;
+    min-height: 82px;
+    padding: 14px 7%;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 25px;
     background: #ffffff;
-    border-bottom: 1px solid #eeebf2;
+    border-bottom: 1px solid #eceef4;
 }
 
 .saas-brand {
     display: flex;
     align-items: center;
     gap: 12px;
-    color: #211b32;
+    color: #25263a;
     text-decoration: none;
 }
 
 .saas-brand-icon {
-    width: 45px;
-    height: 45px;
+    width: 46px;
+    height: 46px;
     display: grid;
     place-items: center;
-    background: #eeeafa;
-    color: #43258b;
+    background: #eeedff;
+    color: #5145cd;
     border-radius: 12px;
     font-size: 20px;
 }
@@ -52,8 +57,8 @@
 .saas-footer-brand span {
     display: block;
     margin-top: 2px;
-    color: #827d8e;
-    font-size: 11px;
+    color: #85889a;
+    font-size: 10px;
 }
 
 .saas-navigation,
@@ -65,7 +70,7 @@
 
 .saas-navigation a,
 .saas-footer-links a {
-    color: #5e596a;
+    color: #64677b;
     text-decoration: none;
     font-size: 13px;
     font-weight: 500;
@@ -74,11 +79,11 @@
 
 .saas-navigation a:hover,
 .saas-footer-links a:hover {
-    color: #5634a1;
+    color: #5145cd;
 }
 
 .saas-signin-btn {
-    color: #38246e;
+    color: #5145cd;
     font-size: 13px;
     font-weight: 600;
     text-decoration: none;
@@ -92,9 +97,9 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    background: #38216f;
+    background: #5145cd;
     color: #ffffff;
-    border: none;
+    border: 1px solid #5145cd;
     border-radius: 8px;
     text-decoration: none;
     font-size: 13px;
@@ -104,10 +109,14 @@
 
 .saas-header-cta:hover,
 .saas-primary-btn:hover {
-    background: #51349a;
+    background: #4035b5;
+    border-color: #4035b5;
     color: #ffffff;
     transform: translateY(-2px);
+    box-shadow: 0 7px 18px rgba(81, 69, 205, 0.18);
 }
+
+/* Hero */
 
 .saas-hero {
     min-height: 590px;
@@ -117,8 +126,8 @@
     align-items: center;
     gap: 65px;
     background:
-        radial-gradient(circle at 85% 20%, #e9e3f6 0, transparent 35%),
-        #faf8f4;
+        radial-gradient(circle at 85% 20%, rgba(81, 69, 205, 0.10), transparent 35%),
+        #f7f8fc;
 }
 
 .saas-hero-content {
@@ -129,15 +138,15 @@
 .saas-section-heading>span,
 .saas-about-content>span {
     display: inline-block;
-    color: #6242a0;
+    color: #5145cd;
     font-size: 11px;
     font-weight: 700;
-    letter-spacing: 2px;
+    letter-spacing: 1.8px;
 }
 
 .saas-hero-content h1 {
     margin: 20px 0;
-    color: #211b32;
+    color: #25263a;
     font-size: clamp(38px, 4.2vw, 59px);
     line-height: 1.2;
     font-weight: 700;
@@ -145,12 +154,12 @@
 }
 
 .saas-hero-content h1 span {
-    color: #5637a0;
+    color: #5145cd;
 }
 
 .saas-hero-content>p {
     max-width: 560px;
-    color: #777180;
+    color: #777b8f;
     font-size: 14px;
     line-height: 1.9;
 }
@@ -169,8 +178,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: #3c3158;
-    border: 1px solid #dcd5e8;
+    color: #5145cd;
+    border: 1px solid #dcdcf0;
     border-radius: 8px;
     text-decoration: none;
     font-size: 12px;
@@ -179,8 +188,9 @@
 }
 
 .saas-secondary-btn:hover {
-    background: #eeeafa;
-    color: #38216f;
+    background: #eeedff;
+    border-color: #5145cd;
+    color: #4035b5;
 }
 
 .saas-hero-benefits {
@@ -195,14 +205,16 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    color: #696375;
+    color: #686c80;
     font-size: 11px;
     font-weight: 500;
 }
 
 .saas-hero-benefits svg {
-    color: #6242a0;
+    color: #5145cd;
 }
+
+/* Dashboard preview */
 
 .saas-hero-visual {
     display: flex;
@@ -215,9 +227,9 @@
     max-width: 430px;
     padding: 13px;
     background: #ffffff;
-    border: 1px solid #e8e3ee;
+    border: 1px solid #e7e9f1;
     border-radius: 17px;
-    box-shadow: 0 22px 65px rgba(46, 30, 88, 0.11);
+    box-shadow: 0 22px 65px rgba(39, 42, 85, 0.11);
     transform: rotate(1deg);
 }
 
@@ -227,8 +239,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    color: #716b7c;
-    border-bottom: 1px solid #f0edf3;
+    color: #777b8f;
+    border-bottom: 1px solid #eff0f5;
     font-size: 10px;
     font-weight: 600;
 }
@@ -238,7 +250,7 @@
     height: 7px;
     display: inline-block;
     margin-right: 5px;
-    background: #d5cde5;
+    background: #c9c9e9;
     border-radius: 50%;
 }
 
@@ -248,6 +260,7 @@
 
 .saas-preview-body h3 {
     margin-bottom: 20px;
+    color: #25263a;
     font-size: 17px;
     font-weight: 700;
 }
@@ -265,29 +278,30 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
-    background: #f8f6fc;
-    border: 1px solid #eeeaf5;
+    background: #f7f8fc;
+    border: 1px solid #eceef5;
     border-radius: 11px;
 }
 
 .saas-preview-card>svg {
     margin-bottom: 4px;
-    color: #6545a2;
+    color: #5145cd;
     font-size: 19px;
 }
 
 .saas-preview-card strong {
+    color: #303249;
     font-size: 13px;
 }
 
 .saas-preview-card span {
-    color: #6545a2;
+    color: #5145cd;
     font-size: 11px;
     font-weight: 600;
 }
 
 .saas-preview-card small {
-    color: #8b8594;
+    color: #85889a;
     font-size: 9px;
 }
 
@@ -297,12 +311,12 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    background: #f4f1fa;
+    background: #f0f1ff;
     border-radius: 10px;
 }
 
 .saas-preview-bottom>svg {
-    color: #6242a0;
+    color: #5145cd;
     font-size: 22px;
 }
 
@@ -312,12 +326,13 @@
 }
 
 .saas-preview-bottom strong {
+    color: #303249;
     font-size: 11px;
 }
 
 .saas-preview-bottom small {
     margin-top: 4px;
-    color: #817b8b;
+    color: #818498;
     font-size: 9px;
 }
 
@@ -327,9 +342,9 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    background: #eeeafa;
+    background: #eeedff;
     border-radius: 10px;
-    color: #51358e;
+    color: #5145cd;
 }
 
 .saas-preview-trial>svg {
@@ -350,9 +365,15 @@
     font-size: 10px;
 }
 
+/* Features */
+
 .saas-features-section,
 .saas-pricing-section {
     padding: 85px 8%;
+}
+
+.saas-features-section {
+    background: #ffffff;
 }
 
 .saas-section-heading {
@@ -364,7 +385,7 @@
 .saas-section-heading h2,
 .saas-about-content h2 {
     margin: 14px 0;
-    color: #211b32;
+    color: #25263a;
     font-size: clamp(29px, 3vw, 40px);
     line-height: 1.3;
     font-weight: 700;
@@ -373,7 +394,7 @@
 
 .saas-section-heading p,
 .saas-about-content>p {
-    color: #817b89;
+    color: #818498;
     font-size: 13px;
     line-height: 1.9;
 }
@@ -382,7 +403,7 @@
     max-width: 1150px;
     margin: auto;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 20px;
 }
 
@@ -390,14 +411,15 @@
     min-height: 220px;
     padding: 27px 22px;
     background: #ffffff;
-    border: 1px solid #eeeaf2;
+    border: 1px solid #e9ebf3;
     border-radius: 12px;
     transition: 0.25s ease;
 }
 
 .saas-feature-card:hover {
     transform: translateY(-5px);
-    box-shadow: 0 15px 35px rgba(46, 30, 88, 0.08);
+    border-color: #d4d1fa;
+    box-shadow: 0 15px 35px rgba(39, 42, 85, 0.08);
 }
 
 .saas-feature-icon {
@@ -405,28 +427,30 @@
     height: 48px;
     display: grid;
     place-items: center;
-    background: #eeeafa;
-    color: #57399a;
+    background: #eeedff;
+    color: #5145cd;
     border-radius: 11px;
     font-size: 19px;
 }
 
 .saas-feature-card h3 {
     margin: 20px 0 9px;
-    color: #302744;
+    color: #303249;
     font-size: 14px;
     font-weight: 650;
 }
 
 .saas-feature-card p {
     margin: 0;
-    color: #898391;
+    color: #85889a;
     font-size: 11px;
     line-height: 1.8;
 }
 
+/* Pricing */
+
 .saas-pricing-section {
-    background: #f4f1f8;
+    background: #f7f8fc;
 }
 
 .saas-pricing-grid {
@@ -438,7 +462,6 @@
     gap: 22px;
 }
 
-/* Equal default appearance for all three cards */
 .saas-pricing-card {
     position: relative;
     min-width: 0;
@@ -446,27 +469,20 @@
     display: flex;
     flex-direction: column;
     background: #ffffff;
-    border: 1px solid #e8e2ef;
+    border: 1px solid #e5e7f0;
     border-radius: 14px;
-    box-shadow: none;
-    transform: none;
+    box-shadow: 0 5px 18px rgba(39, 42, 85, 0.035);
     transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
-/* Hover highlight for every plan, including the 6-month plan */
-.saas-pricing-grid .saas-pricing-card:hover,
-.saas-pricing-grid .saas-pricing-card.popular-plan:hover {
-    border: 2px solid #6042a0 !important;
-    padding: 29px 23px;
-    box-shadow: 0 12px 30px rgba(67, 43, 128, 0.12) !important;
-    transform: none !important;
+.saas-pricing-grid .saas-pricing-card:hover {
+    border-color: #5145cd;
+    box-shadow: 0 12px 30px rgba(81, 69, 205, 0.12);
 }
 
-/* Remove permanent popular-plan highlight */
-.saas-pricing-grid .saas-pricing-card.popular-plan {
-    border: 1px solid #e8e2ef;
-    padding: 30px 24px;
-    box-shadow: none;
+.saas-pricing-card.popular-plan {
+    border: 1px solid #e5e7f0;
+    box-shadow: 0 5px 18px rgba(39, 42, 85, 0.035);
     transform: none;
 }
 
@@ -478,7 +494,7 @@
     padding: 7px 15px;
     transform: translateX(-50%);
     white-space: nowrap;
-    background: #51358e;
+    background: #5145cd;
     color: #ffffff;
     border-radius: 20px;
     font-size: 9px;
@@ -487,13 +503,13 @@
 }
 
 .saas-value-badge {
-    background: #e9e5f3;
-    color: #51358e;
+    background: #e9edff;
+    color: #5145cd;
 }
 
 .saas-pricing-card h3 {
     margin: 8px 0;
-    color: #302744;
+    color: #303249;
     font-size: 19px;
     font-weight: 700;
 }
@@ -501,7 +517,7 @@
 .saas-plan-description {
     min-height: 42px;
     margin: 5px 0 17px;
-    color: #898391;
+    color: #85889a;
     font-size: 11px;
     line-height: 1.7;
 }
@@ -512,17 +528,17 @@
     flex-wrap: wrap;
     gap: 5px;
     padding-bottom: 20px;
-    border-bottom: 1px solid #eeeaf2;
+    border-bottom: 1px solid #eceef4;
 }
 
 .saas-plan-price strong {
-    color: #302052;
+    color: #303249;
     font-size: 31px;
     font-weight: 700;
 }
 
 .saas-plan-price span {
-    color: #898391;
+    color: #85889a;
     font-size: 10px;
 }
 
@@ -532,8 +548,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    background: #f0edf8;
-    color: #50348c;
+    background: #eeedff;
+    color: #5145cd;
     border-radius: 7px;
     font-size: 10px;
     font-weight: 600;
@@ -545,7 +561,7 @@
 
 .saas-plan-users {
     margin: 17px 0 12px;
-    color: #655d72;
+    color: #64677b;
     font-size: 11px;
     font-weight: 600;
 }
@@ -561,7 +577,7 @@
     display: flex;
     align-items: flex-start;
     gap: 9px;
-    color: #706a7b;
+    color: #707489;
     font-size: 11px;
     line-height: 1.5;
 }
@@ -570,7 +586,7 @@
 .saas-modal-features svg {
     flex-shrink: 0;
     margin-top: 2px;
-    color: #6042a0;
+    color: #5145cd;
     font-size: 11px;
 }
 
@@ -578,13 +594,17 @@
     margin: 20px 0 12px;
     padding: 10px 0;
     background: transparent;
-    color: #57399a;
+    color: #5145cd;
     border: none;
-    border-bottom: 1px solid #e9e4f0;
+    border-bottom: 1px solid #e9ebf3;
     text-align: left;
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
+}
+
+.saas-plan-learn-more:hover {
+    color: #4035b5;
 }
 
 .saas-choose-plan-btn {
@@ -596,9 +616,9 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    background: #38216f;
+    background: #5145cd;
     color: #ffffff;
-    border: none;
+    border: 1px solid #5145cd;
     border-radius: 7px;
     font-family: inherit;
     font-size: 12px;
@@ -608,7 +628,9 @@
 }
 
 .saas-choose-plan-btn:hover {
-    background: #57399a;
+    background: #4035b5;
+    border-color: #4035b5;
+    box-shadow: 0 6px 15px rgba(81, 69, 205, 0.16);
 }
 
 .saas-pricing-message {
@@ -616,9 +638,9 @@
     margin: 30px auto;
     padding: 25px;
     background: #ffffff;
-    border: 1px solid #e8e2ef;
+    border: 1px solid #e5e7f0;
     border-radius: 10px;
-    color: #777180;
+    color: #777b8f;
     text-align: center;
     font-size: 13px;
 }
@@ -627,19 +649,14 @@
     display: block;
     margin: 15px auto 0;
     padding: 9px 20px;
-    background: #38216f;
+    background: #5145cd;
     color: #ffffff;
     border: none;
     border-radius: 6px;
     cursor: pointer;
 }
 
-.saas-pricing-note {
-    margin: 30px 0 0;
-    color: #898391;
-    text-align: center;
-    font-size: 10px;
-}
+/* About */
 
 .saas-about-section {
     padding: 85px 10%;
@@ -667,8 +684,8 @@
     align-items: center;
     justify-content: center;
     text-align: center;
-    background: #f4f1fa;
-    border: 1px solid #e9e4f1;
+    background: #f7f8fc;
+    border: 1px solid #e9ebf3;
     border-radius: 15px;
 }
 
@@ -677,22 +694,24 @@
     height: 70px;
     display: grid;
     place-items: center;
-    background: #e6e0f3;
-    color: #52358f;
+    background: #eeedff;
+    color: #5145cd;
     border-radius: 18px;
     font-size: 29px;
 }
 
 .saas-about-visual h3 {
     margin: 22px 0 7px;
-    color: #302744;
+    color: #303249;
     font-size: 17px;
 }
 
 .saas-about-visual p {
-    color: #898391;
+    color: #85889a;
     font-size: 11px;
 }
+
+/* Footer */
 
 .saas-footer {
     min-height: 100px;
@@ -701,7 +720,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 25px;
-    background: #211b32;
+    background: #25263a;
 }
 
 .saas-footer-brand strong {
@@ -709,7 +728,7 @@
 }
 
 .saas-footer-brand span {
-    color: #b5adca;
+    color: #b9bbca;
 }
 
 .saas-footer-links {
@@ -718,14 +737,16 @@
 }
 
 .saas-footer-links a {
-    color: #d0cada;
+    color: #d0d2df;
 }
 
 .saas-footer>p {
     margin: 0;
-    color: #b5adca;
+    color: #b9bbca;
     font-size: 10px;
 }
+
+/* Plan Details Modal */
 
 .saas-modal-overlay {
     position: fixed;
@@ -735,7 +756,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(25, 18, 42, 0.65);
+    background: rgba(25, 27, 48, 0.68);
     overflow-y: auto;
 }
 
@@ -746,7 +767,9 @@
     max-height: 90vh;
     padding: 35px;
     background: #ffffff;
+    border: 1px solid #eceef4;
     border-radius: 15px;
+    box-shadow: 0 25px 70px rgba(0, 0, 0, 0.2);
     overflow-y: auto;
 }
 
@@ -758,15 +781,21 @@
     height: 35px;
     display: grid;
     place-items: center;
-    background: #f1eef6;
-    color: #51358e;
+    background: #f0f1f7;
+    color: #5145cd;
     border: none;
     border-radius: 50%;
     cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.saas-modal-close:hover {
+    background: #eeedff;
+    transform: rotate(90deg);
 }
 
 .saas-modal-eyebrow {
-    color: #6042a0;
+    color: #5145cd;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 1px;
@@ -774,33 +803,33 @@
 
 .saas-plan-modal h2 {
     margin: 13px 0 8px;
-    color: #302744;
+    color: #303249;
     font-size: 25px;
 }
 
 .saas-plan-modal>p {
-    color: #898391;
+    color: #85889a;
     font-size: 12px;
     line-height: 1.7;
 }
 
 .saas-modal-price {
     margin-top: 18px;
-    color: #302052;
+    color: #303249;
     font-size: 29px;
     font-weight: 700;
 }
 
 .saas-modal-price small {
     margin-left: 7px;
-    color: #898391;
+    color: #85889a;
     font-size: 11px;
     font-weight: 400;
 }
 
 .saas-plan-modal h3 {
     margin: 25px 0 15px;
-    color: #302744;
+    color: #303249;
     font-size: 14px;
 }
 
@@ -812,13 +841,23 @@
 
 .saas-plan-modal .saas-modal-users {
     margin-top: 20px;
-    color: #655d72;
+    color: #64677b;
     font-weight: 600;
 }
 
 .saas-plan-modal .saas-choose-plan-btn {
     margin-top: 25px;
 }
+
+/* Keyboard focus */
+
+.saas-landing-page a:focus-visible,
+.saas-landing-page button:focus-visible {
+    outline: 3px solid rgba(81, 69, 205, 0.35);
+    outline-offset: 3px;
+}
+
+/* Tablet */
 
 @media (max-width: 1050px) {
     .saas-header {
@@ -844,18 +883,12 @@
         padding: 25px 18px;
     }
 
-    .saas-pricing-grid .saas-pricing-card:hover {
-        padding: 24px 17px;
-    }
-
-    .saas-pricing-card.popular-plan {
-        padding: 25px 18px;
-    }
-
     .saas-plan-price strong {
         font-size: 27px;
     }
 }
+
+/* Mobile */
 
 @media (max-width: 760px) {
     .saas-header {
@@ -870,7 +903,7 @@
         justify-content: center;
         gap: 25px;
         padding-top: 13px;
-        border-top: 1px solid #f0edf3;
+        border-top: 1px solid #eff0f5;
     }
 
     .saas-header-actions {
@@ -906,6 +939,7 @@
 
     .saas-dashboard-preview {
         max-width: 440px;
+        transform: none;
     }
 
     .saas-features-section,
@@ -919,13 +953,8 @@
         gap: 25px;
     }
 
-    .saas-pricing-card,
-    .saas-pricing-card.popular-plan {
+    .saas-pricing-card {
         padding: 30px 25px;
-    }
-
-    .saas-pricing-grid .saas-pricing-card:hover {
-        padding: 29px 24px;
     }
 
     .saas-about-section {

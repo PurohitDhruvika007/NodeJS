@@ -1,9 +1,13 @@
+/* =========================================
+   RESTROPRO - EDIT DISH
+========================================= */
+
 .edit-dish-page {
     width: 100%;
     max-width: 1400px;
     margin: 0 auto;
-    padding: 10px 0 30px;
-    color: #20243a;
+    padding: 8px 0 32px;
+    color: #25263f;
     font-family: "Poppins", sans-serif;
 }
 
@@ -16,30 +20,38 @@
     align-items: center;
     gap: 9px;
     padding: 0;
-    margin-bottom: 16px;
-    border: none;
+    margin-bottom: 17px;
+    border: 0;
     background: transparent;
-    color: #62677b;
-    font-size: 13px;
+    color: #77798f;
+    font-family: inherit;
+    font-size: 12px;
     font-weight: 500;
     cursor: pointer;
+    transition: color 0.2s ease;
 }
 
 .edit-dish-back-button:hover {
-    color: #352477;
+    color: #5145cd;
+}
+
+.edit-dish-back-button svg {
+    font-size: 12px;
 }
 
 .edit-dish-page-header h1 {
     margin: 0;
-    color: #20243a;
-    font-size: 27px;
+    color: #25263f;
+    font-size: 25px;
     font-weight: 700;
+    letter-spacing: -0.6px;
 }
 
 .edit-dish-page-header p {
     margin: 7px 0 0;
-    color: #85899a;
-    font-size: 13px;
+    color: #85869a;
+    font-size: 12px;
+    line-height: 1.6;
 }
 
 .edit-dish-form {
@@ -48,7 +60,7 @@
 
 .edit-dish-form-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr);
+    grid-template-columns: minmax(0, 1.7fr) minmax(260px, 0.85fr);
     gap: 22px;
     align-items: start;
 }
@@ -57,49 +69,53 @@
 .edit-dish-side-section {
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 20px;
     min-width: 0;
 }
 
 .edit-dish-card {
     min-width: 0;
-    padding: 24px;
-    background: #ffffff;
-    border: 1px solid #e9e8f0;
+    padding: 23px;
+    border: 1px solid #e8e9f1;
     border-radius: 13px;
-    box-shadow: 0 3px 15px rgba(30, 25, 70, 0.035);
+    background: #ffffff;
+    box-shadow: 0 3px 14px rgba(37, 38, 63, 0.035);
+    transition: box-shadow 0.2s ease;
 }
 
 .edit-dish-card-header {
-    padding-bottom: 19px;
-    margin-bottom: 21px;
-    border-bottom: 1px solid #efedf4;
+    padding-bottom: 17px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #eeeef4;
 }
 
 .edit-dish-card-header h2 {
     margin: 0;
-    color: #292544;
-    font-size: 16px;
+    color: #292a45;
+    font-size: 15px;
     font-weight: 650;
+    letter-spacing: -0.2px;
 }
 
 .edit-dish-card-header p {
     margin: 6px 0 0;
-    color: #9294a3;
-    font-size: 12px;
-    line-height: 1.6;
+    color: #9293a5;
+    font-size: 11px;
+    line-height: 1.7;
 }
+
+/* Form fields */
 
 .edit-dish-fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
+    gap: 19px;
 }
 
 .edit-dish-field {
     display: flex;
     flex-direction: column;
-    gap: 9px;
+    gap: 8px;
     min-width: 0;
 }
 
@@ -108,8 +124,8 @@
 }
 
 .edit-dish-field label {
-    color: #414258;
-    font-size: 12px;
+    color: #45465e;
+    font-size: 11px;
     font-weight: 600;
 }
 
@@ -120,45 +136,54 @@
 .edit-dish-field input,
 .edit-dish-field select,
 .edit-dish-field textarea {
+    box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    padding: 12px 13px;
-    border: 1px solid #e3e2eb;
+    border: 1px solid #e3e4ed;
     border-radius: 8px;
     outline: none;
     background: #ffffff;
-    color: #303047;
+    color: #34354f;
     font-family: inherit;
-    font-size: 12px;
-    transition: border-color 0.2s, box-shadow 0.2s;
+    font-size: 11px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .edit-dish-field input,
 .edit-dish-field select {
-    height: 44px;
+    height: 43px;
+    padding: 0 12px;
 }
 
 .edit-dish-field textarea {
-    min-height: 110px;
+    min-height: 108px;
+    padding: 12px;
     resize: vertical;
-    line-height: 1.6;
+    line-height: 1.7;
 }
 
 .edit-dish-field input:focus,
 .edit-dish-field select:focus,
 .edit-dish-field textarea:focus {
-    border-color: #51429a;
-    box-shadow: 0 0 0 3px rgba(81, 66, 154, 0.09);
+    border-color: #7168dc;
+    box-shadow: 0 0 0 3px rgba(81, 69, 205, 0.09);
 }
 
 .edit-dish-field input::placeholder,
 .edit-dish-field textarea::placeholder {
-    color: #b0b1bd;
+    color: #b0b1c0;
+}
+
+.edit-dish-field input:disabled {
+    background: #f5f5fa;
+    color: #77798e;
+    cursor: not-allowed;
 }
 
 .edit-dish-field small {
-    color: #999aaa;
+    color: #9293a5;
     font-size: 10px;
+    line-height: 1.5;
 }
 
 .pricing-fields {
@@ -173,8 +198,11 @@
 }
 
 .edit-dish-loading {
-    padding: 15px;
-    color: #77778b;
+    padding: 16px;
+    margin: 0;
+    border-radius: 8px;
+    background: #f7f7fc;
+    color: #77798f;
     font-size: 12px;
 }
 
@@ -184,12 +212,12 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 12px;
-    margin-bottom: 18px;
+    margin-bottom: 17px;
 }
 
 .edit-dish-ingredients-heading strong {
-    color: #38354f;
-    font-size: 13px;
+    color: #383950;
+    font-size: 12px;
     font-weight: 650;
 }
 
@@ -198,22 +226,26 @@
     justify-content: center;
     align-items: center;
     gap: 8px;
-    min-height: 37px;
-    padding: 0 15px;
-    border: 1px solid #51429a;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid #5145cd;
     border-radius: 7px;
-    background: #51429a;
+    background: #5145cd;
     color: #ffffff;
     font-family: inherit;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.2s, border-color 0.2s;
+    transition: background 0.2s ease, transform 0.2s ease;
 }
 
 .edit-dish-add-ingredient:hover {
-    border-color: #352477;
-    background: #352477;
+    border-color: #4035b5;
+    background: #4035b5;
+}
+
+.edit-dish-add-ingredient:active {
+    transform: scale(0.98);
 }
 
 .edit-dish-add-ingredient:disabled {
@@ -223,12 +255,13 @@
 
 .edit-dish-empty-ingredients {
     padding: 15px;
-    margin: 0 0 15px;
-    border: 1px dashed #dedce9;
-    border-radius: 8px;
-    background: #faf9fc;
-    color: #88899b;
+    margin: 0 0 14px;
+    border: 1px dashed #dcddea;
+    border-radius: 9px;
+    background: #fafaff;
+    color: #85869a;
     font-size: 11px;
+    line-height: 1.6;
     text-align: center;
 }
 
@@ -241,63 +274,65 @@
 .edit-dish-ingredient-row {
     min-width: 0;
     padding: 16px;
-    border: 1px solid #e9e7f0;
+    border: 1px solid #e8e9f1;
     border-radius: 10px;
-    background: #fbfaff;
+    background: #fafaff;
 }
 
 .edit-dish-ingredient-number {
     margin-bottom: 13px;
-    color: #51429a;
+    color: #5145cd;
     font-size: 11px;
     font-weight: 650;
 }
 
 .edit-dish-ingredient-grid {
     display: grid;
-    grid-template-columns: minmax(150px, 2fr) minmax(90px, 1fr) minmax(75px, 0.8fr) minmax(85px, 1fr) 38px;
+    grid-template-columns: minmax(145px, 2fr) minmax(85px, 1fr) minmax(75px, 0.85fr) minmax(85px, 1fr) 38px;
     align-items: end;
-    gap: 12px;
+    gap: 11px;
 }
 
 .edit-dish-ingredient-field {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 7px;
     min-width: 0;
 }
 
 .edit-dish-ingredient-field label {
-    color: #414258;
-    font-size: 11px;
+    color: #50516a;
+    font-size: 10px;
     font-weight: 600;
 }
 
 .edit-dish-ingredient-field input,
 .edit-dish-ingredient-field select {
+    box-sizing: border-box;
     display: block;
     width: 100%;
     min-width: 0;
-    height: 42px;
-    padding: 0 10px;
-    border: 1px solid #e1dfeb;
+    height: 41px;
+    padding: 0 9px;
+    border: 1px solid #e2e3ed;
     border-radius: 7px;
     outline: none;
     background: #ffffff;
-    color: #333249;
+    color: #393a54;
     font-family: inherit;
-    font-size: 11px;
+    font-size: 10px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .edit-dish-ingredient-field input:focus,
 .edit-dish-ingredient-field select:focus {
-    border-color: #51429a;
-    box-shadow: 0 0 0 3px rgba(81, 66, 154, 0.08);
+    border-color: #7168dc;
+    box-shadow: 0 0 0 3px rgba(81, 69, 205, 0.08);
 }
 
 .edit-dish-ingredient-field input[readonly] {
-    background: #f3f2f7;
-    color: #77758b;
+    background: #f0f0f7;
+    color: #77798e;
     cursor: default;
 }
 
@@ -305,23 +340,28 @@
     cursor: pointer;
 }
 
+.edit-dish-ingredient-field select:disabled {
+    background: #f4f4f8;
+    cursor: not-allowed;
+}
+
 .edit-dish-delete-ingredient {
     display: grid;
     place-items: center;
     width: 38px;
-    height: 42px;
+    height: 41px;
     padding: 0;
-    border: 1px solid #f0cbd0;
+    border: 1px solid #f0dadd;
     border-radius: 7px;
-    background: #fff3f4;
-    color: #c34858;
+    background: #fff5f5;
+    color: #c44d5d;
     cursor: pointer;
-    transition: background 0.2s, color 0.2s;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
 .edit-dish-delete-ingredient:hover {
-    border-color: #c34858;
-    background: #c34858;
+    border-color: #c44d5d;
+    background: #c44d5d;
     color: #ffffff;
 }
 
@@ -330,16 +370,18 @@
     justify-content: space-between;
     align-items: center;
     gap: 15px;
-    padding: 16px 0;
+    padding: 16px;
     margin-top: 17px;
-    border-top: 1px solid #eae8f0;
-    border-bottom: 1px solid #eae8f0;
-    color: #39364f;
-    font-size: 12px;
+    border: 1px solid #e5e4f6;
+    border-radius: 9px;
+    background: #f7f6ff;
+    color: #44445f;
+    font-size: 11px;
+    font-weight: 600;
 }
 
 .edit-dish-recipe-total strong {
-    color: #352477;
+    color: #5145cd;
     font-size: 15px;
     font-weight: 700;
 }
@@ -347,7 +389,7 @@
 .edit-dish-recipe-extra {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 19px;
+    gap: 18px;
     margin-top: 20px;
 }
 
@@ -355,46 +397,46 @@
     grid-column: 1 / -1;
 }
 
-/* Image */
+/* Image upload */
 
 .edit-dish-image-upload {
     width: 100%;
 }
 
 .edit-dish-upload-label {
-    min-height: 190px;
-    padding: 20px;
-    border: 1.5px dashed #d4d0e6;
-    border-radius: 10px;
-    background: #faf9fd;
     display: flex;
+    min-height: 190px;
     flex-direction: column;
     justify-content: center;
     align-items: center;
     gap: 10px;
+    padding: 20px;
+    border: 1.5px dashed #d5d4e8;
+    border-radius: 10px;
+    background: #fafaff;
     text-align: center;
     cursor: pointer;
-    transition: background 0.2s, border-color 0.2s;
+    transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .edit-dish-upload-label:hover {
-    background: #f5f2fc;
-    border-color: #51429a;
+    border-color: #7168dc;
+    background: #f5f4ff;
 }
 
 .edit-dish-upload-label svg {
-    color: #51429a;
-    font-size: 30px;
+    color: #5145cd;
+    font-size: 31px;
 }
 
 .edit-dish-upload-label strong {
-    color: #393451;
-    font-size: 12px;
+    color: #393950;
+    font-size: 11px;
     font-weight: 600;
 }
 
 .edit-dish-upload-label span {
-    color: #999aaa;
+    color: #9293a5;
     font-size: 10px;
 }
 
@@ -403,9 +445,9 @@
     width: 100%;
     height: 210px;
     overflow: hidden;
-    border: 1px solid #e9e7ef;
+    border: 1px solid #e7e8ef;
     border-radius: 10px;
-    background: #f5f4f8;
+    background: #f5f5fa;
 }
 
 .edit-dish-image-preview img {
@@ -423,34 +465,37 @@
     place-items: center;
     width: 32px;
     height: 32px;
-    border: none;
+    border: 0;
     border-radius: 50%;
-    background: #c94b5b;
+    background: #c44d5d;
     color: #ffffff;
     cursor: pointer;
+    transition: background 0.2s ease;
 }
 
 .edit-dish-remove-image:hover {
-    background: #a83242;
+    background: #a93646;
 }
 
 .edit-dish-change-image {
     display: inline-flex;
     justify-content: center;
     width: 100%;
+    box-sizing: border-box;
     margin-top: 12px;
     padding: 10px;
-    border: 1px solid #ded9ef;
+    border: 1px solid #deddf2;
     border-radius: 8px;
-    background: #f8f7fc;
-    color: #51429a;
-    font-size: 11px;
+    background: #f7f6ff;
+    color: #5145cd;
+    font-size: 10px;
     font-weight: 600;
     cursor: pointer;
+    transition: background 0.2s ease;
 }
 
 .edit-dish-change-image:hover {
-    background: #efecf9;
+    background: #eeecff;
 }
 
 /* Availability */
@@ -460,83 +505,99 @@
     justify-content: space-between;
     align-items: center;
     gap: 15px;
+    padding: 14px;
+    border: 1px solid #e9e9f1;
+    border-radius: 9px;
+    background: #fafaff;
+    cursor: pointer;
 }
 
 .edit-dish-availability div {
     display: flex;
     flex-direction: column;
     gap: 5px;
+    min-width: 0;
 }
 
 .edit-dish-availability strong {
-    color: #414258;
-    font-size: 12px;
+    color: #41425b;
+    font-size: 11px;
+    font-weight: 600;
 }
 
 .edit-dish-availability span {
-    color: #999aaa;
+    color: #9293a5;
     font-size: 10px;
-    line-height: 1.5;
+    line-height: 1.6;
 }
 
 .edit-dish-availability input {
-    width: 42px;
-    height: 22px;
+    width: 17px;
+    height: 17px;
     flex-shrink: 0;
-    accent-color: #51429a;
+    accent-color: #5145cd;
     cursor: pointer;
 }
 
-/* Errors and actions */
+/* Error message */
 
 .edit-dish-error {
-    padding: 13px 16px;
+    padding: 13px 15px;
     margin-bottom: 20px;
-    border: 1px solid #f5cdd1;
+    border: 1px solid #f0d1d5;
     border-radius: 8px;
-    background: #fff0f1;
-    color: #a72f40;
-    font-size: 12px;
+    background: #fff5f5;
+    color: #b13d4d;
+    font-size: 11px;
+    line-height: 1.6;
 }
+
+/* Form actions */
 
 .edit-dish-form-actions {
     display: flex;
     justify-content: flex-end;
     align-items: center;
     gap: 12px;
-    margin-top: 24px;
+    margin-top: 23px;
 }
 
 .edit-dish-form-actions button {
     min-width: 125px;
-    height: 43px;
+    height: 42px;
     padding: 0 20px;
     border-radius: 8px;
     font-family: inherit;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.2s, border-color 0.2s;
+    transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.edit-dish-form-actions button:active:not(:disabled) {
+    transform: scale(0.98);
 }
 
 .edit-dish-cancel-button {
-    border: 1px solid #dedde7;
+    border: 1px solid #e1e2eb;
     background: #ffffff;
-    color: #55566b;
+    color: #62637a;
 }
 
 .edit-dish-cancel-button:hover {
-    background: #f6f5f9;
+    border-color: #cfd0df;
+    background: #f7f7fb;
 }
 
 .edit-dish-submit-button {
-    border: 1px solid #352477;
-    background: #352477;
+    border: 1px solid #5145cd;
+    background: #5145cd;
     color: #ffffff;
 }
 
 .edit-dish-submit-button:hover {
-    background: #291b60;
+    border-color: #4035b5;
+    background: #4035b5;
 }
 
 .edit-dish-form-actions button:disabled {
@@ -547,12 +608,24 @@
 /* Responsive */
 
 @media (max-width: 1100px) {
+    .edit-dish-form-grid {
+        grid-template-columns: minmax(0, 1.5fr) minmax(240px, 0.9fr);
+        gap: 16px;
+    }
+
+    .edit-dish-card {
+        padding: 19px;
+    }
+
     .edit-dish-ingredient-grid {
-        grid-template-columns: minmax(150px, 2fr) repeat(2, minmax(85px, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .edit-dish-ingredient-grid .inventory-field {
+        grid-column: 1 / -1;
     }
 
     .edit-dish-delete-ingredient {
-        grid-column: 1 / -1;
         justify-self: end;
         width: 42px;
     }
@@ -566,6 +639,7 @@
     .edit-dish-side-section {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
     }
 }
 
@@ -574,19 +648,29 @@
         padding-top: 5px;
     }
 
+    .edit-dish-page-header {
+        margin-bottom: 19px;
+    }
+
     .edit-dish-page-header h1 {
         font-size: 22px;
     }
 
     .edit-dish-card {
-        padding: 17px;
+        padding: 16px;
+        border-radius: 11px;
+    }
+
+    .edit-dish-card-header {
+        margin-bottom: 17px;
+        padding-bottom: 14px;
     }
 
     .edit-dish-fields,
     .pricing-fields,
     .edit-dish-recipe-extra {
         grid-template-columns: 1fr;
-        gap: 17px;
+        gap: 16px;
     }
 
     .edit-dish-field.full-width,
@@ -599,7 +683,7 @@
     }
 
     .edit-dish-ingredient-grid {
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 12px;
     }
 
@@ -624,7 +708,7 @@
 
 @media (max-width: 360px) {
     .edit-dish-card {
-        padding: 14px;
+        padding: 13px;
     }
 
     .edit-dish-page-header h1 {
